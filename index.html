@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="FerroBASIC is an independent, open-source BASIC compiler written in Rust and working toward B4X compatibility.">
+<title>FerroBASIC | A BASIC compiler written in Rust</title>
+<link rel="icon" href="assets/ferrobasic-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap top">
+  <a class="brand" href="#main"><img src="assets/ferrobasic-dark.svg" width="417" height="96" alt="FerroBASIC"></a>
+  <nav aria-label="Main navigation">
+    <a href="#quickstart">Quickstart</a><a href="#roadmap">Roadmap</a><a class="github" href="https://github.com/FeliceMente/ferrobasic">GitHub</a>
+  </nav>
+</header>
+<main id="main">
+  <div class="wrap hero" id="quickstart">
+    <div class="intro">
+      <p class="label status"><span></span> Open source · Pre-alpha</p>
+      <h1>A BASIC compiler<br class="desktop"> <em>written in Rust.</em></h1>
+      <p class="lede">FerroBASIC is building toward B4X compatibility across desktop, mobile, the web, and microcontrollers. Start today with a single-module BASIC program.</p>
+      <div class="actions">
+        <a class="button primary" href="https://github.com/FeliceMente/ferrobasic/releases">Get FerroBASIC</a>
+        <a class="button secondary" href="https://github.com/FeliceMente/ferrobasic/blob/main/docs/tutorial.md">Read the tutorial</a>
+      </div>
+    </div>
+    <div class="console" aria-label="Hello, world quickstart">
+      <div class="filebar"><span><span class="filemark" aria-hidden="true">▰</span> hello.bas</span><button type="button" id="copy" hidden>Copy code</button></div>
+      <pre class="source" tabindex="0"><code id="hello"><b>Sub</b> <span>Process_Globals</span>
+<b>End Sub</b>
+
+<b>Sub</b> <span>AppStart</span> (Args() <b>As String</b>)
+    Log(<i>"Hello, world!"</i>)
+<b>End Sub</b></code></pre>
+      <div class="command"><pre tabindex="0"><code><span aria-hidden="true">$ </span>ferro run hello.bas
+<strong>Hello, world!</strong></code></pre></div>
+      <div class="console-note" id="copy-message" role="status">Save as <code>hello.bas</code>, then run it with <code>ferro</code>.</div>
+    </div>
+  </div>
+  <section class="work" aria-labelledby="today">
+    <div class="wrap">
+      <p class="label">Available today</p>
+      <h2 id="today">What works in pre-alpha</h2>
+      <div class="features">
+        <article><span class="verb">ferro check / run</span><h3>Check and run BASIC</h3><p>Type-check a single module and run it with the reference interpreter. The supported core includes lists and maps.</p></article>
+        <article><span class="verb">ferro repl</span><h3>Experiment in a REPL</h3><p>Try expressions and small snippets in an interactive session that keeps your definitions.</p></article>
+        <article><span class="verb">ferro bundle</span><h3>Build a standalone executable</h3><p>Bundle a program with the interpreter as an executable for your host platform.</p></article>
+      </div>
+      <p class="editor">Prefer an editor? <a href="https://github.com/FeliceMente/ferrobasic/blob/main/docs/language-server.md">Set up the language server</a> for live diagnostics.</p>
+    </div>
+  </section>
+  <section class="wrap roadmap" id="roadmap" aria-labelledby="future">
+    <div>
+      <p class="label">Roadmap</p>
+      <h2 id="future">Where it’s going</h2>
+      <p class="lede">The long-term goal is to build existing B4X projects without source changes.</p>
+      <a class="textlink" href="https://github.com/FeliceMente/ferrobasic/blob/main/docs/roadmap.md">Read the full roadmap</a>
+    </div>
+    <dl>
+      <div><dt>In development</dt><dd>Classes and events</dd></div>
+      <div><dt>Planned</dt><dd>JVM and Android, native desktop, iOS, WebAssembly, and microcontrollers</dd></div>
+    </dl>
+  </section>
+</main>
+<footer class="wrap footer">
+  <p>FerroBASIC is an independent project. It is not affiliated with or endorsed by Anywhere Software.</p>
+  <a href="https://github.com/FeliceMente/ferrobasic">Source on GitHub</a>
+</footer>
+</body>
+</html>
