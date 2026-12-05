@@ -56,6 +56,46 @@ tests/conformance/level0/
   <name>.provisional  hand-derived output, used only while there is no .expected
 ```
 
+A test of several modules is a folder, holding real module files (owner
+decision [OD1](roadmap.md#m2-owner-decisions), layout A):
+
+```text
+tests/conformance/level1/<name>/
+  Main.bas          the main module, like a single-file test (header optional)
+  Counter.bas       another module, exactly as B4J writes it: a header with
+                    Type=Class or Type=StaticCode, Version=10, …,
+                    @EndOfDesignText@, then the code
+  Main.meta.toml    the test's metadata
+  Main.expected     written only by tools/recorder
+  Main.provisional  hand-derived output, under the rules below
+```
+
+- A folder holding `Main.bas` is one test, named after the folder's path
+  (`level1/<name>`); it is not searched further. Every other `.bas` in it
+  is a module of the test, named after its file stem, of the kind its own
+  header's `Type=` says. Single-module tests stay flat `.bas` files.
+- The metadata and outputs sit beside `Main.bas`, with its stem, so every
+  tool finds them as for a flat test (`path.with_extension(…)`).
+- `crates/corpus` refuses, as an error: a subfolder inside a test's folder;
+  a folder with no module besides `Main.bas`; a module with no header, no
+  `Type=`, or a `Type` other than `StaticCode` or `Class`; two modules
+  whose names differ only in case; and a `main.bas` in another case.
+- No `.b4j` is committed: the recorder writes the project file, with a
+  `Module<n>` line per module ([tools/recorder](../tools/recorder/README.md#tests-of-several-modules)).
+  Shared modules (`Module1=|relative|…`) are not used in conformance tests.
+- Two tests with one name (a flat `level1/x.bas` and a folder
+  `level1/x/`) are an error too, naming both paths.
+- Until FerroBASIC builds several modules (M2, the "Several modules" item
+  of the [roadmap](roadmap.md#m2-task-breakdown)), the harnesses do not
+  check or run such a test as `Main.bas` alone, which would give wrong
+  diagnostics or accept what the whole program may not. `ferro-difftest`
+  counts it as pending ("several modules: not supported yet"), a negative
+  one as passing, whatever the original toolchain recorded for it; the
+  front-end and bundle harnesses skip it. Its status and recording are
+  independent of that: a probe needs no `ferro_rejects` for its modules
+  alone, and its recording is imported as for any test (`recorded`, with
+  `Main.expected`).
+
 `status` in `.meta.toml` is one of `pending-recording`, `recorded`,
 `deviation` (see `docs/deviations.md`) or `negative` (must be rejected).
 A test whose program must stop on an uncaught error names its kind in
@@ -109,12 +149,13 @@ file: its expected stdout, derived by hand from the sources in
 
 [Run 24](research/recording-run-24.md) (2026-11-21) recorded 123 tests:
 the 78 negative and 6 deviation tests, and 39 Level 0 probes. Both
-conformance targets report **369 tests, 339 passing, 6 documented
-deviations, 0 failures, 24 pending and 0 passes against provisional
+conformance targets report **370 tests, 339 passing, 6 documented
+deviations, 0 failures, 25 pending and 0 passes against provisional
 output**. Passes include negative tests rejected as expected. Of the 39
 probes, 19 were refused and are negative tests, and all 20 recordings
-pass. The 24 pending tests (16 Level 0 and eight
-[Level 1 library probes](research/level1-library.md)) await run 25. No
+pass. The 25 pending tests (16 Level 0, eight
+[Level 1 library probes](research/level1-library.md) and one Level 1
+probe of several modules) await run 25. No
 `.provisional` files remain. The conformance gate is
 satisfied, and the first M1 [Language Server diagnostics](language-server.md)
 are implemented

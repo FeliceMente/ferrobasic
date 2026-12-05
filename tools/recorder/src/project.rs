@@ -4,8 +4,11 @@
 /// The project file for a test's code: a console header, then the main
 /// module. The code is kept byte for byte (an existing module header is
 /// dropped), after the project attributes a new console project starts
-/// with; `MergeLibraries` makes the jar run on its own.
-pub fn project_file(code: &str) -> String {
+/// with; `MergeLibraries` makes the jar run on its own. `modules` names the
+/// test's other modules, each a `<Name>.bas` beside the project file: one
+/// `Module<k>=<Name>` line each, in the order given, where the IDE's sorted
+/// header puts them (`docs/spec/project-files.md`).
+pub fn project_file(code: &str, modules: &[&str]) -> String {
     let code = match code.split_once("@EndOfDesignText@") {
         Some((_, rest)) => rest
             .strip_prefix("\r\n")
@@ -14,22 +17,36 @@ pub fn project_file(code: &str) -> String {
         None => code,
     };
     let nl = if code.contains("\r\n") { "\r\n" } else { "\n" };
-    let header = [
+    let module_lines = modules
+        .iter()
+        .enumerate()
+        .map(|(i, name)| format!("Module{}={name}", i + 1));
+    let count = format!("NumberOfModules={}", modules.len());
+    let header: Vec<String> = [
         "AppType=StandardJava",
         "Build1=Default,b4j.example",
         "Group=Default Group",
         "Library1=jcore",
-        "NumberOfFiles=0",
-        "NumberOfLibraries=1",
-        "NumberOfModules=0",
-        "Version=10",
-        "@EndOfDesignText@",
-        "#Region Project Attributes",
-        "\t#CommandLineArgs:",
-        "\t#MergeLibraries: True",
-        "#End Region",
-        "",
-    ];
+    ]
+    .into_iter()
+    .map(String::from)
+    .chain(module_lines)
+    .chain(
+        [
+            "NumberOfFiles=0",
+            "NumberOfLibraries=1",
+            &count,
+            "Version=10",
+            "@EndOfDesignText@",
+            "#Region Project Attributes",
+            "\t#CommandLineArgs:",
+            "\t#MergeLibraries: True",
+            "#End Region",
+            "",
+        ]
+        .map(String::from),
+    )
+    .collect();
     let mut out = header.join(nl);
     out.push_str(nl);
     out.push_str(code);
@@ -42,7 +59,8 @@ pub fn project_file(code: &str) -> String {
 /// line is not the test's code, or does not hold `expected` (the code the
 /// builder shows for it, trimmed): then the count is not the one assumed.
 pub fn test_line(code: &str, line: usize, expected: &str) -> Option<usize> {
-    let project = project_file(code);
+    // The module lines are in the header, so they do not move the count.
+    let project = project_file(code, &[]);
     let after_header = project
         .lines()
         .skip_while(|l| *l != "@EndOfDesignText@")
@@ -59,6 +77,20 @@ pub fn test_line(code: &str, line: usize, expected: &str) -> Option<usize> {
         None => 0,
     };
     Some(line - own + dropped)
+}
+
+/// The line of a module file `code` (not the main module) that is line
+/// `line` of that module for the builder. This is an assumption: the builder
+/// counts a module's lines as it counts the project's, from the first line
+/// after the module's own `@EndOfDesignText@`. So the answer stands only if
+/// that line of the file holds `expected` (the code the builder shows,
+/// trimmed); else `None`.
+pub fn module_line(code: &str, line: usize, expected: &str) -> Option<usize> {
+    let (head, _) = code.split_once("@EndOfDesignText@")?;
+    line.checked_sub(1)?;
+    let own = head.lines().count() + 1 + line;
+    let shown = code.lines().nth(own - 1)?;
+    (shown.trim() == expected.trim()).then_some(own)
 }
 
 #[cfg(test)]
@@ -84,7 +116,7 @@ mod tests {
     #[test]
     fn wraps_the_code_unchanged() {
         let code = "Sub Process_Globals\nEnd Sub\n\nSub AppStart (Args() As String)\n    Log(\"a\")\nEnd Sub\n";
-        let file = project_file(code);
+        let file = project_file(code, &[]);
         assert!(file.starts_with("AppType=StandardJava\nBuild1=Default,b4j.example\n"));
         assert!(file.contains("\n@EndOfDesignText@\n#Region Project Attributes\n"));
         assert!(file.ends_with(&format!("#End Region\n\n{code}")));
@@ -92,11 +124,36 @@ mod tests {
 
     #[test]
     fn drops_a_module_header_and_keeps_crlf() {
-        let file =
-            project_file("Type=StaticCode\r\n@EndOfDesignText@\r\nSub AppStart\r\nEnd Sub\r\n");
+        let file = project_file(
+            "Type=StaticCode\r\n@EndOfDesignText@\r\nSub AppStart\r\nEnd Sub\r\n",
+            &[],
+        );
         assert!(!file.contains("Type=StaticCode"));
         assert!(file.starts_with("AppType=StandardJava\r\n"));
         assert!(file.ends_with("#End Region\r\n\r\nSub AppStart\r\nEnd Sub\r\n"));
         assert_eq!(file.matches("@EndOfDesignText@").count(), 1);
+    }
+
+    #[test]
+    fn names_the_modules_in_the_header() {
+        let file = project_file("Sub AppStart\r\nEnd Sub\r\n", &["Counter", "Module2"]);
+        assert!(file.starts_with(
+            "AppType=StandardJava\r\nBuild1=Default,b4j.example\r\nGroup=Default Group\r\n\
+             Library1=jcore\r\nModule1=Counter\r\nModule2=Module2\r\nNumberOfFiles=0\r\n\
+             NumberOfLibraries=1\r\nNumberOfModules=2\r\nVersion=10\r\n@EndOfDesignText@\r\n"
+        ));
+        // The builder's count after the header is the same as without them.
+        let code = "Sub AppStart\nLog(x)\nEnd Sub\n";
+        assert_eq!(test_line(code, 7, "Log(x)"), Some(2));
+    }
+
+    #[test]
+    fn maps_a_builder_line_to_a_module() {
+        let code = "B4J=true\r\nType=Class\r\nVersion=10\r\n@EndOfDesignText@\r\nSub Class_Globals\r\nEnd Sub\r\nSub Hi\r\n    Log(x)\r\n";
+        assert_eq!(module_line(code, 4, "Log(x)"), Some(8));
+        assert_eq!(module_line(code, 3, "Log(x)"), None);
+        assert_eq!(module_line(code, 0, ""), None);
+        assert_eq!(module_line(code, 99, ""), None);
+        assert_eq!(module_line("Sub Hi\nLog(x)\n", 2, "Log(x)"), None);
     }
 }

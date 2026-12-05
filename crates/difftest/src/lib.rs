@@ -104,11 +104,36 @@ enum Run {
 
 /// Runs one test on `target`, for at most `timeout`, and judges it.
 pub fn judge(program: &Program, target: &Target, timeout: Duration) -> Verdict {
+    // Until M2's implementation builds several modules, running `ferro` on
+    // `Main.bas` alone would report errors about the missing modules, or
+    // accept what the whole program may not: such a test is not supported
+    // yet, whatever the original toolchain recorded for it.
+    if !program.modules.is_empty() {
+        return several_modules(program);
+    }
     let run = match target {
         Target::Interp => run_interp(program, timeout),
         Target::Standalone { ferro, work } => run_standalone(program, ferro, work, timeout),
     };
     verdict(program, run)
+}
+
+/// The verdict on a test of several modules, which FerroBASIC refuses for
+/// now: a negative test passes; every other one is pending, once its
+/// metadata and recording agree.
+fn several_modules(program: &Program) -> Verdict {
+    let recorded = program.path.with_extension("expected").exists();
+    match program.status {
+        Status::Negative => Verdict::new(State::Pass, ""),
+        Status::Recorded if !recorded => {
+            Verdict::new(State::Fail, "recorded, but has no .expected output")
+        }
+        Status::PendingRecording if recorded => Verdict::new(
+            State::Fail,
+            "has a recording: set its status to \"recorded\" in its .meta.toml",
+        ),
+        _ => Verdict::new(State::Pending, "several modules: not supported yet"),
+    }
 }
 
 fn verdict(program: &Program, run: Run) -> Verdict {

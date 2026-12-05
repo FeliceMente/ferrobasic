@@ -38,6 +38,7 @@ fn program(name: &str, status: Status, rejected: bool, expected: Option<(&str, &
     let program = Program {
         path,
         name: name.into(),
+        modules: Vec::new(),
         status,
         rejected,
         deviation: (status == Status::Deviation).then(|| "D1".into()),
@@ -411,5 +412,61 @@ fn the_corpus_passes_on_the_interpreter() {
             .entries
             .iter()
             .any(|e| e.verdict.state == State::Pass)
+    );
+}
+
+/// A test of several modules is not supported yet, on both targets, without
+/// running `ferro` on `Main.bas` alone: pending whatever its status, once
+/// its metadata and recording agree.
+#[test]
+fn a_test_of_several_modules_is_not_run() {
+    let with_module = |mut fixture: Fixture| {
+        let module = fixture.dir.join("Counter.bas");
+        fixture.modules.push(ferro_corpus::Module {
+            name: "Counter".into(),
+            kind: ferro_corpus::ModuleKind::Class,
+            path: module,
+        });
+        fixture
+    };
+    let pending = with_module(program("several", Status::PendingRecording, false, None));
+    let recorded = with_module(program(
+        "several-rec",
+        Status::Recorded,
+        false,
+        Some(("expected", "1\n")),
+    ));
+    // A `ferro` that does not exist: running it would be a failure.
+    let standalone = Target::Standalone {
+        ferro: pending.dir.join("no-such-ferro"),
+        work: pending.dir.join("work"),
+    };
+    for target in [Target::Interp, standalone] {
+        for test in [&pending, &recorded] {
+            let verdict = judge(test, &target, DEFAULT_TIMEOUT);
+            assert_eq!(verdict.state, State::Pending, "{}", test.name);
+            assert_eq!(verdict.detail, "several modules: not supported yet");
+        }
+    }
+    let negative = with_module(program("several-neg", Status::Negative, true, None));
+    assert_eq!(
+        judge(&negative, &Target::Interp, DEFAULT_TIMEOUT).state,
+        State::Pass
+    );
+    // Metadata that disagrees with the recording still fails.
+    let unrecorded = with_module(program("several-unrec", Status::Recorded, false, None));
+    assert_eq!(
+        judge(&unrecorded, &Target::Interp, DEFAULT_TIMEOUT).state,
+        State::Fail
+    );
+    let stale = with_module(program(
+        "several-stale",
+        Status::PendingRecording,
+        false,
+        Some(("expected", "1\n")),
+    ));
+    assert_eq!(
+        judge(&stale, &Target::Interp, DEFAULT_TIMEOUT).state,
+        State::Fail
     );
 }

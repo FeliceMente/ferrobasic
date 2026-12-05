@@ -18,7 +18,11 @@ redistributed.
 2. **Wraps the test** in the smallest console project (`<test>.b4j`: an
    `AppType=StandardJava` header with `jcore`, the project attributes a new
    console project starts with, then the test's code unchanged), in
-   `<out>/work/<test>/`.
+   `<out>/work/<test>/`. A test of several modules (a folder holding
+   `Main.bas`, see [Test file layout](../../docs/compatibility-testing.md#test-file-layout))
+   becomes `Main.b4j`, with `Main.bas`'s code, and its other modules are
+   copied byte for byte beside it as `<Module>.bas`; see
+   [Tests of several modules](#tests-of-several-modules).
 3. **Builds it** with `B4JBuilder.exe -Task=Build -BaseFolder=<folder>
    -Project=<test>.b4j`, run in that folder. Exit code 0 is success.
 4. **Runs** `Objects\<test>.jar` (or the only jar there) with the given Java,
@@ -42,7 +46,7 @@ stderr), never its message.
 | Path | What |
 | --- | --- |
 | `report.md` | one row per test, then the details: every difference from what the repository expected (the `.provisional` output, an earlier recording, how the program ends), the output in the machine's locale when it differs, anything written to stderr, builder output on a failure |
-| `tests/conformance/…/<test>.expected` | the recorded output, in `en-US` |
+| `tests/conformance/…/<test>.expected` | the recorded output, in `en-US` (for a test in a folder: `<folder>/Main.expected`, and so on for each file below) |
 | `tests/conformance/…/<test>.<locale>.expected` | the output in the machine's locale, only when it differs |
 | `tests/conformance/…/<test>.meta.toml` | for a successful pending probe: `status = "recorded"`, the `[recording]` table (product, version, platform, Java, locales, date), no `[provisional]` table; `exit_code` / `uncaught_error` corrected if the program ended otherwise. For a refused negative test or pending probe: the `[recording]` table with `rejected = true` (see below). Negative/deviation classifications, and a refused probe's `pending-recording`, stay unchanged |
 | `remove.txt` | the `.provisional` files the recordings replace |
@@ -72,6 +76,22 @@ rejected = true   # the original toolchain refused to build it
 # Error: javac: incompatible types: Object cannot be converted to IterableList
 # On line 10 of the test (the builder's line 15): For Each v In o
 ```
+
+In a test of several modules the builder names the module too:
+`Error occurred on line: 3 (Counter)`, or the generated Java file, whose
+stem is the module's name in lower case (`src\b4j\example\counter.java`).
+For `Main`, the line is mapped as for a single-file test. For another
+module, the recorder assumes that the builder counts from the line after
+that module's own `@EndOfDesignText@`, and keeps the mapping only if the
+code the builder shows is on that line of the module's file:
+
+```toml
+# On line 10 of Counter.bas (the builder's line 4): Log(x)
+```
+
+When the Java file names no module of the test, every file is tried and
+only a single verified match is kept. Otherwise the comment says only
+"On the builder's line N": the recorder never guesses.
 
 A pending probe whose build fails without such an error (the builder did
 not start, a library is missing, …) is reported as "build failed", with
@@ -135,3 +155,28 @@ before the corpus accepts it.
 B4J is free, including for commercial use ([b4x.com](https://www.b4x.com/b4j.html)).
 Check that its licence permits automated use before running the recorder.
 Never commit or redistribute B4X binaries.
+
+## Tests of several modules
+
+The project file of a folder test names each module after `Library1=jcore`
+and before `NumberOfFiles`, where the IDE's sorted header puts them, in
+name order:
+
+```text
+AppType=StandardJava
+Build1=Default,b4j.example
+Group=Default Group
+Library1=jcore
+Module1=Counter
+Module2=Module2
+NumberOfFiles=0
+NumberOfLibraries=1
+NumberOfModules=2
+Version=10
+@EndOfDesignText@
+```
+
+A single-module test still gets `NumberOfModules=0` and no `Module<n>`
+line, byte for byte as before. The modules keep their own headers (the
+recorder adds none), and the jar is `Objects\Main.jar`. `--dry-run` and
+`--only` name a folder test by its folder (`level1/process_globals_order`).
