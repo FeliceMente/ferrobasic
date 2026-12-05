@@ -135,7 +135,7 @@ every refusal of something still open is a "not known yet" diagnostic.
   - `ferro-difftest`, the front-end harness and `ferro-recorder --dry-run`
     taking such tests, still refused by FerroBASIC (`ferro_rejects`) until
     the features below land.
-- [ ] **Level 1 library research** (task C), independent of B: `DateTime`
+- [x] **Level 1 library research** (task C), independent of B: `DateTime`
       (and the `$date{}`, `$time{}`, `$datetime{}` formatters), `Regex`,
       `BytesToString`, `CharsToString`, `GetEnvironmentVariable`,
       `GetSystemProperty`, `SetSystemProperty`, `IsDevTool`, and jCore
@@ -143,8 +143,11 @@ every refusal of something still open is a "not known yet" diagnostic.
       [research/level0-semantics.md](research/level0-semantics.md) cites,
       in [research/level1-library.md](research/level1-library.md), with
       eight pending probes in `tests/conformance/level1/` (single-module
-      programs, which today's recorder can record). Owner decision
-      [OD5](#m2-owner-decisions) on clock, time zone and environment.
+      programs, which today's recorder can record). Done in
+      [#165](https://github.com/FeliceMente/ferrobasic/pull/165). The
+      clock, time zone and environment questions (L1L9, L1L10 in
+      [open-questions.md](open-questions.md#level-1-library)) wait for
+      owner decision [OD5](#m2-owner-decisions) before they get probes.
 - [ ] **First probe batch** (task D), after B: the
       [questions for probes](spec/level1.md#questions-for-probes) as
       `pending-recording` tests (with `ferro_rejects` where FerroBASIC
