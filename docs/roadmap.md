@@ -91,8 +91,8 @@ The tooling plan is in [architecture.md](architecture.md#tooling-repl-lsp-dap-vs
       binaries. [Recording run 24](research/recording-run-24.md) (2026-11-21)
       records the 39 Level 0 probes of
       [#148](https://github.com/FeliceMente/ferrobasic/pull/148). Both
-      targets now report 376 tests: 339 passing, 6 documented deviations,
-      31 pending (16 Level 0, 14 Level 1 library probes and 1 Level 1 probe
+      targets now report 378 tests: 339 passing, 6 documented deviations,
+      33 pending (18 Level 0, 14 Level 1 library probes and 1 Level 1 probe
       of several modules, for run 25),
       no failures or provisional passes.
 

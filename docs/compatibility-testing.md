@@ -199,11 +199,11 @@ file: its expected stdout, derived by hand from the sources in
 
 [Run 24](research/recording-run-24.md) (2026-11-21) recorded 123 tests:
 the 78 negative and 6 deviation tests, and 39 Level 0 probes. Both
-conformance targets report **376 tests, 339 passing, 6 documented
-deviations, 0 failures, 31 pending and 0 passes against provisional
+conformance targets report **378 tests, 339 passing, 6 documented
+deviations, 0 failures, 33 pending and 0 passes against provisional
 output**. Passes include negative tests rejected as expected. Of the 39
 probes, 19 were refused and are negative tests, and all 20 recordings
-pass. The 31 pending tests (16 Level 0, 14
+pass. The 33 pending tests (18 Level 0, 14
 [Level 1 library probes](research/level1-library.md) and one Level 1
 probe of several modules) await run 25. No
 `.provisional` files remain. The conformance gate is
