@@ -563,67 +563,98 @@ terminates.
 1. **Order of `Process_Globals`.** Main and Module2 each `Log` a label in
    `Process_Globals`, and `AppStart` logs one: in what order do the three
    lines print? Does Module2's run at all when nothing uses Module2?
+   Probes `level1/process_globals_order`, `level1/process_globals_unused`.
 2. **Cross-module initialisation.** Module2's `Process_Globals` logs
    `Main.X`, declared `Public X As Int = 5` in Main: does it print `5` or
    `0`? And the other way round?
+   Probes `level1/module_globals_read_main`, `level1/main_globals_read_module`.
 3. **Missing `Process_Globals`.** Does B4J build a code module with no
    `Process_Globals`, and a call to its Sub print as usual?
+   Probe `level1/module_missing_process_globals`.
 4. **Unprefixed call.** Main calls `F` where only Module2 has a Sub `F`:
    does B4J build it (and print `F`'s output) or refuse it, with which
    message?
+   Probe `level1/module_unprefixed_call`.
 5. **Private members.** Main reads `Module2.P`, declared `Private`, and
    calls `Module2.G`, a `Private Sub`: refused, with which messages? Does
    `Dim` in `Process_Globals` make a variable public (`Module2.D` read from
    Main prints its value)?
+   Probes `level1/module_private_field`, `level1/module_private_sub`,
+   `level1/module_dim_public`.
 6. **Same names in two modules.** Main and Module2 each have a Sub `F`
    printing its module: does `F` in Main call Main's and `Module2.F`
    Module2's? Does `module2.f` (other case) call it too?
+   Probes `level1/module_same_sub_name`, `level1/module_name_case`.
 7. **Names that collide with a module.** A local `Dim Module2 As Int`, a
    parameter named `Module2`, and a Sub named `Module2` in Main: does each
    build, and what does `Log(Module2)` print?
+   Probes `level1/module_name_local`, `level1/module_name_parameter`,
+   `level1/module_name_sub`.
 8. **Types across modules.** Module2 declares `Type Pt (X As Int)`: does
    Main's `Dim p As Pt` build, and `Dim p As Module2.Pt`? What does
    `Log(p)` print (its class name in the output)?
+   Probes `level1/module_type_unqualified`, `level1/module_type_qualified`.
 
 ### Classes
 
 9. **Class structure.** A class with no `Initialize`, one with no
    `Class_Globals`, and one with a `Process_Globals`: which does B4J build,
    and what does each print when used?
+   Probes `level1/class_missing_initialize`,
+   `level1/class_missing_class_globals`, `level1/class_process_globals`.
 10. **`Class_Globals` rules.** In `Class_Globals`: a `Dim` with a Sub's name;
     a statement such as `Log("cg")`; a `For` over a variable declared with
     `Dim`: which build, and when does the `Log` print relative to the
     `Initialize` body?
+    Probes `level1/class_globals_sub_name`, `level1/class_globals_statement`,
+    `level1/class_globals_for`.
 11. **Properties.** With `getText`/`setText`, does `c.Text = "a"` then
     `Log(c.Text)` print `a`? With only `getText`, is `c.Text = "a"`
     refused? With `GetText` (capital `G`), is `c.Text` refused? Is a
     property named like a `Class_Globals` variable refused?
+    Probes `level1/class_property_read_write`,
+    `level1/class_property_readonly_write`,
+    `level1/class_property_uppercase_get`,
+    `level1/class_property_field_collision`.
 12. **Before `Initialize`.** On `Dim p As Person`, without `Initialize`:
     what do `p.IsInitialized`, `Log(p.Name)` (a public `Class_Globals`
     variable declared `= "x"`) and a call `p.Hello` (which logs) print, or
     which error kind is raised?
+    Probes `level1/class_before_initialize_flag`,
+    `level1/class_before_initialize_field`,
+    `level1/class_before_initialize_sub`.
 13. **`Initialize` twice.** `Class_Globals` has `Public N As Int = 1`; the
     program sets `p.N = 5`, calls `p.Initialize` again, and logs `p.N`: `1`
     (Class_Globals ran again) or `5`?
+    Probe `level1/class_initialize_twice`.
 14. **`Me` in code modules.** Does B4J build `Log(Me)` in Main's `AppStart`
     and in a Sub of Module2, and what do they print? Does
     `CallSub(Me, "F")` in Module2 call Module2's `F`?
+    Probes `level1/me_in_main`, `level1/me_in_code_module`,
+    `level1/me_callsub_code_module`.
 15. **Printing an instance.** A class with three public and one private
     `Class_Globals` variables: what do `Log(p)`, `Log("" & p)` and
     `Log(GetType(p))` print, before and after `Initialize` (field names,
     case, order, line breaks)?
+    Probes `level1/class_log_instance`, `level1/class_string_instance`,
+    `level1/class_get_type`.
 16. **Identity and `Me`.** `p2 = p`, then `Log(p2 = p)`, `Log(p = q)` for
     another instance, `Log(p = Null)` on an uninitialised `p`; inside the
     class, `Log(Me = Other)` where `Other` is the instance passed in, and
     `Me.N` reading a `Class_Globals` variable: which build, what do they
     print?
+    Probes `level1/class_equal_alias`, `level1/class_equal_distinct`,
+    `level1/class_equal_null`, `level1/class_me_identity`,
+    `level1/class_me_field`.
 17. **Instances in other modules.** Module2's `Process_Globals` declares
     `Public P As Person`; Main initialises `Module2.P` and calls
     `Module2.P.Hello`: does it build and print? Does `Log(Module2.P.N)` read
     the instance's variable?
+    Probes `level1/module_instance_call`, `level1/module_instance_field`.
 18. **A class's events.** A class creates a `Timer` in `Initialize` with
     its own `Timer1_Tick` Sub, and Main also has a `Timer1_Tick`: which Sub
     runs (each logs its module)?
+    Probe `level1/class_timer_target`.
 
 ### Events
 

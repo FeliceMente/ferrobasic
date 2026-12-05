@@ -199,7 +199,7 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-There are currently 77 pending probes (18 Level 0, 50 Level 1 and 9 Level 2)
+There are currently 120 pending probes (18 Level 0, 93 Level 1 and 9 Level 2)
 and no provisional corpus results. The probes await recording run 25.
 
 - [x] `For` evaluates the step, then the limit, then the start (recording:
@@ -865,9 +865,198 @@ FerroBASIC builds several modules.
   calls a Sub of Module2: probe `level1/process_globals_order`. Main's
   first prints `main globals`, `module2 globals`, `appstart`; Module2's
   first puts `module2 globals` before `main globals`; a module set up on
-  first use prints it after `appstart`. Whether Module2's runs when
-  nothing uses Module2 is left to task D. FerroBASIC does not build the
-  program meanwhile.
+  first use prints it after `appstart`. The unused-module case has its
+  own probe below. FerroBASIC does not build the program meanwhile.
+
+- [ ] **Q1 — Unused code module.**
+  Probe `level1/process_globals_unused`. Eager execution prints `module2
+  globals` before `appstart`; skipping the unused module prints only
+  `appstart`. The harnesses count the folder as pending.
+- [ ] **Q2 — Module2 reads Main during startup.**
+  Probe `level1/module_globals_read_main`. Prints `5` if Main has assigned its
+  initializer or `0` for the default. The value precedes `appstart` with eager
+  startup or follows it if Module2 starts on first use. The call prints
+  `module2 used`. B4J could refuse the reference. The harnesses count the
+  folder as pending.
+- [ ] **Q2 — Main reads Module2 during startup.**
+  Probe `level1/main_globals_read_module`. Prints `5` if Module2 has assigned
+  its initializer, or `0` if Main sees only the default; B4J could also refuse
+  the reference. The harnesses count the folder as pending.
+- [ ] **Q3 — Code module without Process_Globals.**
+  Probe `level1/module_missing_process_globals`. Prints `hello` if B4J accepts
+  the module without Process_Globals; a build refusal gives the diagnostic. The
+  harnesses count the folder as pending.
+- [ ] **Q4 — Unqualified call to another module.**
+  Probe `level1/module_unprefixed_call`. Prints `module2 f` if B4J finds the
+  other module's Sub; otherwise the build gives the diagnostic. The harnesses
+  count the folder as pending.
+- [ ] **Q5 — Read another module's private variable.**
+  Probe `level1/module_private_field`. Prints `7` if B4J allows access; a build
+  refusal shows the diagnostic. The harnesses count the folder as pending.
+- [ ] **Q5 — Call another module's private Sub.**
+  Probe `level1/module_private_sub`. Prints `private sub` if B4J allows the
+  call; a build refusal shows the diagnostic. The harnesses count the folder as
+  pending.
+- [ ] **Q5 — Read another module's Dim variable.**
+  Probe `level1/module_dim_public`. Prints `8` if Module2's Dim declares a
+  public variable; otherwise the build gives the access diagnostic. The
+  harnesses count the folder as pending.
+- [ ] **Q6 — Same Sub name in Main and Module2.**
+  Probe `level1/module_same_sub_name`. Prints `main f`, then `module2 f` if the
+  names resolve in separate modules; a build refusal or two copies of one label
+  shows a different result. The harnesses count the folder as pending.
+- [ ] **Q6 — Case of the module and Sub name.**
+  Probe `level1/module_name_case`. Prints `module2 f` if `module2.f` resolves
+  to `Module2.F`; a build refusal shows which name fails. The harnesses count
+  the folder as pending.
+- [ ] **Q7 — Local named like a module.**
+  Probe `level1/module_name_local`. Prints `7` if the local wins; output naming
+  Module2 would show that the module wins, and a build refusal shows a
+  collision. The harnesses count the folder as pending.
+- [ ] **Q7 — Parameter named like a module.**
+  Probe `level1/module_name_parameter`. Prints `8` if the parameter wins;
+  output naming Module2 would show that the module wins, and a build refusal
+  shows a collision. The harnesses count the folder as pending.
+- [ ] **Q7 — Sub named like a module.**
+  Probe `level1/module_name_sub`. Prints `9` if the bare expression calls the
+  Sub; output naming Module2 would show that the module wins, and a build
+  refusal shows a collision. The harnesses count the folder as pending.
+- [ ] **Q8 — Cross-module type spelled Pt.**
+  Probe `level1/module_type_unqualified`. If the declaration builds, prints the
+  record with X set to `7` and its JVM class name (for example
+  `b4j.example.module2$_pt`); otherwise the diagnostic identifies the rejected
+  spelling. The harnesses count the folder as pending.
+- [ ] **Q8 — Cross-module type spelled Module2.Pt.**
+  Probe `level1/module_type_qualified`. If the declaration builds, prints the
+  record with X set to `7` and its JVM class name (for example
+  `b4j.example.module2$_pt`); otherwise the diagnostic identifies the rejected
+  spelling. The harnesses count the folder as pending.
+- [ ] **Q9 — Class without Initialize.**
+  Probe `level1/class_missing_initialize`. A successful declaration prints
+  `declared`. Reading the default Int field prints `0` or, on error, `caught`
+  and a null-pointer predicate. A build refusal gives the diagnostic. The
+  harnesses count the folder as pending.
+- [ ] **Q9 — Class without Class_Globals.**
+  Probe `level1/class_missing_class_globals`. Prints `initialize` if B4J
+  accepts the class and runs its initializer; otherwise records the refusal.
+  The harnesses count the folder as pending.
+- [ ] **Q9 — Process_Globals in a class.**
+  Probe `level1/class_process_globals`. If allowed and run, prints `pg` as well
+  as `appstart` and `initialize`; if allowed and ignored, prints only
+  `appstart` and `initialize`. The build can also refuse the extra Sub. The
+  harnesses count the folder as pending.
+- [ ] **Q10 — Class_Globals Dim named like a Sub.**
+  Probe `level1/class_globals_sub_name`. Prints `7` if the field is read, `9`
+  if the Sub is called, or a compile diagnostic if the name collides. The
+  harnesses count the folder as pending.
+- [ ] **Q10 — Log from Class_Globals.**
+  Probe `level1/class_globals_statement`. Prints `cg` and `initialize` if the
+  statement runs, in the order they execute; only `initialize` if it is
+  ignored. The build can also refuse the statement. The harnesses count the
+  folder as pending.
+- [ ] **Q10 — For with a Dim counter in Class_Globals.**
+  Probe `level1/class_globals_for`. Prints `6` if the loop runs before the
+  initializer body, `0` if it has not run by then, or a build diagnostic if the
+  loop is refused. The harnesses count the folder as pending.
+- [ ] **Q11 — Read and write a property.**
+  Probe `level1/class_property_read_write`. Prints `a` if the assignment calls
+  setText and the read calls getText; a refusal or a different value would show
+  that the syntax does not use both accessors. The harnesses count the folder
+  as pending.
+- [ ] **Q11 — Assign to a getter-only property.**
+  Probe `level1/class_property_readonly_write`. Prints `assigned` if B4J
+  accepts the assignment, otherwise the compiler reports the refusal. The
+  harnesses count the folder as pending.
+- [ ] **Q11 — Property with an uppercase Get prefix.**
+  Probe `level1/class_property_uppercase_get`. Prints `getter` if B4J
+  recognizes GetText as a property accessor; otherwise the build gives the
+  diagnostic. The harnesses count the folder as pending.
+- [ ] **Q11 — Property named like a field.**
+  Probe `level1/class_property_field_collision`. Prints `field` or `getter` if
+  B4J resolves the name to the corresponding member; a build refusal shows the
+  collision diagnostic. The harnesses count the folder as pending.
+- [ ] **Q12 — IsInitialized before Initialize.**
+  Probe `level1/class_before_initialize_flag`. Prints `false` if the instance
+  has no initialized context or `true` if it already does. An error prints
+  `caught` and a null-pointer predicate. A build refusal gives the diagnostic.
+  The harnesses count the folder as pending.
+- [ ] **Q12 — Read a field before Initialize.**
+  Probe `level1/class_before_initialize_field`. Prints `x` for the declared
+  value, `null` for a null value, a blank line for an empty string, or a
+  caught-error label and a null-pointer predicate. A refusal gives the compile
+  diagnostic. The harnesses count the folder as pending.
+- [ ] **Q12 — Call a Sub before Initialize.**
+  Probe `level1/class_before_initialize_sub`. Prints `hello` if the method runs
+  or `caught` and a null-pointer predicate if it raises; a refusal gives the
+  compile diagnostic. The harnesses count the folder as pending.
+- [ ] **Q13 — Initialize the same instance twice.**
+  Probe `level1/class_initialize_twice`. Prints `1` if Class_Globals runs again
+  or `5` if the existing value is retained; `caught` distinguishes a rejected
+  second call at run time. The harnesses count the folder as pending.
+- [ ] **Q14 — Me as a value in Main.**
+  Probe `level1/me_in_main`. If accepted, prints the value B4J supplies for
+  Main, such as a module name or `null`; otherwise the build gives the
+  diagnostic. FerroBASIC rejects this program.
+- [ ] **Q14 — Me as a value in Module2.**
+  Probe `level1/me_in_code_module`. If accepted, prints the value B4J supplies
+  for Module2, such as a module name or `null`; otherwise the build gives the
+  diagnostic. The harnesses count the folder as pending.
+- [ ] **Q14 — Me as a CallSub target in Module2.**
+  Probe `level1/me_callsub_code_module`. Prints `module2 f` if the call
+  dispatches to Module2, `main f` if it dispatches to Main, `no result` if it
+  returns Null, or `caught` if it raises. B4J may refuse Me here. The harnesses
+  count the folder as pending.
+- [ ] **Q15 — Log an instance.**
+  Probe `level1/class_log_instance`. The `before` and `after` labels identify
+  the two initialization states. The output shows which field names and values
+  are printed, their case and order, and any line breaks. A raised error prints
+  `caught` and a null-pointer predicate. The harnesses count the folder as
+  pending.
+- [ ] **Q15 — Convert an instance to a String.**
+  Probe `level1/class_string_instance`. The `before` and `after` labels
+  identify the two initialization states. The output shows which field names
+  and values the conversion prints, their case and order, and any line breaks.
+  A raised error prints `caught` and a null-pointer predicate. The harnesses
+  count the folder as pending.
+- [ ] **Q15 — GetType of an instance.**
+  Probe `level1/class_get_type`. The `before` and `after` labels identify the
+  two initialization states. The output shows the B4J class name, for example
+  `b4j.example.person`, or a null or default type name before Initialize. A
+  raised error prints `caught` and a null-pointer predicate. The harnesses
+  count the folder as pending.
+- [ ] **Q16 — Equality of two aliases.**
+  Probe `level1/class_equal_alias`. Prints `true` if aliases compare equal,
+  `false` if they do not; a build refusal gives the diagnostic. The harnesses
+  count the folder as pending.
+- [ ] **Q16 — Equality of distinct instances.**
+  Probe `level1/class_equal_distinct`. Prints `false` for identity or `true` if
+  separately initialized empty instances compare equal; a build refusal gives
+  the diagnostic. The harnesses count the folder as pending.
+- [ ] **Q16 — Compare an uninitialised instance with Null.**
+  Probe `level1/class_equal_null`. Prints `true` if the reference compares
+  equal to Null, or `false` if it is already distinct from Null; a build
+  refusal gives the diagnostic. The harnesses count the folder as pending.
+- [ ] **Q16 — Compare Me with an alias of the instance.**
+  Probe `level1/class_me_identity`. Prints `true` if Me compares equal to the
+  instance, or `false` if it does not; a build refusal gives the diagnostic.
+  The harnesses count the folder as pending.
+- [ ] **Q16 — Read a class field through Me.**
+  Probe `level1/class_me_field`. Prints `7` if Me exposes the field; a build
+  refusal gives the diagnostic. The harnesses count the folder as pending.
+- [ ] **Q17 — Call a method on another module's instance.**
+  Probe `level1/module_instance_call`. Prints `hello` if both qualified calls
+  are accepted; a refusal identifies the unsupported access. The harnesses
+  count the folder as pending.
+- [ ] **Q17 — Read a field of another module's instance.**
+  Probe `level1/module_instance_field`. Prints `7` if the field is reached via
+  Module2.P; a refusal identifies the unsupported access. The harnesses count
+  the folder as pending.
+- [ ] **Q18 — Timer event initialized inside a class.**
+  Probe `level1/class_timer_target`. Prints `person tick` if the event goes to
+  the class instance or `main tick` if it goes to Main. Either handler
+  disables the timer and stops the message loop. A longer watchdog timer
+  prints `no tick` and stops the loop if neither handler has run. A scheduler
+  stall can hide a late tick. The harnesses count the folder as pending.
 
 ### Events, resumable subs and dynamic calls
 
