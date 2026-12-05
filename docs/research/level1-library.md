@@ -422,7 +422,7 @@ All 14 have `level = 1`, `status = "pending-recording"`,
 | L1L7 `datetime_invalid_patterns` | Runtime validation: `date=true; time=true`; compile-time validation: no stdout, build refusal; accepted setter: `date=accepted` / `time=accepted`; other error: label `=false` | refuses DateTime (Level 1) |
 | L1L8 `smart_datetime_object` | Object coercion: `d=true; t=true; dt=true`; runtime error: `error` (possibly after prior lines); different semantics: corresponding `false`; compile-time refusal: no stdout | refuses DateTime and all three formatters (Level 1) |
 | L1L9 `datetime_default_zone` | Forced zone reaches DateTime: `offset=0; july=0; hour=0; 01/01/1970 00:00:00`; another zone: its offsets and local time | refuses DateTime (Level 1) |
-| L1L9 `datetime_now_relations` | `after=true; ordered=true; quick=true; total=5000050000`; a `false` is the answer to look at | refuses DateTime (Level 1) |
+| L1L9 `datetime_now_relations` | `after=true; ordered=true; quick=true; total=5000050000`; a `false` is the answer to look at, or a wall-clock step (observations until the owner decides how they are imported) | refuses DateTime (Level 1) |
 | L1L9 `datetime_timeparse_today` | Start of today in UTC for both parses: `midnight=true; afternoon=true; noon=true`; epoch-only parser: `midnight=false; afternoon=false`; another zone's day start: all three `false` | refuses DateTime (Level 1) |
 | L1L10 `environment_test_variables` | `set=b4x; unset=fallback; empty=`; another `unset` value: the name was not removed, or the default unused | refuses GetEnvironmentVariable (Level 1) |
 | L1L10 `environment_name_case` | Case-insensitive names: `lower=true; mixed=true`; case-sensitive: both `false` | refuses GetEnvironmentVariable (Level 1) |

@@ -67,7 +67,10 @@ Linux, macOS or Windows, so tests keep to this contract (owner decision
   any machine at any time: `DateTime.Now` greater than a fixed past tick,
   two consecutive readings non-decreasing, an elapsed time under a
   generous bound. It never logs a value derived from `Now`. `TimeParse`
-  without a date ("today") is tested the same way, by relation.
+  without a date ("today") is tested the same way, by relation. `Now`
+  reads the wall clock, so a clock step during a run can still flip a
+  relation; whether such lines become conformance data when recorded is
+  open ([L1L9](open-questions.md#level-1-library)).
 - **DST, other zones and the two-digit-year window** are tested only
   through explicit APIs with fixed inputs (`DateTime.SetTimeZone` with a
   fixed offset, explicit dates), never through the machine. The DST
