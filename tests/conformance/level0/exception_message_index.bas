@@ -37,14 +37,15 @@ Sub AppStart (Args() As String)
     ' checkIndex gives kind=true, index=true, length=true ("Index 15 out of
     ' bounds for length 12"), as FerroBASIC does meanwhile; the wording
     ' differs from SubString2's "begin, end, length" text. The bad index 15
-    ' differs from the length 12, so the two predicates check both values.
+    ' differs from the length 12, and index= matches the whole index field,
+    ' so the predicates check both values and reject a longer index's text.
     Dim s As String = "Hello, World"
     Try
         Log(s.CharAt(15))
         Log("no exception")
     Catch
         Log("charat kind=" & LastException.Message.StartsWith("java.lang.StringIndexOutOfBoundsException"))
-        Log("charat index=" & LastException.Message.Contains("15"))
+        Log("charat index=" & LastException.Message.Contains("Index 15 out of bounds"))
         Log("charat length=" & LastException.Message.Contains("length 12"))
     End Try
     ' A SubString2 past the end raises StringIndexOutOfBoundsException:
