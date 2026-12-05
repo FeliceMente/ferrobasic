@@ -332,10 +332,13 @@ dry run, the downloaded real-world corpus and the static Linux binary.
 CI never uses `--quick`, not even for docs-only PRs: `--quick` is only the
 local shortcut `AGENTS.md` allows for them, and CI then still covers the
 static Linux binary that a local `--quick` run skips.
-The `check-all (Linux)` job must be green before merge.
-The Cargo registry and `target/` are cached
-with a key including `Cargo.lock`, the resolved Rust toolchain, the check
-scripts and the CI workflow. Cache reuse is limited to later runs of the
+The `check-all (Linux)` job must be green before merge. The Cargo registry
+and `target/` are cached with a key made of `Cargo.lock`, the resolved Rust
+toolchain, the check scripts, the CI workflow and the commit. A successful
+run saves a cache when its commit-specific key has no exact match; a re-run
+of the same commit can find one and save nothing, and a failed or cancelled
+run saves nothing. On an exact miss, the job restores the newest cache with
+the same prefix, if there is one. Cache reuse is limited to later runs of the
 same PR; there is no shared cache warmed by pushes to `dev`. Only this CI
 workflow uses the cache, never `release.yml`. A new push cancels the PR's
 previous CI run.
