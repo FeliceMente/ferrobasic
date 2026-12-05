@@ -82,7 +82,11 @@ fn standalone_binaries_behave_like_ferro_run() {
     let mut checked = 0;
     let mut failures = Vec::new();
     for program in ferro_corpus::programs() {
-        let Some(expected) = program.expected_output() else {
+        // Tests of several modules wait for M2's track F.
+        let Some(expected) = program
+            .expected_output()
+            .filter(|_| program.modules.is_empty())
+        else {
             continue;
         };
         let name = &program.name;

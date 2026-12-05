@@ -29,14 +29,52 @@ pub enum Status {
     Negative,
 }
 
+/// The main module of a test of several modules: the file that makes a
+/// folder one test.
+pub const MAIN_MODULE: &str = "Main.bas";
+
+/// The `Type=` of a module's header.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModuleKind {
+    /// `Type=StaticCode`: a code module.
+    StaticCode,
+    /// `Type=Class`: a class module.
+    Class,
+}
+
+/// A module of a test of several modules, other than `Main.bas`.
+#[derive(Debug, Clone)]
+pub struct Module {
+    /// The file's stem: `Counter` for `Counter.bas`.
+    pub name: String,
+    /// From the `Type=` line of its header.
+    pub kind: ModuleKind,
+    /// The `.bas` file, header included.
+    pub path: PathBuf,
+}
+
+impl Module {
+    pub fn source(&self) -> String {
+        fs::read_to_string(&self.path).unwrap_or_else(|e| panic!("{}: {e}", self.path.display()))
+    }
+}
+
 /// One conformance test.
 #[derive(Debug, Clone)]
 pub struct Program {
-    /// The `.bas` file.
+    /// The `.bas` file: the test's file, or `Main.bas` in a test's folder.
+    /// Its metadata and outputs sit beside it with its stem
+    /// (`path.with_extension("expected")`).
     pub path: PathBuf,
     /// Its path under `tests/conformance`, without extension and with `/`
-    /// separators: `level0/prices_map`.
+    /// separators: `level0/prices_map`. For a folder, the folder's path:
+    /// `level1/counter`.
     pub name: String,
+    /// The other modules of a test in a folder, in name order; empty for a
+    /// single-file test. Until FerroBASIC builds several modules (M2, track
+    /// F), the harnesses count such a test as not supported yet, whatever
+    /// its status: its recording can be imported meanwhile.
+    pub modules: Vec<Module>,
     pub status: Status,
     /// FerroBASIC refuses to compile it, on purpose: a `negative` test, or a
     /// pending or deviating one with `ferro_rejects = true` (a construct
@@ -75,6 +113,18 @@ impl Program {
         })
     }
 
+    /// The path of its `.bas` under `tests/conformance`, without extension:
+    /// [`name`](Self::name), with `/Main` for a test in a folder
+    /// (`level1/counter/Main`). Its metadata and outputs are this path with
+    /// their extension.
+    pub fn stem_path(&self) -> String {
+        if self.path.file_name().is_some_and(|n| n == MAIN_MODULE) {
+            format!("{}/Main", self.name)
+        } else {
+            self.name.clone()
+        }
+    }
+
     /// A name usable as a single path component: `level0-prices_map`.
     pub fn file_name(&self) -> String {
         self.name.replace('/', "-")
@@ -106,22 +156,36 @@ pub fn programs_in(root: &Path) -> Vec<Program> {
     let deviations = deviation_ids(
         &fs::read_to_string(root.join("../../docs/deviations.md")).unwrap_or_default(),
     );
-    files
+    let programs: Vec<Program> = files
         .into_iter()
         .map(|path| {
-            let name = path
-                .strip_prefix(root)
-                .unwrap()
-                .with_extension("")
-                .components()
-                .map(|c| c.as_os_str().to_string_lossy())
-                .collect::<Vec<_>>()
-                .join("/");
+            let is_folder = path.file_name().is_some_and(|n| n == MAIN_MODULE);
+            let modules = if is_folder {
+                modules_of(path.parent().unwrap())
+            } else {
+                Vec::new()
+            };
+            let test_path = if is_folder {
+                path.parent().unwrap()
+            } else {
+                &path
+            };
+            let relative = test_path.strip_prefix(root).unwrap();
+            let name = if is_folder {
+                relative.to_path_buf()
+            } else {
+                relative.with_extension("")
+            }
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
             let meta_path = path.with_extension("meta.toml");
             let meta = fs::read_to_string(&meta_path)
                 .unwrap_or_else(|e| panic!("{}: {e}", meta_path.display()));
-            let program = from_meta(path, name, &meta)
+            let mut program = from_meta(path, name, &meta)
                 .unwrap_or_else(|e| panic!("{}: {e}", meta_path.display()));
+            program.modules = modules;
             if let Some(id) = &program.deviation {
                 assert!(
                     deviations.contains(id),
@@ -131,7 +195,20 @@ pub fn programs_in(root: &Path) -> Vec<Program> {
             }
             program
         })
-        .collect()
+        .collect();
+    // A flat `x.bas` and a folder `x/Main.bas` would both be `x`.
+    let mut by_name: Vec<&Program> = programs.iter().collect();
+    by_name.sort_by(|a, b| a.name.cmp(&b.name));
+    for pair in by_name.windows(2) {
+        assert!(
+            pair[0].name != pair[1].name,
+            "two tests are named {}: {} and {}",
+            pair[0].name,
+            pair[0].path.display(),
+            pair[1].path.display()
+        );
+    }
+    programs
 }
 
 /// The IDs in the first column of the table in `docs/deviations.md`.
@@ -147,16 +224,102 @@ fn deviation_ids(markdown: &str) -> Vec<String> {
         .collect()
 }
 
+/// The `.bas` files under `dir`: one `Main.bas` for a folder that holds it (a
+/// test of several modules, not searched further), else every `.bas` file.
 fn bas_files(dir: &Path, out: &mut Vec<PathBuf>) {
-    let entries = fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
-    for entry in entries {
-        let path = entry.unwrap().path();
+    let entries: Vec<PathBuf> = fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .map(|e| e.unwrap().path())
+        .collect();
+    let is_bas = |p: &PathBuf| p.is_file() && p.extension().is_some_and(|e| e == "bas");
+    let main = dir.join(MAIN_MODULE);
+    let has_main = entries.contains(&main);
+    for path in entries.iter().filter(|p| is_bas(p)) {
+        let file = path.file_name().unwrap().to_string_lossy();
+        assert!(
+            file == MAIN_MODULE || !file.eq_ignore_ascii_case(MAIN_MODULE),
+            "{}: the main module of a test is named exactly {MAIN_MODULE}",
+            path.display()
+        );
+    }
+    if has_main {
+        out.push(main);
+        return;
+    }
+    for path in entries {
         if path.is_dir() {
             bas_files(&path, out);
-        } else if path.extension().is_some_and(|e| e == "bas") {
+        } else if is_bas(&path) {
             out.push(path);
         }
     }
+}
+
+/// The modules of the test in `dir`, other than `Main.bas`, in name order.
+/// Panics, as for bad metadata, on a folder inside the test, no other
+/// module, a bad header, or two names that differ only in case.
+fn modules_of(dir: &Path) -> Vec<Module> {
+    let mut modules: Vec<Module> = Vec::new();
+    for entry in fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())) {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            panic!("{}: a test folder holds no subfolder", path.display());
+        }
+        if path.extension().is_none_or(|e| e != "bas") || path.file_name().unwrap() == MAIN_MODULE {
+            continue;
+        }
+        let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let kind = module_kind(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        modules.push(Module { name, kind, path });
+    }
+    modules.sort_by(|a, b| a.name.cmp(&b.name));
+    assert!(
+        !modules.is_empty(),
+        "{}: a test folder holds modules besides {MAIN_MODULE}; a single module is a flat .bas file",
+        dir.display()
+    );
+    let mut lower: Vec<String> = modules.iter().map(|m| m.name.to_lowercase()).collect();
+    lower.sort();
+    assert!(
+        lower.windows(2).all(|w| w[0] != w[1]),
+        "{}: two modules differ only in case",
+        dir.display()
+    );
+    modules
+}
+
+/// The kind a module's header gives: its `Type=` line before
+/// `@EndOfDesignText@`.
+fn module_kind(text: &str) -> Result<ModuleKind, String> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut kind = None;
+    let mut closed = false;
+    for line in text.lines() {
+        let line = line.trim_end();
+        if line == "@EndOfDesignText@" {
+            closed = true;
+            break;
+        }
+        if let Some(value) = line.strip_prefix("Type=") {
+            if kind.is_some() {
+                return Err("Type is set twice in the module header".into());
+            }
+            kind = Some(match value.trim() {
+                "StaticCode" => ModuleKind::StaticCode,
+                "Class" => ModuleKind::Class,
+                other => {
+                    return Err(format!(
+                        "Type={other}: a module is StaticCode or Class in a conformance test"
+                    ));
+                }
+            });
+        }
+    }
+    if !closed {
+        return Err("a module of a test needs its header, ending with @EndOfDesignText@".into());
+    }
+    kind.ok_or_else(|| "the module header has no Type= line".into())
 }
 
 fn from_meta(path: PathBuf, name: String, meta: &str) -> Result<Program, String> {
@@ -207,6 +370,7 @@ fn from_meta(path: PathBuf, name: String, meta: &str) -> Result<Program, String>
         }
     };
     let program = Program {
+        modules: Vec::new(),
         level,
         features,
         rejected,
@@ -406,6 +570,173 @@ mod tests {
         assert_eq!(deviation_ids(table), ["D1", "D12"]);
     }
 
+    /// A temporary conformance folder with `files` (path, text) in it.
+    fn corpus(tag: &str, files: &[(&str, &str)]) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("ferro-corpus-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for (path, text) in files {
+            let path = root.join("tests/conformance").join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+        root.join("tests/conformance")
+    }
+
+    const META: &str = "status = \"pending-recording\"\nferro_rejects = true\n";
+    const CLASS: &str = "Type=Class\nVersion=10\n@EndOfDesignText@\nSub Hi\nEnd Sub\n";
+
+    fn panic_message(root: &Path) -> String {
+        let root = root.to_path_buf();
+        let err = std::panic::catch_unwind(move || programs_in(&root)).unwrap_err();
+        err.downcast_ref::<String>().cloned().unwrap_or_default()
+    }
+
+    #[test]
+    fn a_folder_with_main_is_one_test() {
+        let root = corpus(
+            "folder",
+            &[
+                ("level1/flat.bas", "Sub A\nEnd Sub\n"),
+                ("level1/flat.meta.toml", "status = \"recorded\"\n"),
+                ("level1/two/Main.bas", "Sub AppStart\nEnd Sub\n"),
+                ("level1/two/Main.meta.toml", META),
+                ("level1/two/Zed.bas", CLASS),
+                // Recorded by the original toolchain, and still not built by
+                // FerroBASIC: it loads all the same.
+                ("level1/rec/Main.bas", "Sub AppStart\nEnd Sub\n"),
+                ("level1/rec/Main.meta.toml", "status = \"recorded\"\n"),
+                ("level1/rec/Main.expected", "x\n"),
+                ("level1/rec/M.bas", CLASS),
+                (
+                    "level1/two/Alpha.bas",
+                    "\u{feff}Type=StaticCode\r\n@EndOfDesignText@\r\n",
+                ),
+            ],
+        );
+        let programs = programs_in(&root);
+        let names: Vec<_> = programs.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["level1/flat", "level1/rec", "level1/two"]);
+        assert!(programs[0].modules.is_empty());
+        let rec = &programs[1];
+        assert_eq!(rec.status, Status::Recorded);
+        assert!(!rec.rejected);
+        assert_eq!(rec.expected_output().as_deref(), Some("x\n"));
+        let two = &programs[2];
+        assert!(two.path.ends_with("level1/two/Main.bas"));
+        assert!(two.rejected);
+        let modules: Vec<_> = two
+            .modules
+            .iter()
+            .map(|m| (m.name.as_str(), m.kind))
+            .collect();
+        assert_eq!(
+            modules,
+            [
+                ("Alpha", ModuleKind::StaticCode),
+                ("Zed", ModuleKind::Class)
+            ]
+        );
+        assert_eq!(two.modules[1].source(), CLASS);
+        assert_eq!(
+            two.path.with_extension("meta.toml").file_name().unwrap(),
+            "Main.meta.toml"
+        );
+    }
+
+    #[test]
+    fn a_bad_test_folder_is_an_error() {
+        let main = ("level1/t/Main.bas", "Sub AppStart\nEnd Sub\n");
+        let meta = ("level1/t/Main.meta.toml", META);
+        // (tag, files, part of the panic message)
+        type Case<'a> = (&'a str, Vec<(&'a str, &'a str)>, &'a str);
+        let cases: [Case; 9] = [
+            (
+                "sub",
+                vec![
+                    main,
+                    meta,
+                    ("level1/t/M.bas", CLASS),
+                    ("level1/t/d/x.bas", ""),
+                ],
+                "subfolder",
+            ),
+            ("none", vec![main, meta], "besides Main.bas"),
+            (
+                "nohead",
+                vec![main, meta, ("level1/t/M.bas", "Sub X\nEnd Sub\n")],
+                "needs its header",
+            ),
+            (
+                "notype",
+                vec![
+                    main,
+                    meta,
+                    ("level1/t/M.bas", "Version=10\n@EndOfDesignText@\n"),
+                ],
+                "no Type=",
+            ),
+            (
+                "service",
+                vec![
+                    main,
+                    meta,
+                    ("level1/t/M.bas", "Type=Service\n@EndOfDesignText@\n"),
+                ],
+                "Type=Service",
+            ),
+            (
+                "case",
+                vec![
+                    main,
+                    meta,
+                    ("level1/t/Ab.bas", CLASS),
+                    ("level1/t/aB.bas", CLASS),
+                ],
+                "only in case",
+            ),
+            (
+                "lower",
+                vec![
+                    main,
+                    meta,
+                    ("level1/t/M.bas", CLASS),
+                    ("level1/t/main.bas", ""),
+                ],
+                "named exactly Main.bas",
+            ),
+            (
+                "twice",
+                vec![
+                    main,
+                    meta,
+                    ("level1/t/M.bas", CLASS),
+                    ("level1/t.bas", ""),
+                    ("level1/t.meta.toml", META),
+                ],
+                "two tests are named level1/t: ",
+            ),
+            (
+                "nometa",
+                vec![main, ("level1/t/M.bas", CLASS)],
+                "Main.meta.toml",
+            ),
+        ];
+        for (tag, files, message) in cases {
+            let root = corpus(tag, &files);
+            // A case-insensitive file system cannot hold the two names.
+            let written = fs::read_dir(root.join("level1/t")).unwrap().count();
+            let wanted = files
+                .iter()
+                .filter(|(p, _)| p.starts_with("level1/t/") && !p[9..].contains('/'))
+                .count();
+            if written < wanted {
+                continue;
+            }
+            let got = panic_message(&root);
+            assert!(got.contains(message), "{tag}: {got}");
+        }
+    }
+
     #[test]
     fn the_corpus_is_found() {
         let programs = programs();
@@ -415,6 +746,12 @@ mod tests {
                 .all(|p| p.level.is_some() && !p.features.is_empty())
         );
         assert!(programs.iter().any(|p| p.name == "level0/prices_map"));
+        let order = programs
+            .iter()
+            .find(|p| p.name == "level1/process_globals_order")
+            .unwrap();
+        assert_eq!(order.modules[0].name, "Module2");
+        assert_eq!(order.modules[0].kind, ModuleKind::StaticCode);
         assert!(programs.iter().any(|p| p.expected_output().is_some()));
     }
 }

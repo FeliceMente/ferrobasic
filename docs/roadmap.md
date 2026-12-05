@@ -91,8 +91,9 @@ The tooling plan is in [architecture.md](architecture.md#tooling-repl-lsp-dap-vs
       binaries. [Recording run 24](research/recording-run-24.md) (2026-11-21)
       records the 39 Level 0 probes of
       [#148](https://github.com/FeliceMente/ferrobasic/pull/148). Both
-      targets now report 371 tests: 339 passing, 6 documented deviations,
-      26 pending (18 Level 0 and 8 Level 1 library probes for run 25),
+      targets now report 372 tests: 339 passing, 6 documented deviations,
+      27 pending (18 Level 0, 8 Level 1 library probes and 1 Level 1 probe
+      of several modules, for run 25),
       no failures or provisional passes.
 
 The conformance gate and the M1 tooling items above are implemented.
@@ -121,9 +122,12 @@ every refusal of something still open is a "not known yet" diagnostic.
 - [x] **The plan** (task A): this breakdown and the
       [Level 1 spec draft](spec/level1.md), with each rule's source and
       the questions for probes.
-- [ ] **Test infrastructure for several modules** (task B). Today the
-      recorder wraps one `.bas` in a project with `NumberOfModules=0`
-      (`tools/recorder/src/project.rs`). Needed:
+- [ ] **Test infrastructure for several modules** (task B), in
+      layout A ([OD1](#m2-owner-decisions)); its pull request implements
+      every point below, with a first probe of the layout,
+      `level1/process_globals_order` (question 1 of the spec draft), for
+      run 25. Before it, the recorder wrapped one `.bas` in a project with
+      `NumberOfModules=0` (`tools/recorder/src/project.rs`). Needed:
   - a layout for a test of several modules in `tests/conformance`
     (owner decision [OD1](#m2-owner-decisions)), and `level1/` and
     `level2/` folders for the new tests;
@@ -133,8 +137,8 @@ every refusal of something still open is a "not known yet" diagnostic.
     and their files, and mapping a builder's line in any module back to
     the test's file (`test_line`);
   - `ferro-difftest`, the front-end harness and `ferro-recorder --dry-run`
-    taking such tests, still refused by FerroBASIC (`ferro_rejects`) until
-    the features below land.
+    taking such tests, counted as pending ("not supported yet") until the
+    features below land, while their recordings can be imported.
 - [x] **Level 1 library research** (task C), independent of B: `DateTime`
       (and the `$date{}`, `$time{}`, `$datetime{}` formatters), `Regex`,
       `BytesToString`, `CharsToString`, `GetEnvironmentVariable`,
@@ -257,12 +261,14 @@ every refusal of something still open is a "not known yet" diagnostic.
 The plan cannot settle these; each is the owner's to make, and blocks
 the item that names it.
 
-- **OD1 — layout of a test of several modules** (blocks task B). For
-  example a folder per test, `tests/conformance/level1/<name>/`, holding
-  `Main.bas`, the other modules as `<Module>.bas` with their headers, and
-  `<name>.meta.toml`, `.expected` beside the folder; or one `.b4j` project
-  file per test. The recorder, `crates/corpus` and every harness follow
-  the choice.
+- **OD1 — layout of a test of several modules** (blocked task B).
+  *Decided: layout A.* A test is a folder,
+  `tests/conformance/level1/<name>/`, holding `Main.bas`, the other modules
+  as `<Module>.bas` with their real headers, and `Main.meta.toml`,
+  `Main.expected` and `Main.provisional` beside `Main.bas`; no `.b4j` is
+  committed, the recorder writes it. Single-module tests stay flat files.
+  The rules are in
+  [compatibility-testing.md](compatibility-testing.md#test-file-layout).
 - **OD2 — the level of `StartMessageLoop` and `StopMessageLoop`.**
   [language-support.md](language-support.md) lists them as Level 2, but a
   `Timer` (Level 1) ticks only inside the loop

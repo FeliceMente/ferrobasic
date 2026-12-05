@@ -6,6 +6,13 @@
 fn conformance_corpus_type_checks() {
     let mut failures = Vec::new();
     for program in ferro_corpus::programs() {
+        // A test of several modules is skipped, not type-checked as
+        // `Main.bas` alone: that would give wrong diagnostics, or accept what
+        // the whole program may not. This lasts until M2's track F builds
+        // several modules.
+        if !program.modules.is_empty() {
+            continue;
+        }
         let text = program.source();
         let parse = ferro_syntax::parse(&text);
         let mut errors: Vec<String> = parse.errors().iter().map(|e| e.message.clone()).collect();
