@@ -91,8 +91,8 @@ The tooling plan is in [architecture.md](architecture.md#tooling-repl-lsp-dap-vs
       binaries. [Recording run 24](research/recording-run-24.md) (2026-11-21)
       records the 39 Level 0 probes of
       [#148](https://github.com/FeliceMente/ferrobasic/pull/148). Both
-      targets now report 421 tests: 339 passing, 6 documented deviations,
-      76 pending (18 Level 0, 58 Level 1, for run 25),
+      targets now report 465 tests: 339 passing, 6 documented deviations,
+      120 pending (18 Level 0, 93 Level 1 and 9 Level 2, for run 25),
       no failures or provisional passes.
 
 The conformance gate and the M1 tooling items above are implemented.
@@ -152,7 +152,7 @@ every refusal of something still open is a "not known yet" diagnostic.
       [open-questions.md](open-questions.md#level-1-library)) have six
       more probes under owner decision [OD5](#m2-owner-decisions)'s
       [test contract](compatibility-testing.md#machine-dependent-values).
-- [ ] **First probe batch** (task D), after B: the
+- [x] **First probe batch** (task D), after B: the
       [questions for probes](spec/level1.md#questions-for-probes) as
       `pending-recording` tests (with `ferro_rejects` where FerroBASIC
       refuses them) and their entries in `docs/open-questions.md`.

@@ -1,0 +1,25 @@
+Sub Process_Globals
+End Sub
+
+Sub AppStart (Args() As String)
+    ' Q35 of docs/spec/level1.md: SubExists with an initialized List?
+    ' Prints true if F is found or false if it is absent. A raised error
+    ' prints caught and predicates for class-cast and class-not-found
+    ' errors. A build refusal gives the diagnostic.
+    ' FerroBASIC rejects this program.
+    ' See docs/open-questions.md, Level 1.
+    Dim o As List
+    o.Initialize
+    Try
+        Log(SubExists(o, "F"))
+    Catch
+        Log("caught")
+        Log(LastException.Message.Contains("ClassCastException"))
+        Log(LastException.Message.Contains("ClassNotFoundException"))
+    End Try
+End Sub
+
+Sub F As Int
+    Log("called")
+    Return 7
+End Sub

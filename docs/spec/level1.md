@@ -662,27 +662,38 @@ terminates.
     matching Sub, waits for two intervals in the message loop (a second
     timer stops it), then logs `end`: does B4J refuse it, print `end`, or
     end with an error (which kind, which exit code)?
+    Probe `level1/timer_missing_tick`.
 20. **Event Sub signature.** `Sub Timer1_Tick (X As Int)`: refused, or an
     error at the first tick (which kind)?
+    Probe `level1/timer_bad_tick_signature`.
 21. **`#Event` lines.** A class with `#Event: Done (V As Int)` that raises
     `Done` with `CallSub2`: does the output differ from the same class
     without the line? Is `#Event` with no matching Sub refused?
+    Probes `level1/event_declared_callback`,
+    `level1/event_undeclared_callback`, `level1/event_declaration_no_handler`.
 22. **Sender.** In a `Timer1_Tick`, `Log(Sender = Timer1)`; then after a
     `CallSub(Me, "G")`, `Log(Sender = Null)`; in a Sub called directly from
     the tick, `Log(Sender = Timer1)`; and in `AppStart`, `Log(Sender = Null)`:
     what does each print, and which does B4J refuse?
+    Probes `level1/sender_timer_tick`, `level1/sender_after_callsub`,
+    `level1/sender_in_direct_sub`, `level1/sender_in_appstart`.
 23. **Sender after Sleep.** In a tick Sub, `Sleep(0)`, then
     `Log(Sender = Null)`: refused, `true`, or `false`?
+    Probe `level1/sender_after_sleep`.
 24. **Message loop order.** `CallSubDelayed(Me, "A")`, then
     `StopMessageLoop`, then `CallSubDelayed(Me, "B")`, then
     `StartMessageLoop` and `Log("after")`: is the output `A`, `after` (B
     never runs)? And with `StopMessageLoop` called before any message is
     posted, does `StartMessageLoop` return at once?
+    Probes `level1/message_loop_stop_between_posts`,
+    `level1/message_loop_stop_before_posts`.
 25. **Errors in events.** A `CallSubDelayed` Sub raises an error not
     caught; Main has `Application_Error` that logs `handled` and returns
     `False`: does the program print `handled` and continue (a later
     `CallSubDelayed` logs `next`)? Without `Application_Error`, which exit
     code and which stdout?
+    Probes `level1/event_error_with_handler`,
+    `level1/event_error_without_handler`.
 
 ### Resumable subs
 
@@ -691,16 +702,22 @@ terminates.
     pausing (its `Sleep` is behind an `If False`): does
     `Wait For (F) Complete (R As Int)` print `3`? What do `rs.Completed`
     and a second `Wait For (rs)` on it print or raise?
+    Probes `level1/resumable_as_int`, `level1/resumable_immediate_complete`,
+    `level1/resumable_completed_flag`, `level1/resumable_second_wait`.
 27. **Errors after a pause.** A Sub called before `StartMessageLoop` does
     `Sleep(0)`, then raises an error; `AppStart` has a `Try` around
     `StartMessageLoop` that logs `caught`: is `caught` printed, or does the
     program end with an error (which exit code)?
+    Probe `level1/resumable_error_after_pause`.
 28. **Try around Sleep.** `Try`, `Sleep(0)`, an error, `Catch`,
     `Log("caught")`, `End Try`: refused, or does it print `caught`?
+    Probe `level1/resumable_try_sleep`.
 29. **Wait For parameters.** `Wait For E (V As Int)` resumed by
     `CallSub2(Me, "E", "5")` and by `CallSub2(Me, "E", 5.5)`: what is `V`,
     or which error kind? Does `CallSub2(Me, "e", 5)` (another case) resume
     it, and is the Sub `E` (if there is one) not called?
+    Probes `level1/wait_for_string_argument`,
+    `level1/wait_for_double_argument`, `level1/wait_for_event_case`.
 
 ### CallSub and SubExists
 
@@ -708,20 +725,28 @@ terminates.
     `SubExists(Module2, "F")`, `SubExists(Module2, "Missing")`,
     `CallSubDelayed(Module2, "F")` and `Log(Module2)` from Main: which
     build, and what do they print?
+    Probes `level1/module_component_callsub`,
+    `level1/module_component_subexists`, `level1/module_component_delayed`,
+    `level1/module_component_log`.
 31. **Missing and private Subs.** `CallSub(p, "Missing")` on an initialised
     instance inside `Try` (logs `caught` and whether the message contains
     `was not found`); `CallSub(p, "Missing")` on an uninitialised one (logs
     the result `= Null`); `CallSub(p, "PrivateSub")`; and
     `CallSub(Module2, "Missing")`: what does each print?
+    Probes `level1/callsub_missing_initialized`,
+    `level1/callsub_missing_uninitialized`, `level1/callsub_private_instance`,
+    `level1/callsub_missing_module`.
 32. **Errors in a called Sub.** `Try`, `CallSub(Me, "Boom")` where `Boom`
     divides by zero with `Mod`, `Catch`, `Log("caught")`, then
     `Log("after")`, in `AppStart`: are both lines printed, or does the
     program end with exit code 1? The same from a `CallSubDelayed` Sub,
     inside the loop.
+    Probes `level1/callsub_error_appstart`, `level1/callsub_error_in_event`.
 33. **CallSubDelayed on an uninitialised instance.** `Try`,
     `CallSubDelayed(p, "Hello")` with `p` not initialised, `Catch`,
     `Log(LastException.Message.Contains("NullPointerException"))`: what is
     printed?
+    Probe `level1/callsub_delayed_uninitialized`.
 
 ### Found in review
 
@@ -732,9 +757,11 @@ terminates.
     `Wait For (x) E (V As Int)` and logs `B`; `AppStart` calls `A`, then
     `B` inside `Try`/`Catch` logging
     `LastException.Message.Contains("NullPointerException")`, then
-    `CallSubDelayed(x, "Fire")` and `CallSubDelayed2(Me, "E", 2)`, then
-    stops the loop. A second probe calls `B` before `A`. Which call raises,
-    and which waits resume, in what order?
+    `CallSubDelayed(x, "Fire")` and `CallSubDelayed2(Me, "E", 2)`. A
+    final posted Sub stops the running loop. A second probe calls `B`
+    before `A`. Which call raises, and which waits resume, in what order?
+    Probes `level1/wait_for_unfiltered_first`,
+    `level1/wait_for_filtered_first`.
 35. **CallSub and SubExists on objects that are not instances.**
     `Dim o As Object`, then, each inside `Try`/`Catch`:
     `Log(SubExists(o, "F"))`, `CallSub(o, "F")`, the same on a `List` and on
@@ -743,6 +770,10 @@ terminates.
     `false`, return `Null`, or raise, and which? And with `o` holding an
     initialised instance whose class has `F`, do `SubExists(o, "F")` and
     `CallSub(o, "F")` print `true` and call it?
+    Probes `level1/subexists_plain_object`, `level1/callsub_plain_object`,
+    `level1/subexists_list`, `level1/callsub_list`,
+    `level1/subexists_unknown_module`, `level1/callsub_unknown_module`,
+    `level1/subexists_boxed_instance`, `level1/callsub_boxed_instance`.
 
 ## jCore references
 

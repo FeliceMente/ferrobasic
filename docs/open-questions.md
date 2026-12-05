@@ -199,7 +199,7 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-There are currently 76 pending probes (18 Level 0, 58 Level 1)
+There are currently 120 pending probes (18 Level 0, 93 Level 1 and 9 Level 2)
 and no provisional corpus results. The probes await recording run 25.
 
 - [x] `For` evaluates the step, then the limit, then the start (recording:
@@ -1057,6 +1057,226 @@ FerroBASIC builds several modules.
   disables the timer and stops the message loop. A longer watchdog timer
   prints `no tick` and stops the loop if neither handler has run. A scheduler
   stall can hide a late tick. The harnesses count the folder as pending.
+
+### Events, resumable subs and dynamic calls
+
+- [ ] **Q19 — Timer without a Tick Sub.**
+  Probe `level1/timer_missing_tick`. B4J may refuse the build or end at the
+  first Timer1 tick with an error. If the loop survives to the watchdog, it
+  prints `end`. The watchdog expects the timer's first post before its own
+  second tick; a scheduler stall can hide the timer outcome. FerroBASIC rejects
+  this program.
+- [ ] **Q20 — Timer Tick Sub with an extra argument.**
+  Probe `level1/timer_bad_tick_signature`. B4J may refuse the build or end at
+  the first Timer1 tick with an error. If the loop survives to the watchdog, it
+  prints `end`. If B4J calls the handler, it also prints `tick:` with the
+  supplied argument. The watchdog expects the timer's first post before its own
+  second tick; a scheduler stall can hide the timer outcome. FerroBASIC rejects
+  this program.
+- [ ] **Q21 — Callback with an #Event declaration.**
+  Probe `level1/event_declared_callback`. Prints `done: 7` then `after` if
+  CallSub2 reaches the receiver; only `after` if it returns without dispatch. A
+  refusal or an early error would show a different outcome. The harnesses count
+  the folder as pending.
+- [ ] **Q21 — Callback without an #Event declaration.**
+  Probe `level1/event_undeclared_callback`. Prints `done: 7` then `after` if
+  CallSub2 reaches the receiver; only `after` if it returns without dispatch. A
+  refusal or an early error would show a different outcome. The harnesses count
+  the folder as pending.
+- [ ] **Q21 — #Event declaration without a handler.**
+  Probe `level1/event_declaration_no_handler`. Prints `initialized` if the
+  declaration builds without any receiver; a build refusal gives the
+  diagnostic. The harnesses count the folder as pending.
+- [ ] **Q22 — Sender in a Timer Tick.**
+  Probe `level1/sender_timer_tick`. Prints `true` if Sender is Timer1 or
+  `false` if it is another value. A build refusal gives the diagnostic.
+  FerroBASIC rejects this program.
+- [ ] **Q22 — Sender after a nested CallSub.**
+  Probe `level1/sender_after_callsub`. Prints `nested` if G runs and `true` if
+  Sender was cleared or `false` if it still has a value. A build refusal gives
+  the diagnostic. FerroBASIC rejects this program.
+- [ ] **Q22 — Sender in a Sub directly called from a Tick.**
+  Probe `level1/sender_in_direct_sub`. Prints `true` if the helper sees Timer1
+  as Sender or `false` if it does not. A build refusal gives the diagnostic.
+  FerroBASIC rejects this program.
+- [ ] **Q22 — Sender in AppStart.**
+  Probe `level1/sender_in_appstart`. Prints `true` for a null Sender or `false`
+  for a value; a build refusal gives the diagnostic. FerroBASIC rejects this
+  program.
+- [ ] **Q23 — Sender after Sleep in a Tick.**
+  Probe `level1/sender_after_sleep`. Prints `true` if Sender is cleared or
+  `false` if a value persists; a build refusal gives the diagnostic. FerroBASIC
+  rejects this program.
+- [ ] **Q24 — StopMessageLoop between two posts.**
+  Probe `level1/message_loop_stop_between_posts`. Prints `A`, `after` if the
+  stop is queued between A and B; `A`, `B`, `after` if B also runs; or only
+  `after` if the loop returns before A. B stops the loop if it runs. FerroBASIC
+  rejects this program.
+- [ ] **Q24 — StopMessageLoop before any post.**
+  Probe `level1/message_loop_stop_before_posts`. Prints `after` alone if the
+  stop is queued first; `fallback` then `after` if the early stop is
+  ineffective and the fallback must stop the loop. FerroBASIC rejects this
+  program.
+- [ ] **Q25 — An unhandled event error with Application_Error.**
+  Probe `level1/event_error_with_handler`. Prints `handled` then `next` if the
+  handler runs and suppresses the error. Prints `next` if the loop proceeds
+  without the handler; an early exit leaves it out and the recorder reports the
+  program ending. FerroBASIC rejects this program.
+- [ ] **Q25 — An unhandled event error without Application_Error.**
+  Probe `level1/event_error_without_handler`. Prints `next` if the loop
+  proceeds without the handler; an early exit leaves it out and the recorder
+  reports the program ending. FerroBASIC rejects this program.
+- [ ] **Q26 — Resumable Sub declared As Int.**
+  Probe `level1/resumable_as_int`. If accepted, the call logs the value
+  returned to AppStart and the resumed Sub stops the loop; a build refusal
+  gives the diagnostic. FerroBASIC rejects this program.
+- [ ] **Q26 — Wait For a resumable Sub that returns before pausing.**
+  Probe `level1/resumable_immediate_complete`. Prints `3` if the first waiter
+  receives the queued completion. The FIFO fallback prints `no completion` if
+  the wait has not resumed. A build refusal or early error gives a different
+  outcome. FerroBASIC rejects this program.
+- [ ] **Q26 — Completed before and after the completion post.**
+  Probe `level1/resumable_completed_flag`. Prints two booleans. `false`, `true`
+  means Completed changed when the loop processed the return; `true`, `true`
+  means it was already set when F returned to AppStart. FerroBASIC rejects this
+  program.
+- [ ] **Q26 — Second Wait For on a completed resumable Sub.**
+  Probe `level1/resumable_second_wait`. Prints `first: 3` if the first wait
+  resumes, and `true` if the second wait raises an already-completed error.
+  `false` means it raised a different error, `second:` means it delivered
+  again, and `finished` alone after the first result means the second wait did
+  not resume. FerroBASIC rejects this program.
+- [ ] **Q27 — Error after a pause with Try around StartMessageLoop.**
+  Probe `level1/resumable_error_after_pause`. Prints `caught` then `after` if
+  AppStart catches the resumed error; only `after` if the loop swallows it and
+  honors the queued stop. An early process exit leaves both markers out.
+  FerroBASIC rejects this program.
+- [ ] **Q28 — Try block that suspends at Sleep.**
+  Probe `level1/resumable_try_sleep`. Prints `caught` if the Try survives the
+  pause and catches Mod by zero. The build can refuse the Try, or the resumed
+  error can escape without the marker. FerroBASIC rejects this program.
+- [ ] **Q29 — String argument delivered to Wait For.**
+  Probe `level1/wait_for_string_argument`. `wait: 5` shows conversion to Int.
+  `caught` prints predicates for class-cast, bad argument and bad number
+  errors. `after` marks the end of dispatch. FerroBASIC rejects this program.
+- [ ] **Q29 — Double argument delivered to Wait For.**
+  Probe `level1/wait_for_double_argument`. `wait: 5` or `wait: 6` shows how it
+  converts to Int. `caught` prints predicates for class-cast, bad argument and
+  bad number errors. `after` marks the end of dispatch. FerroBASIC rejects
+  this program.
+- [ ] **Q29 — Event name case and Wait For precedence.**
+  Probe `level1/wait_for_event_case`. `wait: 5` shows the differently cased
+  call resumed the wait and took precedence over the regular Sub; `regular: 5`
+  shows the ordinary Sub got the event; `caught` prints predicates for class-
+  cast, bad argument and bad number errors. `after` marks the end of dispatch.
+  FerroBASIC rejects this program.
+- [ ] **Q30 — Use a module name in CallSub.**
+  Probe `level1/module_component_callsub`. Prints `module2 f` then `7` if
+  dispatch succeeds, or `null` if it finds no target. B4J can also refuse the
+  build or raise before dispatch. The harnesses count the folder as pending.
+- [ ] **Q30 — Use a module name in SubExists.**
+  Probe `level1/module_component_subexists`. Prints `true`, `false` if the
+  module's table is searched, or two false values if the component does not
+  resolve. B4J can also refuse the build or raise before dispatch. The
+  harnesses count the folder as pending.
+- [ ] **Q30 — Use a module name in CallSubDelayed.**
+  Probe `level1/module_component_delayed`. Prints `module2 f` then `finish` if
+  the queued call dispatches, or only `finish` if it does nothing. B4J can also
+  refuse the build or raise before dispatch. The harnesses count the folder as
+  pending.
+- [ ] **Q30 — Print a module name as a value.**
+  Probe `level1/module_component_log`. If accepted, the output shows whether
+  B4J supplies a class name, a module name or Null. B4J can also refuse the
+  build or raise before dispatch. The harnesses count the folder as pending.
+- [ ] **Q31 — Call a missing Sub on an initialized instance.**
+  Probe `level1/callsub_missing_initialized`. Prints `caught` and `true` if
+  missing dispatch raises the expected error, `caught` and `false` for a
+  different error, or `true` alone if it returns Null. A build refusal gives
+  the diagnostic. The harnesses count the folder as pending.
+- [ ] **Q31 — Call a missing Sub on an uninitialized instance.**
+  Probe `level1/callsub_missing_uninitialized`. Prints `true` if the call
+  returns Null; `caught` and two predicates distinguish a missing Sub from a
+  null-pointer error. A build refusal gives the diagnostic. The harnesses count
+  the folder as pending.
+- [ ] **Q31 — Call a private Sub on an initialized instance.**
+  Probe `level1/callsub_private_instance`. Prints `private` and `false` if
+  CallSub reaches the Sub, `true` alone if it returns Null, or `caught` with a
+  missing-Sub predicate. A build refusal gives the diagnostic. The harnesses
+  count the folder as pending.
+- [ ] **Q31 — Call a missing Sub on a code module.**
+  Probe `level1/callsub_missing_module`. Prints `true` if the call returns Null
+  or `caught` with a missing-Sub predicate if it raises. A build refusal gives
+  the diagnostic. The harnesses count the folder as pending.
+- [ ] **Q32 — Error from CallSub nested in AppStart.**
+  Probe `level1/callsub_error_appstart`. Prints `caught` then `after` if
+  AppStart catches it, only `after` if the call returns without propagating it,
+  or neither if B4J exits early. FerroBASIC rejects this program.
+- [ ] **Q32 — Error from CallSub nested in a delayed event.**
+  Probe `level1/callsub_error_in_event`. Prints `caught` then `after` if the
+  delayed Sub catches the nested error, only `after` if the call returns
+  without propagating it, or neither if B4J exits early. FerroBASIC rejects
+  this program.
+- [ ] **Q33 — CallSubDelayed on an uninitialized instance.**
+  Probe `level1/callsub_delayed_uninitialized`. Prints `caught` and `true` for
+  a null-pointer error, `caught` and `false` for another error, or `posted` if
+  it returns normally. The harnesses count the folder as pending.
+- [ ] **Q34 — Mixed Wait For filters with A registering first.**
+  Probe `level1/wait_for_unfiltered_first`. A registration prints its
+  `registered` label or its `caught` label and a null-pointer predicate. A
+  resumed wait prints `A:` or `B:` with `1` from the class or `2` from Main,
+  in delivery order. `finished` marks the end of dispatch. The harnesses count
+  the folder as pending.
+- [ ] **Q34 — Mixed Wait For filters with B registering first.**
+  Probe `level1/wait_for_filtered_first`. A registration prints its
+  `registered` label or its `caught` label and a null-pointer predicate. A
+  resumed wait prints `A:` or `B:` with `1` from the class or `2` from Main,
+  in delivery order. `finished` marks the end of dispatch. The harnesses count
+  the folder as pending.
+- [ ] **Q35 — SubExists with a plain Object.**
+  Probe `level1/subexists_plain_object`. A bare Dim creates a Java Object
+  (recording: `level0/object_dim_default`). Prints `true` if F is found or
+  `false` if it is absent. A raised error prints `caught` and predicates for
+  class-cast and class-not-found errors. A build refusal gives the diagnostic.
+  FerroBASIC rejects this program.
+- [ ] **Q35 — CallSub with a plain Object.**
+  Probe `level1/callsub_plain_object`. A bare Dim creates a Java Object
+  (recording `level0/object_dim_default`). Prints `true` if the result is Null
+  or `false` for a value. Main logs `called` if dispatched there. A raised
+  error prints `caught` and predicates for class-cast and class-not-found
+  errors. A build refusal gives the diagnostic. FerroBASIC rejects this
+  program.
+- [ ] **Q35 — SubExists with an initialized List.**
+  Probe `level1/subexists_list`. Prints `true` if F is found or `false` if it
+  is absent. A raised error prints `caught` and predicates for class-cast and
+  class-not-found errors. A build refusal gives the diagnostic. FerroBASIC
+  rejects this program.
+- [ ] **Q35 — CallSub with an initialized List.**
+  Probe `level1/callsub_list`. Prints `true` if the result is Null or `false`
+  for a value. Main logs `called` if dispatched there. A raised error prints
+  `caught` and predicates for class-cast and class-not-found errors. A build
+  refusal gives the diagnostic. FerroBASIC rejects this program.
+- [ ] **Q35 — SubExists with a String naming no module.**
+  Probe `level1/subexists_unknown_module`. Prints `true` if F is found or
+  `false` if it is absent. A raised error prints `caught` and predicates for
+  class-cast and class-not-found errors. A build refusal gives the diagnostic.
+  FerroBASIC rejects this program.
+- [ ] **Q35 — CallSub with a String naming no module.**
+  Probe `level1/callsub_unknown_module`. Prints `true` if the result is Null
+  or `false` for a value. Main logs `called` if dispatched there. A raised
+  error prints `caught` and predicates for class-cast and class-not-found
+  errors. A build refusal gives the diagnostic. FerroBASIC rejects this
+  program.
+- [ ] **Q35 — SubExists with an Object holding an initialized instance.**
+  Probe `level1/subexists_boxed_instance`. Prints `true` if Person’s `F` is
+  found or `false` if it is absent. A raised error prints `caught` and
+  predicates for class-cast and class-not-found errors. A build refusal gives
+  the diagnostic. The harnesses count the folder as pending.
+- [ ] **Q35 — CallSub with an Object holding an initialized instance.**
+  Probe `level1/callsub_boxed_instance`. Prints `true` if the result is Null
+  or `false` for a value. Person logs `instance f` if dispatched there.
+  `called` identifies fallback to Main. A raised error prints `caught` and
+  predicates for class-cast and class-not-found errors. A build refusal gives
+  the diagnostic. The harnesses count the folder as pending.
 
 ## Level 1 library
 
