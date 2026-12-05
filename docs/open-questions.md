@@ -874,8 +874,10 @@ FerroBASIC builds several modules.
   `appstart`. The harnesses count the folder as pending.
 - [ ] **Q2 — Module2 reads Main during startup.**
   Probe `level1/module_globals_read_main`. Prints `5` if Main has assigned its
-  initializer, or `0` if Module2 sees only the default; B4J could also refuse
-  the reference. The harnesses count the folder as pending.
+  initializer or `0` for the default. The value precedes `appstart` with eager
+  startup or follows it if Module2 starts on first use. The call prints
+  `module2 used`. B4J could refuse the reference. The harnesses count the
+  folder as pending.
 - [ ] **Q2 — Main reads Module2 during startup.**
   Probe `level1/main_globals_read_module`. Prints `5` if Module2 has assigned
   its initializer, or `0` if Main sees only the default; B4J could also refuse
@@ -930,9 +932,10 @@ FerroBASIC builds several modules.
   `b4j.example.module2$_pt`); otherwise the diagnostic identifies the rejected
   spelling. The harnesses count the folder as pending.
 - [ ] **Q9 — Class without Initialize.**
-  Probe `level1/class_missing_initialize`. Prints `declared` if B4J accepts
-  declaring an instance of the class with no Initialize; otherwise records the
-  refusal. The harnesses count the folder as pending.
+  Probe `level1/class_missing_initialize`. A successful declaration prints
+  `declared`. Reading the default Int field prints `0` or, on error, `caught`
+  and a null-pointer predicate. A build refusal gives the diagnostic. The
+  harnesses count the folder as pending.
 - [ ] **Q9 — Class without Class_Globals.**
   Probe `level1/class_missing_class_globals`. Prints `initialize` if B4J
   accepts the class and runs its initializer; otherwise records the refusal.
@@ -974,8 +977,9 @@ FerroBASIC builds several modules.
   collision diagnostic. The harnesses count the folder as pending.
 - [ ] **Q12 — IsInitialized before Initialize.**
   Probe `level1/class_before_initialize_flag`. Prints `false` if the instance
-  has no initialized context, `true` if it already does, or a build diagnostic
-  if the query is refused. The harnesses count the folder as pending.
+  has no initialized context or `true` if it already does. An error prints
+  `caught` and a null-pointer predicate. A build refusal gives the diagnostic.
+  The harnesses count the folder as pending.
 - [ ] **Q12 — Read a field before Initialize.**
   Probe `level1/class_before_initialize_field`. Prints `x` for the declared
   value, `null` for a null value, a blank line for an empty string, or a
@@ -1049,9 +1053,10 @@ FerroBASIC builds several modules.
   the folder as pending.
 - [ ] **Q18 — Timer event initialized inside a class.**
   Probe `level1/class_timer_target`. Prints `person tick` if the event goes to
-  the class instance or `main tick` if it goes to Main. Either handler disables
-  the timer and stops the message loop. The harnesses count the folder as
-  pending.
+  the class instance or `main tick` if it goes to Main. Either handler
+  disables the timer and stops the message loop. A longer watchdog timer
+  prints `no tick` and stops the loop if neither handler has run. A scheduler
+  stall can hide a late tick. The harnesses count the folder as pending.
 
 ## Level 1 library
 

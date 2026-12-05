@@ -8,3 +8,7 @@ Version=10
 Sub Process_Globals
     Log(Main.X)
 End Sub
+
+Sub Touch
+    Log("module2 used")
+End Sub

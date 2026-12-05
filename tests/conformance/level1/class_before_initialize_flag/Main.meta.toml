@@ -1,7 +1,7 @@
 # Conformance test metadata. See docs/compatibility-testing.md.
 status = "pending-recording"
 level = 1
-features = ["classes", "initialization"]
+features = ["classes", "initialization", "try-catch"]
 
 # Recording run 25; filled in by tools/recorder.
 # [recording]
