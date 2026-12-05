@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ferro_corpus::Status;
-use ferro_recorder::{Config, Environment, Run, Runner, Verdict, record, select};
+use ferro_recorder::{Config, Environment, Run, Runner, Verdict, java, record, select};
 
 struct Fake {
     builder: PathBuf,
@@ -36,9 +36,17 @@ impl Runner for Fake {
         _: Duration,
         env: &Environment,
     ) -> io::Result<Run> {
-        let runs_a_jar = args.iter().any(|a| a == "-jar");
-        // Only a program's runs change the environment.
-        assert_eq!(*env == Environment::default(), !runs_a_jar, "{args:?}");
+        // The builder runs in the recorder's environment; the settings query
+        // and the programs without `_JAVA_OPTIONS`, the programs with the
+        // test variables too.
+        let expected = if program == self.builder {
+            Environment::default()
+        } else if args.iter().any(|a| a == "-jar") {
+            java::test_environment()
+        } else {
+            java::settings_environment()
+        };
+        assert_eq!(*env, expected, "{args:?}");
         if program == self.builder {
             assert_eq!(args[0], "-Task=Build");
             let project = args.last().unwrap().strip_prefix("-Project=").unwrap();

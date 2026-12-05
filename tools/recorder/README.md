@@ -37,7 +37,9 @@ redistributed.
    in its locale, and in the same environment: the recorder's own, with
    `FERRO_TEST_ENV=b4x` set and `FERRO_TEST_UNSET` removed. `_JAVA_OPTIONS`
    is removed too: the JVM applies it after the command line's flags, so it
-   could override the locale and the zone. The builder
+   could override the locale and the zone; the `java -XshowSettings` query
+   that finds the machine's locale runs without it too, so it reports the
+   locale the second run gets. The builder
    runs in the recorder's environment unchanged. Tests may rely on the zone
    and on those two names only
    ([Machine-dependent values](../../docs/compatibility-testing.md#machine-dependent-values)).

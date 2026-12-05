@@ -94,6 +94,16 @@ pub const TEST_UNSET: &str = "FERRO_TEST_UNSET";
 /// [order]: https://github.com/openjdk/jdk/blob/jdk-19%2B36/src/hotspot/share/runtime/arguments.cpp#L2062-L2070
 pub const LATE_JVM_OPTIONS: &str = "_JAVA_OPTIONS";
 
+/// The environment the settings query runs in: [`LATE_JVM_OPTIONS`]
+/// removed, as for the programs, so the machine's locale it reports is the
+/// one a run in the machine's locale gets.
+pub fn settings_environment() -> Environment {
+    Environment {
+        set: Vec::new(),
+        remove: vec![LATE_JVM_OPTIONS.into()],
+    }
+}
+
 /// The environment a program runs in: [`TEST_ENV`] set, [`TEST_UNSET`]
 /// and [`LATE_JVM_OPTIONS`] removed, the rest inherited.
 pub fn test_environment() -> Environment {
@@ -233,6 +243,9 @@ openjdk version \"19.0.2\" 2023-01-17
         let env = test_environment();
         assert_eq!(env.set, [("FERRO_TEST_ENV".to_string(), "b4x".to_string())]);
         assert_eq!(env.remove, ["FERRO_TEST_UNSET", "_JAVA_OPTIONS"]);
+        let env = settings_environment();
+        assert!(env.set.is_empty());
+        assert_eq!(env.remove, ["_JAVA_OPTIONS"]);
     }
 
     #[test]

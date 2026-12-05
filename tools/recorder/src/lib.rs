@@ -196,14 +196,21 @@ pub fn record(config: &Config, runner: &dyn Runner) -> Result<Summary, String> {
     Ok(summary)
 }
 
-/// Asks Java for its version, the platform and the machine's locale.
+/// Asks Java for its version, the platform and the machine's locale,
+/// without `_JAVA_OPTIONS`, as the programs run.
 fn machine(config: &Config, runner: &dyn Runner) -> Result<Machine, String> {
     let args = [
         "-XshowSettings:properties".to_string(),
         "-version".to_string(),
     ];
     let run = runner
-        .run(&config.java, &args, &config.out, Duration::from_secs(60))
+        .run_in(
+            &config.java,
+            &args,
+            &config.out,
+            Duration::from_secs(60),
+            &java::settings_environment(),
+        )
         .map_err(|e| format!("running Java: {e}"))?;
     if run.code != Some(0) {
         return Err(format!(
