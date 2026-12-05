@@ -27,8 +27,8 @@ every milestone. Do not add a CLAUDE.md, or Claude Code will stop reading this f
   The Level 0 corpus is recorded with B4J 10.70 on a Windows
   machine by `tools/recorder`; new pending tests go into the next recording
   run. Recording run 24 is imported. With the Level 1 library probes, there are
-  369 conformance tests: 339 passing, 6 deviations, 24 pending and none
-  provisional. The 24 pending tests await the next recording run (25). See
+  371 conformance tests: 339 passing, 6 deviations, 26 pending and none
+  provisional. The 26 pending tests await the next recording run (25). See
   `docs/roadmap.md`.
 
 ## Read before working

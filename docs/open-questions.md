@@ -199,7 +199,7 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-There are currently 24 pending probes (16 Level 0 and eight Level 1 library)
+There are currently 26 pending probes (18 Level 0 and eight Level 1 library)
 and no provisional corpus results;
 they await the owner's next Windows recording run after run 24.
 
@@ -265,9 +265,7 @@ they await the owner's next Windows recording run after run 24.
       the bytecode and class names B4J generates. `Message` is Java
       `toString()`, not `getMessage()` ([research](research/level0-semantics.md#try--catch-and-lastexception-source-docs)),
       so even a bare exception has a nonempty `Message` (its class name).
-      Dedicated message probes for indices and number parsing are still
-      needed; those cases remain part of this question.
-      Three pending probes log predicates, never the whole text:
+      Five pending probes log predicates, never the whole text:
   - `level0/exception_message_null_pointer`: `GetType(Null)` dereferences
     null. A JEP 358 message prints `kind=true`, `detail=true`, `because=true`;
     a bare NPE prints `kind=true`, `detail=false`, `because=false`, as
@@ -295,6 +293,32 @@ they await the owner's next Windows recording run after run 24.
     the direct probes also check the kind prefix. Every probe prints
     `no exception` if its operation succeeds (the null probe also logs
     the returned type).
+  - `level0/exception_message_index`: an array index, a `List.Get`, a
+    `CharAt` and a `SubString2` past the end. JDK 19's [VM array
+    message](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/hotspot/share/interpreter/interpreterRuntime.cpp),
+    [ArrayList.get](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/util/ArrayList.java)
+    through `Objects.checkIndex`, and [String's
+    checkIndex](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/String.java)
+    print `kind=true`, `index=true`, `length=true` ("Index 5 out of bounds
+    for length 3"); the `List.Get` text is already recorded
+    (`exception_printing`). JDK 19's
+    [checkBoundsBeginEnd](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/String.java)
+    prints `kind=true`, `begin=true`, `length=true` ("begin 3, end 99,
+    length 12"), the wording `CharAt` does not use. FerroBASIC prints the
+    same texts meanwhile; a bare exception prints `kind=true`, `index=false`,
+    `length=false`.
+  - `level0/exception_message_number_format`: an empty String to a Long and
+    a Double, an overflowing Long, and text with a space, converted through
+    `ObjectToLongNumber`/`ObjectToNumber`. JDK 19's
+    [Long.parseLong](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/Long.java)
+    and [forInputString](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/NumberFormatException.java)
+    print `kind=true`, `input=true` ("For input string: ..."), also for the
+    empty String and the overflow; [Double.parseDouble](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/Double.java)
+    prints `kind=true`, `input=true` for other text but `kind=true`,
+    `input=false` ("empty String") for an empty one. FerroBASIC prints the
+    same meanwhile. The texts "null", "a", "[1, 2]", "true" and
+    "java.lang.Object@<hash>" are already recorded or researched, so the
+    probe asks only the unrecorded cases.
 
   Planned deviation (the next free ID; the old D8 is retired), only if
   run 25 confirms a difference: original behaviour is the JDK's detail
