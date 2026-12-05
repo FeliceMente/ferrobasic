@@ -237,7 +237,13 @@ tests):
   code units; `CompareTo` returns the difference of the first differing code
   units, or of the lengths; `Replace` is literal, left to right; `Trim`
   removes code units up to U+0020 only; an index out of range raises
-  `StringIndexOutOfBoundsException`. Case mapping is the open question on
+  `StringIndexOutOfBoundsException`: JDK 19's `CharAt` goes through
+  `String.checkIndex` ("Index 15 out of bounds for length 12") while
+  `SubString2` goes through `checkBoundsBeginEnd` ("begin 3, end 99,
+  length 12") (**source**: [String](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/String.java),
+  [StringLatin1](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/StringLatin1.java));
+  probe `level0/exception_message_index` records both through
+  `LastException.Message`. Case mapping is the open question on
   locales. FerroBASIC uses Unicode default casing (`"Straße".ToUpperCase`
   is `STRASSE`).
 - `EqualsIgnoreCase`, `SortCaseInsensitive` and `SortTypeCaseInsensitive`
@@ -399,7 +405,14 @@ Checked on OpenJDK 21 (the `math_builtins`, `bit_functions`,
   leading ASCII sign and decimal UTF-16 digits, with no trimming, fraction
   or exponent; overflow raises NumberFormatException (**source**:
   [Long.parseLong](https://docs.oracle.com/en/java/javase/19/docs/api/java.base/java/lang/Long.html#parseLong(java.lang.String))).
-  Direct String-to-Long still uses Double parsing and narrowing.
+  The failure texts differ by parser: JDK 19's `Long.parseLong` reports
+  `For input string: ""` for an empty String through
+  [forInputString](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/NumberFormatException.java),
+  while `Double.parseDouble` of an empty String reports `empty String`
+  (**source**: [readJavaFormatString](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/jdk/internal/math/FloatingDecimal.java));
+  probe `level0/exception_message_number_format` records both through
+  `LastException.Message`. Direct String-to-Long still uses Double parsing
+  and narrowing.
 - [`BA.ObjectToBoolean` and `ObjectToChar`](https://github.com/AnywhereSoftware/B4J/blob/e26e645a611dd24c2034fbbeaf11ba26b70dee8b/jCore/src/anywheresoftware/b4a/BA.java#L451-L462)
   preserve Boolean / Character values; otherwise Boolean parses
   `String.valueOf(o)` and Char takes the first UTF-16 code unit of
