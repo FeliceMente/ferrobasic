@@ -151,8 +151,7 @@ every refusal of something still open is a "not known yet" diagnostic.
 - [ ] **First probe batch** (task D), after B: the
       [questions for probes](spec/level1.md#questions-for-probes) as
       `pending-recording` tests (with `ferro_rejects` where FerroBASIC
-      refuses them), their entries in `docs/open-questions.md`, and C's
-      library questions.
+      refuses them) and their entries in `docs/open-questions.md`.
 - [ ] **Recording run 25** on the owner's Windows machine (B4J 10.70), with
       the recorder of task B: the batch above and task C's probes,
       imported as the steward skill says ("Recording runs"). Run 24 came
