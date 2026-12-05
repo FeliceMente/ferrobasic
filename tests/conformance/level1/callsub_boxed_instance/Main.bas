@@ -4,10 +4,10 @@ End Sub
 Sub AppStart (Args() As String)
     ' Q35 of docs/spec/level1.md: CallSub with an Object holding an
     ' initialized instance?
-    ' Prints true if the result is Null or false for a value; the target
-    ' logs called in Main or instance f in Person if dispatched. A raised
-    ' error prints caught and predicates for class-cast and class-not-found
-    ' errors. A build refusal gives the diagnostic.
+    ' Prints true if the result is Null or false for a value. Person logs
+    ' instance f if dispatched there; called identifies fallback to Main. A
+    ' raised error prints caught and predicates for class-cast and class-
+    ' not-found errors. A build refusal gives the diagnostic.
     ' FerroBASIC does not build several modules yet; the harnesses count
     ' this test as pending.
     ' See docs/open-questions.md, Level 1.

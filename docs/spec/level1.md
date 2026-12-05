@@ -726,9 +726,9 @@ terminates.
     `Wait For (x) E (V As Int)` and logs `B`; `AppStart` calls `A`, then
     `B` inside `Try`/`Catch` logging
     `LastException.Message.Contains("NullPointerException")`, then
-    `CallSubDelayed(x, "Fire")` and `CallSubDelayed2(Me, "E", 2)`, then
-    stops the loop. A second probe calls `B` before `A`. Which call raises,
-    and which waits resume, in what order?
+    `CallSubDelayed(x, "Fire")` and `CallSubDelayed2(Me, "E", 2)`. A
+    final posted Sub stops the running loop. A second probe calls `B`
+    before `A`. Which call raises, and which waits resume, in what order?
     Probes `level1/wait_for_unfiltered_first`,
     `level1/wait_for_filtered_first`.
 35. **CallSub and SubExists on objects that are not instances.**

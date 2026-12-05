@@ -8,6 +8,7 @@ Sub AppStart (Args() As String)
     ' A registration prints its registered label or its caught label and a
     ' null-pointer predicate. A resumed wait prints A: or B: with 1 from the
     ' class or 2 from Main, in delivery order.
+    ' finished marks the end of dispatch.
     ' FerroBASIC does not build several modules yet; the harnesses count
     ' this test as pending.
     ' See docs/open-questions.md, Level 1.
@@ -28,7 +29,7 @@ Sub AppStart (Args() As String)
     End Try
     CallSubDelayed(x, "Fire")
     CallSubDelayed2(Me, "E", 2)
-    StopMessageLoop
+    CallSubDelayed(Me, "Finish")
     StartMessageLoop
 End Sub
 
@@ -40,4 +41,9 @@ End Sub
 Sub B
     Wait For (x) E (V As Int)
     Log("B: " & V)
+End Sub
+
+Sub Finish
+    Log("finished")
+    StopMessageLoop
 End Sub

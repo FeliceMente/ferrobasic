@@ -2,7 +2,7 @@
 status = "pending-recording"
 ferro_rejects = true   # rejected until a recording shows what B4J does
 level = 1
-features = ["events", "callsub", "message-loop", "try-catch"]
+features = ["events", "callsub", "message-loop"]
 
 # Recording run 25; filled in by tools/recorder.
 # [recording]

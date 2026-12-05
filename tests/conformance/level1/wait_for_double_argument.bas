@@ -3,9 +3,9 @@ End Sub
 
 Sub AppStart (Args() As String)
     ' Q29 of docs/spec/level1.md: Double argument delivered to Wait For?
-    ' wait: 5 or wait: 6 shows how it converts to Int; regular: 5 shows the
-    ' ordinary Sub got the event; caught prints predicates for class-cast,
-    ' bad argument and bad number errors. after marks the end of dispatch.
+    ' wait: 5 or wait: 6 shows how it converts to Int. caught prints
+    ' predicates for class-cast, bad argument and bad number errors. after
+    ' marks the end of dispatch.
     ' FerroBASIC rejects this program.
     ' See docs/open-questions.md, Level 1.
     Observe

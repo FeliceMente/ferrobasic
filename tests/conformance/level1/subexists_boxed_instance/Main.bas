@@ -4,7 +4,7 @@ End Sub
 Sub AppStart (Args() As String)
     ' Q35 of docs/spec/level1.md: SubExists with an Object holding an
     ' initialized instance?
-    ' Prints true if F is found or false if it is absent. A raised error
+    ' Prints true if Person's F is found or false if it is absent. A raised error
     ' prints caught and predicates for class-cast and class-not-found
     ' errors. A build refusal gives the diagnostic.
     ' FerroBASIC does not build several modules yet; the harnesses count
@@ -20,9 +20,4 @@ Sub AppStart (Args() As String)
         Log(LastException.Message.Contains("ClassCastException"))
         Log(LastException.Message.Contains("ClassNotFoundException"))
     End Try
-End Sub
-
-Sub F As Int
-    Log("called")
-    Return 7
 End Sub

@@ -967,15 +967,14 @@ FerroBASIC builds several modules.
   pause and catches Mod by zero. The build can refuse the Try, or the resumed
   error can escape without the marker. FerroBASIC rejects this program.
 - [ ] **Q29 — String argument delivered to Wait For.**
-  Probe `level1/wait_for_string_argument`. `wait: 5` shows conversion to Int;
-  `regular: 5` shows the ordinary Sub got the event; `caught` prints predicates
-  for class-cast, bad argument and bad number errors. `after` marks the end of
-  dispatch. FerroBASIC rejects this program.
+  Probe `level1/wait_for_string_argument`. `wait: 5` shows conversion to Int.
+  `caught` prints predicates for class-cast, bad argument and bad number
+  errors. `after` marks the end of dispatch. FerroBASIC rejects this program.
 - [ ] **Q29 — Double argument delivered to Wait For.**
   Probe `level1/wait_for_double_argument`. `wait: 5` or `wait: 6` shows how it
-  converts to Int; `regular: 5` shows the ordinary Sub got the event; `caught`
-  prints predicates for class-cast, bad argument and bad number errors. `after`
-  marks the end of dispatch. FerroBASIC rejects this program.
+  converts to Int. `caught` prints predicates for class-cast, bad argument and
+  bad number errors. `after` marks the end of dispatch. FerroBASIC rejects
+  this program.
 - [ ] **Q29 — Event name case and Wait For precedence.**
   Probe `level1/wait_for_event_case`. `wait: 5` shows the differently cased
   call resumed the wait and took precedence over the regular Sub; `regular: 5`
@@ -1035,13 +1034,15 @@ FerroBASIC builds several modules.
 - [ ] **Q34 — Mixed Wait For filters with A registering first.**
   Probe `level1/wait_for_unfiltered_first`. A registration prints its
   `registered` label or its `caught` label and a null-pointer predicate. A
-  resumed wait prints `A:` or `B:` with `1` from the class or `2` from Main, in
-  delivery order. The harnesses count the folder as pending.
+  resumed wait prints `A:` or `B:` with `1` from the class or `2` from Main,
+  in delivery order. `finished` marks the end of dispatch. The harnesses count
+  the folder as pending.
 - [ ] **Q34 — Mixed Wait For filters with B registering first.**
   Probe `level1/wait_for_filtered_first`. A registration prints its
   `registered` label or its `caught` label and a null-pointer predicate. A
-  resumed wait prints `A:` or `B:` with `1` from the class or `2` from Main, in
-  delivery order. The harnesses count the folder as pending.
+  resumed wait prints `A:` or `B:` with `1` from the class or `2` from Main,
+  in delivery order. `finished` marks the end of dispatch. The harnesses count
+  the folder as pending.
 - [ ] **Q35 — SubExists with a plain Object.**
   Probe `level1/subexists_plain_object`. A bare Dim creates a Java Object
   (recording: `level0/object_dim_default`). Prints `true` if F is found or
@@ -1050,11 +1051,11 @@ FerroBASIC builds several modules.
   FerroBASIC rejects this program.
 - [ ] **Q35 — CallSub with a plain Object.**
   Probe `level1/callsub_plain_object`. A bare Dim creates a Java Object
-  (recording: `level0/object_dim_default`). Prints `true` if the result is Null
-  or `false` for a value; the target logs `called` in Main or `instance f` in
-  Person if dispatched. A raised error prints `caught` and predicates for
-  class-cast and class-not-found errors. A build refusal gives the diagnostic.
-  FerroBASIC rejects this program.
+  (recording `level0/object_dim_default`). Prints `true` if the result is Null
+  or `false` for a value. Main logs `called` if dispatched there. A raised
+  error prints `caught` and predicates for class-cast and class-not-found
+  errors. A build refusal gives the diagnostic. FerroBASIC rejects this
+  program.
 - [ ] **Q35 — SubExists with an initialized List.**
   Probe `level1/subexists_list`. Prints `true` if F is found or `false` if it
   is absent. A raised error prints `caught` and predicates for class-cast and
@@ -1062,32 +1063,31 @@ FerroBASIC builds several modules.
   rejects this program.
 - [ ] **Q35 — CallSub with an initialized List.**
   Probe `level1/callsub_list`. Prints `true` if the result is Null or `false`
-  for a value; the target logs `called` in Main or `instance f` in Person if
-  dispatched. A raised error prints `caught` and predicates for class-cast and
-  class-not-found errors. A build refusal gives the diagnostic. FerroBASIC
-  rejects this program.
+  for a value. Main logs `called` if dispatched there. A raised error prints
+  `caught` and predicates for class-cast and class-not-found errors. A build
+  refusal gives the diagnostic. FerroBASIC rejects this program.
 - [ ] **Q35 — SubExists with a String naming no module.**
   Probe `level1/subexists_unknown_module`. Prints `true` if F is found or
   `false` if it is absent. A raised error prints `caught` and predicates for
   class-cast and class-not-found errors. A build refusal gives the diagnostic.
   FerroBASIC rejects this program.
 - [ ] **Q35 — CallSub with a String naming no module.**
-  Probe `level1/callsub_unknown_module`. Prints `true` if the result is Null or
-  `false` for a value; the target logs `called` in Main or `instance f` in
-  Person if dispatched. A raised error prints `caught` and predicates for
-  class-cast and class-not-found errors. A build refusal gives the diagnostic.
-  FerroBASIC rejects this program.
+  Probe `level1/callsub_unknown_module`. Prints `true` if the result is Null
+  or `false` for a value. Main logs `called` if dispatched there. A raised
+  error prints `caught` and predicates for class-cast and class-not-found
+  errors. A build refusal gives the diagnostic. FerroBASIC rejects this
+  program.
 - [ ] **Q35 — SubExists with an Object holding an initialized instance.**
-  Probe `level1/subexists_boxed_instance`. Prints `true` if F is found or
-  `false` if it is absent. A raised error prints `caught` and predicates for
-  class-cast and class-not-found errors. A build refusal gives the diagnostic.
-  The harnesses count the folder as pending.
+  Probe `level1/subexists_boxed_instance`. Prints `true` if Person’s `F` is
+  found or `false` if it is absent. A raised error prints `caught` and
+  predicates for class-cast and class-not-found errors. A build refusal gives
+  the diagnostic. The harnesses count the folder as pending.
 - [ ] **Q35 — CallSub with an Object holding an initialized instance.**
-  Probe `level1/callsub_boxed_instance`. Prints `true` if the result is Null or
-  `false` for a value; the target logs `called` in Main or `instance f` in
-  Person if dispatched. A raised error prints `caught` and predicates for
-  class-cast and class-not-found errors. A build refusal gives the diagnostic.
-  The harnesses count the folder as pending.
+  Probe `level1/callsub_boxed_instance`. Prints `true` if the result is Null
+  or `false` for a value. Person logs `instance f` if dispatched there.
+  `called` identifies fallback to Main. A raised error prints `caught` and
+  predicates for class-cast and class-not-found errors. A build refusal gives
+  the diagnostic. The harnesses count the folder as pending.
 
 ## Level 1 library
 
