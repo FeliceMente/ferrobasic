@@ -945,7 +945,10 @@ initialization keywords, rather than changed as part of research.
     [#146](https://github.com/FeliceMente/ferrobasic/issues/146).
   - `level1/system_property_fixed`: `zone=UTC`, `language=en`,
     `country=US`, the properties the recorder fixes for the reference run.
-    The run in the machine's locale prints its own language and country.
+    Language and country are the formatting locale's (`user.language.format`,
+    `user.country.format`), falling back to the base properties, as the
+    recorder reads them to decide on the run in the machine's locale; that
+    run, when there is one, prints the machine's.
 
   Ordinary property set/read and IsDevTool rules are source-backed;
   FerroBASIC refuses these members as Level 1 process environment.

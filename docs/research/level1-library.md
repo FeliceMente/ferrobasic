@@ -426,7 +426,7 @@ All 14 have `level = 1`, `status = "pending-recording"`,
 | L1L9 `datetime_timeparse_today` | Start of today in UTC for both parses: `midnight=true; afternoon=true; noon=true`; epoch-only parser: `midnight=false; afternoon=false`; another zone's day start: all three `false` | refuses DateTime (Level 1) |
 | L1L10 `environment_test_variables` | `set=b4x; unset=fallback; empty=`; another `unset` value: the name was not removed, or the default unused | refuses GetEnvironmentVariable (Level 1) |
 | L1L10 `environment_name_case` | Case-insensitive names: `lower=true; mixed=true`; case-sensitive: both `false` | refuses GetEnvironmentVariable (Level 1) |
-| L1L10 `system_property_fixed` | `zone=UTC; language=en; country=US` (the machine-locale run prints its own language and country) | refuses GetSystemProperty (Level 1) |
+| L1L10 `system_property_fixed` | `zone=UTC; language=en; country=US`, the formatting locale's (falling back to the base properties), as the recorder chooses the machine-locale run, which prints the machine's | refuses GetSystemProperty (Level 1) |
 
 `ferro check` exits 3 for every probe. Temporary diagnostic
 samples checked 56 member/property/formatter cases across every signature group, including Matcher2,
