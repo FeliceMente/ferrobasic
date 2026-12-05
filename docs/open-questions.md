@@ -920,9 +920,11 @@ initialization keywords, rather than changed as part of research.
     decrease), `quick=true` (under a minute elapsed), `total=5000050000`;
     a `false` is the answer to look at.
   - `level1/datetime_timeparse_today`: is TimeParse's date part the start
-    of today, in UTC? `midnight=true`, `within=true`, `noon=true` if so;
-    an epoch-only parser prints `within=false`, a day start in another
-    zone `midnight=false`.
+    of today, in UTC, for both `00:00:00` and `12:34:56`? Each is checked
+    against the UTC day starts of the readings before and after the calls
+    (either, if they span midnight). `midnight=true`, `afternoon=true`,
+    `noon=true` if so; an epoch-only parser prints `false` for the first
+    two, a day start in another zone `false` for all three.
 
   Still open with no probe: the DST gaps and overlaps of a real zone,
   which need a per-test zone that the contract does not provide.
