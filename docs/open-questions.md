@@ -316,7 +316,8 @@ they await the owner's next Windows recording run after run 24.
     print `kind=true`, `input=true` ("For input string: ..."), also for the
     empty String and the overflow; [Double.parseDouble](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/Double.java)
     prints `kind=true`, `input=true` for other text but `kind=true`,
-    `input=false` ("empty String") for an empty one. FerroBASIC prints the
+    `input=false`, `empty=true` ("empty String") for an empty one, while a
+    bare NumberFormatException gives `empty=false`. FerroBASIC prints the
     same meanwhile. The texts "null", "a", "[1, 2]", "true" and
     "java.lang.Object@<hash>" are already recorded or researched, so the
     probe asks only the unrecorded cases.
