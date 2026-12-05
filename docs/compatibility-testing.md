@@ -149,13 +149,12 @@ file: its expected stdout, derived by hand from the sources in
 
 [Run 24](research/recording-run-24.md) (2026-11-21) recorded 123 tests:
 the 78 negative and 6 deviation tests, and 39 Level 0 probes. Both
-conformance targets report **370 tests, 339 passing, 6 documented
-deviations, 0 failures, 25 pending and 0 passes against provisional
+conformance targets report **414 tests, 339 passing, 6 documented
+deviations, 0 failures, 69 pending and 0 passes against provisional
 output**. Passes include negative tests rejected as expected. Of the 39
 probes, 19 were refused and are negative tests, and all 20 recordings
-pass. The 25 pending tests (16 Level 0, eight
-[Level 1 library probes](research/level1-library.md) and one Level 1
-probe of several modules) await run 25. No
+pass. The 69 pending tests (16 Level 0, 44 Level 1 and 9 Level 2)
+await run 25. No
 `.provisional` files remain. The conformance gate is
 satisfied, and the first M1 [Language Server diagnostics](language-server.md)
 are implemented

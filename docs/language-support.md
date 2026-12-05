@@ -93,8 +93,8 @@ The "not yet" rows come from the
 | `Exit`, `Continue`, `Return` | ✅ | `Exit` also leaves a `Select` |
 | `Try … Catch … End Try`, `LastException` | ✅ | a `Catch` sees the innermost cause; JDK messages are *(open)*: probes `exception_message_null_pointer`, `exception_message_class_cast`, `exception_message_illegal_argument`; tests `uncaught_error`, `list_sort_type_errors` |
 | Statements nested more than 1000 deep | ⚠️ | a compile error (D1); test `deep_nesting` |
-| `Sleep`, `Wait For`, resumable subs | ❌ | Level 2 |
-| Events (`Sub Name_Event`), `Sender` | ❌ | Level 1 |
+| `Sleep`, `Wait For`, resumable subs | ❌ | Level 2. Completion, parameter binding and errors across a pause are *(open)*. Probes include `level1/resumable_immediate_complete`, `level1/wait_for_string_argument` and `level1/resumable_try_sleep`. [Resumable-sub probes](spec/level1.md#resumable-subs). |
+| Events (`Sub Name_Event`), `Sender` | ❌ | Level 1. Event signatures, dispatch and Sender's scope are *(open)*. Probes include `level1/timer_bad_tick_signature`, `level1/event_declared_callback` and `level1/sender_in_direct_sub`. [Event probes](spec/level1.md#events-1). |
 
 ## Subs
 
@@ -103,7 +103,7 @@ The "not yet" rows come from the
 | `Sub`, `Private Sub`, `Public Sub`, parameters, `As` return types | ✅ | arrays as parameters and results too; a Sub without `As` returns a `String`, as B4J declares it: `Return <value>` builds, and its call has that value (tests `return_value_untyped_sub`, `untyped_sub_return_value_used`, `untyped_sub_return_type`) |
 | Recursion | ✅ | |
 | Calls with or without parentheses for no arguments | ✅ | |
-| `CallSub`, `CallSub2`, `CallSub3`, `CallSubDelayed`, `CallSubDelayed2`, `CallSubDelayed3`, `SubExists` | ❌ | Level 2 |
+| `CallSub`, `CallSub2`, `CallSub3`, `CallSubDelayed`, `CallSubDelayed2`, `CallSubDelayed3`, `SubExists` | ❌ | Level 2. Component resolution, missing Subs and exception propagation are *(open)*. Probes include `level1/module_component_callsub`, `level1/callsub_missing_initialized` and `level1/callsub_error_appstart`. [Dynamic call probes](spec/level1.md#callsub-and-subexists). |
 
 ## Strings
 
@@ -131,7 +131,7 @@ The "not yet" rows come from the
 | `Bit` | 🟡 | 11 of the 13 in the reference: `And`, `Or`, `Xor`, `Not`, `ShiftLeft`, `ShiftRight`, `UnsignedShiftRight`, `ToHexString`, `ToBinaryString`, `ToOctalString`, `ParseInt`. Missing: `ArrayCopy`, `InputStreamToBytes`, and the `Long` variants the runtime also has (`AndLong`, `ParseLong`, `ToHexStringLong`…). Test `bit_functions`. |
 | `DateTime` | ❌ | Level 1; [library research](research/level1-library.md#datetime-parsing-and-formatting). Literal pattern validation *(open)*: `level1/datetime_invalid_patterns`; clock/zone probes await OD5. |
 | `Regex`, `Matcher` | ❌ | Level 1; [library research](research/level1-library.md#regex-methods), including Matcher2 and all Matcher members. Literal pattern validation *(open)*: `level1/regex_invalid_literal`. |
-| `Timer` | ❌ | Level 1 (needs events) |
+| `Timer` | ❌ | Level 1 (needs events). A missing or mismatched handler is *(open)*: probes `level1/timer_missing_tick` and `level1/timer_bad_tick_signature`. |
 | `File`, streams, `TextReader`/`TextWriter` | ❌ | Level 3 |
 
 ## Keywords and functions
@@ -145,7 +145,7 @@ The "not yet" rows come from the
 | Random numbers | ✅ | `Rnd`, `RndSeed`; a seeded sequence matches B4J. Test `random_seeded`. |
 | Collections | ✅ | `Array`, `CreateMap` |
 | Types | ⚠️ | `GetType` gives B4J's names for primitives, boxes, `String`, `List`, `Map` and records (test `record_get_type`); other values differ *(open)* |
-| Program | 🟡 | `ExitApplication`, `ExitApplication2`. Missing: `StartMessageLoop`, `StopMessageLoop` (Level 2). Test `exit_code`. |
+| Program | 🟡 | `ExitApplication`, `ExitApplication2`. Missing: `StartMessageLoop`, `StopMessageLoop` (see [OD2](roadmap.md#m2-owner-decisions)). Stop ordering is *(open)*: probes `level1/message_loop_stop_between_posts` and `level1/message_loop_stop_before_posts`. Test `exit_code`. |
 | Errors | 🟡 | `LastException`. Missing: `ThrowException` (not assigned to a level yet). |
 | Conversions | ❌ | `BytesToString`, `CharsToString`: Level 1; [library research](research/level1-library.md#bytestostring-and-charstostring). Sentinel length and invalid decoding *(open)*: `level1/bytes_length_rest`, `level1/bytes_invalid_sequences`. |
 | Process environment | ❌ | `GetEnvironmentVariable`, `GetSystemProperty`, `SetSystemProperty`, `IsDevTool`: Level 1; [library research](research/level1-library.md#environment-system-properties-and-product-identity). Machine-dependent probes await OD5. |
