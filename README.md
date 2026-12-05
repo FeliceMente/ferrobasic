@@ -7,6 +7,8 @@
 
 **A B4X-compatible, multi-target BASIC compiler, written in Rust.**
 
+[Project website](https://felicemente.github.io/ferrobasic/)
+
 FerroBASIC aims to build existing B4X projects without changes, and to compile
 the same source to the JVM and Android, native desktop (Windows, macOS, Linux),
 iOS, WebAssembly and microcontrollers such as the Raspberry Pi Pico. It
