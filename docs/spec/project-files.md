@@ -173,6 +173,13 @@ the IDE does when they differ is not known, so nothing depends on them yet.
 At Level 0, `ferro check`, `run` and `bundle` still accept only a project
 with no module (see [At Level 0](#at-level-0)).
 
+For a Level 1 conformance test of several modules (a folder, see
+[compatibility-testing.md](../compatibility-testing.md#test-file-layout)),
+the recorder writes a project with one `Module<n>=<Name>` line per module,
+in name order, between `Library1=jcore` and `NumberOfFiles`, and
+`NumberOfModules` set to their count; the modules sit beside it, with their
+own headers ([tools/recorder](../../tools/recorder/README.md#tests-of-several-modules)).
+
 ## Sources
 
 - Console projects: [`helloworld.b4j`](https://github.com/rwbl/b4j-howtos/blob/master/helloworld.b4j)

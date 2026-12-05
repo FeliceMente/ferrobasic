@@ -7,7 +7,11 @@
 //! an uncaught error, `' HANG` never ends, `' NO BUILD` fails the build,
 //! `' NO LIBRARY` fails it with a Java compiler error about the class path, and
 //! `' REFUSE` fails it as the Java compiler did in recording run 21, naming
-//! the line that holds `For Each`.
+//! the line that holds `For Each`. In a module of a test of several modules,
+//! `' REFUSE HERE` fails it with the toolchain's error on the line after it,
+//! naming the module, `' JAVAC HERE` with a Java compiler error in the
+//! module's generated file, and `' JAVAC ELSEWHERE` with one in a generated
+//! file that is no module's.
 
 use std::fs;
 use std::io;
@@ -44,6 +48,13 @@ impl Runner for Fake {
                 return Ok(Run {
                     code: Some(1),
                     stdout: format!("Compiling generated Java code.\r\nSystem.Exception: {error}\r\n   in h8.a(a A_0)\r\n{error}").into_bytes(),
+                    ..Run::default()
+                });
+            }
+            if let Some(error) = module_refusal(dir)? {
+                return Ok(Run {
+                    code: Some(1),
+                    stdout: error.into_bytes(),
                     ..Run::default()
                 });
             }
@@ -119,6 +130,45 @@ impl Runner for Fake {
         }
         Ok(run)
     }
+}
+
+/// The builder's error for a `' REFUSE HERE` or `' JAVAC HERE` in a module
+/// beside the project, with the line counted from the one after the
+/// module's header.
+fn module_refusal(dir: &Path) -> io::Result<Option<String>> {
+    for e in fs::read_dir(dir)? {
+        let path = e?.path();
+        if path.extension().is_none_or(|x| x != "bas") {
+            continue;
+        }
+        let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let text = fs::read_to_string(&path)?;
+        let code = text.split_once("@EndOfDesignText@").unwrap().1;
+        let lines: Vec<&str> = code.lines().skip(1).collect();
+        let lower = name.to_lowercase();
+        for (marker, javac) in [
+            ("' REFUSE HERE", None),
+            ("' JAVAC HERE", Some(lower.as_str())),
+            ("' JAVAC ELSEWHERE", Some("elsewhere")),
+        ] {
+            let Some(i) = lines.iter().position(|l| l.contains(marker)) else {
+                continue;
+            };
+            let (line, shown) = (i + 2, lines[i + 1].trim());
+            return Ok(Some(if let Some(java) = javac {
+                format!(
+                    "Error: B4J line: {line}\r\n{shown}\r\n\
+                     src\\b4j\\example\\{java}.java:12: error: cannot find symbol\r\n1 error\r\n"
+                )
+            } else {
+                format!(
+                    "Error parsing program.\r\nError description: Unknown member: x\r\n\
+                     Error occurred on line: {line} ({name})\r\n{shown}\r\nWord: x\r\n"
+                )
+            }));
+        }
+    }
+    Ok(None)
 }
 
 const PENDING: &str =
@@ -502,4 +552,142 @@ fn selects_tests_by_name() {
     config.dry_run = true;
     record(&config, &fake(&root)).unwrap();
     assert!(!root.join("out").exists());
+}
+
+const STATIC: &str = "B4J=true\r\nGroup=Default Group\r\nModulesStructureVersion=1\r\nType=StaticCode\r\nVersion=10\r\n@EndOfDesignText@\r\n";
+const CLASS: &str = "B4J=true\r\nGroup=Default Group\r\nModulesStructureVersion=1\r\nType=Class\r\nVersion=10\r\n@EndOfDesignText@\r\n";
+const REJECTED: &str = "status = \"pending-recording\"\nferro_rejects = true\nlevel = 1\n";
+
+/// A repository whose one test is the folder `level1/<test>`, holding
+/// `files` (name, text).
+fn folder_repo(name: &str, test: &str, files: &[(&str, String)]) -> PathBuf {
+    let root = repo(name, &[]);
+    let folder = root.join("tests/conformance/level1").join(test);
+    fs::create_dir_all(&folder).unwrap();
+    for (file, text) in files {
+        fs::write(folder.join(file), text).unwrap();
+    }
+    root
+}
+
+#[test]
+fn records_a_test_of_several_modules() {
+    let counter = format!("{CLASS}Sub Class_Globals\r\nEnd Sub\r\n");
+    let module2 = format!("{STATIC}Sub Process_Globals\r\n    ' OUT: module2\r\nEnd Sub\r\n");
+    let root = folder_repo(
+        "several_modules",
+        "order",
+        &[
+            ("Main.bas", "' OUT: main\n".into()),
+            ("Main.meta.toml", REJECTED.into()),
+            ("Module2.bas", module2.clone()),
+            ("Counter.bas", counter.clone()),
+        ],
+    );
+    let mut config = config(&root);
+    config.keep = true;
+    config.dry_run = true;
+    record(&config, &fake(&root)).unwrap();
+    config.dry_run = false;
+    let summary = record(&config, &fake(&root)).unwrap();
+    assert_eq!(summary.entries.len(), 1);
+    assert_eq!(summary.entries[0].name, "level1/order");
+    assert_eq!(summary.entries[0].verdict, Verdict::Recorded);
+
+    // The project names the modules, which sit beside it byte for byte.
+    let work = root.join("out/work/level1-order");
+    let project = read(work.join("Main.b4j"));
+    assert!(
+        project.starts_with(
+            "AppType=StandardJava\nBuild1=Default,b4j.example\nGroup=Default Group\n\
+             Library1=jcore\nModule1=Counter\nModule2=Module2\nNumberOfFiles=0\n\
+             NumberOfLibraries=1\nNumberOfModules=2\nVersion=10\n@EndOfDesignText@\n"
+        ),
+        "{project}"
+    );
+    assert!(project.ends_with("#End Region\n\n' OUT: main\n"));
+    assert_eq!(read(work.join("Counter.bas")), counter);
+    assert_eq!(read(work.join("Module2.bas")), module2);
+    assert!(work.join("Objects/Main.jar").is_file());
+
+    // The outputs sit beside `Main.bas`, with its stem.
+    let conf = root.join("out/tests/conformance/level1/order");
+    assert_eq!(read(conf.join("Main.expected")), "main\n");
+    assert!(read(conf.join("Main.meta.toml")).contains("[recording]"));
+    assert!(
+        !root
+            .join("out/tests/conformance/level1/order.expected")
+            .exists()
+    );
+}
+
+#[test]
+fn maps_a_refusal_to_the_module_named() {
+    let meta = |root: &Path| read(root.join("out/tests/conformance/level1/t/Main.meta.toml"));
+    let counter = format!("{CLASS}Sub Class_Globals\r\nEnd Sub\r\n' REFUSE HERE\r\nLog(x)\r\n");
+    // In the toolchain's form: the module is named.
+    let root = folder_repo(
+        "refused_module",
+        "t",
+        &[
+            ("Main.bas", "Sub AppStart\nLog(x)\nEnd Sub\n".into()),
+            ("Main.meta.toml", REJECTED.into()),
+            ("Counter.bas", counter.clone()),
+        ],
+    );
+    let summary = record(&config(&root), &fake(&root)).unwrap();
+    assert_eq!(summary.entries[0].verdict, Verdict::Refused);
+    assert!(
+        meta(&root).contains("# On line 10 of Counter.bas (the builder's line 4): Log(x)\n"),
+        "{}",
+        meta(&root)
+    );
+
+    // In the Java compiler's form: the module's name in lower case, and the
+    // code shown verified in that file.
+    let javac = counter.replace("REFUSE HERE", "JAVAC HERE");
+    let root = folder_repo(
+        "javac_module",
+        "t",
+        &[
+            ("Main.bas", "Sub AppStart\nLog(x)\nEnd Sub\n".into()),
+            ("Main.meta.toml", REJECTED.into()),
+            ("Counter.bas", javac.clone()),
+        ],
+    );
+    record(&config(&root), &fake(&root)).unwrap();
+    assert!(
+        meta(&root).contains("# On line 10 of Counter.bas (the builder's line 4): Log(x)\n"),
+        "{}",
+        meta(&root)
+    );
+
+    // A generated file that is no module's: a single verified match is
+    // kept, two are not, as nothing tells them apart.
+    let elsewhere = counter.replace("REFUSE HERE", "JAVAC ELSEWHERE");
+    let files = |other: Option<&str>| {
+        let mut files = vec![
+            ("Main.bas", "Sub AppStart\nLog(x)\nEnd Sub\n".to_string()),
+            ("Main.meta.toml", REJECTED.to_string()),
+            ("Counter.bas", elsewhere.clone()),
+        ];
+        if let Some(text) = other {
+            files.push(("Other.bas", text.to_string()));
+        }
+        files
+    };
+    let root = folder_repo("unique_module", "t", &files(Some(CLASS)));
+    record(&config(&root), &fake(&root)).unwrap();
+    assert!(
+        meta(&root).contains("# On line 10 of Counter.bas (the builder's line 4): Log(x)\n"),
+        "{}",
+        meta(&root)
+    );
+    let root = folder_repo("ambiguous_module", "t", &files(Some(&elsewhere)));
+    record(&config(&root), &fake(&root)).unwrap();
+    assert!(
+        meta(&root).contains("# On the builder's line 4: Log(x)\n"),
+        "{}",
+        meta(&root)
+    );
 }

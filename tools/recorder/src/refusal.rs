@@ -33,6 +33,11 @@ pub struct Refusal {
     pub line: Option<usize>,
     /// The code the builder shows for that line, trimmed.
     pub code: Option<String>,
+    /// The module the builder names: `Main` in `Error occurred on line: 7
+    /// (Main)`; in a Java compiler error, the generated file's stem, which
+    /// is the module's name in lower case (`counter` for
+    /// `src\b4j\example\counter.java`).
+    pub module: Option<String>,
 }
 
 /// The refusal in the builder's output `log`, if it has one in a known form.
@@ -40,35 +45,55 @@ pub fn parse(log: &str) -> Option<Refusal> {
     let lines: Vec<&str> = log.lines().map(str::trim).collect();
     if let Some(i) = lines.iter().position(|l| l.contains("Error description:")) {
         let message = after(lines[i], "Error description:")?;
-        let (line, code) = match lines
+        let (line, code, module) = match lines
             .iter()
             .position(|l| l.starts_with("Error occurred on line:"))
         {
-            Some(j) => (
-                number(after(lines[j], "Error occurred on line:").as_deref()),
-                code(lines.get(j + 1)),
-            ),
-            None => (None, None),
+            Some(j) => {
+                let place = after(lines[j], "Error occurred on line:");
+                (
+                    number(place.as_deref()),
+                    code(lines.get(j + 1)),
+                    place.as_deref().and_then(module_in_parentheses),
+                )
+            }
+            None => (None, None, None),
         };
         return Some(Refusal {
             message,
             line,
             code,
+            module,
         });
     }
     // A Java compiler error counts only with the line of the program the
     // builder ties it to: without it, it can be the environment's (a
     // missing library on the class path), not the program's.
     let marker = lines.iter().position(|l| l.contains("B4J line:"))?;
-    let javac = lines[marker..]
+    let (file, javac) = lines[marker..]
         .iter()
-        .find_map(|l| l.split_once(": error: ").map(|(_, m)| m.trim()))
-        .filter(|m| !m.is_empty())?;
+        .find_map(|l| l.split_once(": error: "))
+        .map(|(f, m)| (f, m.trim()))
+        .filter(|(_, m)| !m.is_empty())?;
     Some(Refusal {
         message: format!("javac: {javac}"),
         line: number(after(lines[marker], "B4J line:").as_deref()),
         code: code(lines.get(marker + 1)).filter(|c| !c.contains(": error: ")),
+        module: java_stem(file),
     })
+}
+
+/// `Main` in `7 (Main)`.
+fn module_in_parentheses(place: &str) -> Option<String> {
+    let inner = place.split_once('(')?.1.split_once(')')?.0.trim();
+    (!inner.is_empty()).then(|| inner.to_string())
+}
+
+/// `counter` in `src\b4j\example\counter.java:46`.
+fn java_stem(file: &str) -> Option<String> {
+    let (path, _) = file.rsplit_once(".java:")?;
+    let stem = path.rsplit(['\\', '/']).next()?;
+    (!stem.is_empty()).then(|| stem.to_string())
 }
 
 /// What follows `marker` in `line`, trimmed, if anything does.
@@ -114,6 +139,7 @@ mod tests {
                     .into(),
                 line: Some(15),
                 code: Some("For Each v In o".into()),
+                module: Some("main".into()),
             })
         );
     }
@@ -129,6 +155,7 @@ mod tests {
                 message: "Undeclared variable 'x' is used before it was assigned any value.".into(),
                 line: Some(7),
                 code: Some("Log(x)".into()),
+                module: Some("Main".into()),
             })
         );
         // Without the line, the description alone.
@@ -138,8 +165,26 @@ mod tests {
                 message: "Sub process_globals is missing.".into(),
                 line: None,
                 code: None,
+                module: None,
             })
         );
+    }
+
+    #[test]
+    fn reads_the_module_named() {
+        let log = "Error parsing program.\nError description: Unknown member: x\n\
+            Error occurred on line: 3 (Counter)\nLog(x)\n";
+        let refusal = parse(log).unwrap();
+        assert_eq!(
+            (refusal.line, refusal.module.as_deref()),
+            (Some(3), Some("Counter"))
+        );
+        let log = "Error description: x\nError occurred on line: 3\nLog(x)\n";
+        assert_eq!(parse(log).unwrap().module, None);
+        let javac = JAVAC.replace("main.java", "counter.java");
+        assert_eq!(parse(&javac).unwrap().module.as_deref(), Some("counter"));
+        let javac = JAVAC.replace("src\\b4j\\example\\main.java:46", "counter.java:46");
+        assert_eq!(parse(&javac).unwrap().module.as_deref(), Some("counter"));
     }
 
     #[test]

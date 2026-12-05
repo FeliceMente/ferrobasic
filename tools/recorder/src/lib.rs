@@ -252,10 +252,15 @@ fn record_one(
     }
     fs::create_dir_all(&work)?;
     let project = format!("{stem}.b4j");
+    let names: Vec<&str> = program.modules.iter().map(|m| m.name.as_str()).collect();
     fs::write(
         work.join(&project),
-        project::project_file(&program.source()),
+        project::project_file(&program.source(), &names),
     )?;
+    // The other modules, byte for byte, beside the project file.
+    for module in &program.modules {
+        fs::copy(&module.path, work.join(format!("{}.bas", module.name)))?;
+    }
 
     // Build.
     let mut args = vec!["-Task=Build".to_string()];
@@ -290,7 +295,7 @@ fn record_one(
             entry.verdict = Verdict::Rejected;
             let mut rec = recording(config, machine, None, true);
             if let Some(refusal) = refusal::parse(&build_log) {
-                rec.comments = comments(&refusal, &program.source());
+                rec.comments = comments(&refusal, program);
             }
             write_meta(config, program, false, false, None, &rec)?;
         }
@@ -372,7 +377,7 @@ fn refused(
     entry: &mut Entry,
 ) -> io::Result<()> {
     entry.verdict = Verdict::Refused;
-    let comments = comments(refusal, &program.source());
+    let comments = comments(refusal, program);
     let _ = writeln!(entry.notes, "The original toolchain refused to build it:\n");
     code_block(&mut entry.notes, &comments.join("\n"));
     let _ = writeln!(
@@ -393,15 +398,15 @@ fn refused(
 
 /// The builder's error as comment lines for the `[recording]` table, with
 /// the line in the test's own numbering when it can be told.
-fn comments(refusal: &Refusal, code: &str) -> Vec<String> {
+fn comments(refusal: &Refusal, program: &Program) -> Vec<String> {
     let mut out = vec![format!("Error: {}", refusal.message)];
     if let Some(line) = refusal.line {
         let place = match refusal
             .code
             .as_deref()
-            .and_then(|shown| project::test_line(code, line, shown))
+            .and_then(|shown| source_line(program, refusal.module.as_deref(), line, shown))
         {
-            Some(own) => format!("On line {own} of the test (the builder's line {line})"),
+            Some((file, own)) => format!("On line {own} of {file} (the builder's line {line})"),
             None => format!("On the builder's line {line}"),
         };
         out.push(match &refusal.code {
@@ -410,6 +415,60 @@ fn comments(refusal: &Refusal, code: &str) -> Vec<String> {
         });
     }
     out
+}
+
+/// The file of `program` and its line that the builder's `line` of
+/// `module` is, verified by the code the builder shows (`shown`): `the test`
+/// for a single-file test, else the module's file name. With no module
+/// named, or one no file has (in any case), every file is tried, and only
+/// a single verified match is kept: never a guess.
+fn source_line(
+    program: &Program,
+    module: Option<&str>,
+    line: usize,
+    shown: &str,
+) -> Option<(String, usize)> {
+    if program.modules.is_empty() {
+        let own = project::test_line(&program.source(), line, shown)?;
+        return Some(("the test".into(), own));
+    }
+    let main = Path::new(ferro_corpus::MAIN_MODULE)
+        .file_stem()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    // (module name, file name, line in that file)
+    let try_main = || {
+        project::test_line(&program.source(), line, shown)
+            .map(|own| (main.clone(), ferro_corpus::MAIN_MODULE.to_string(), own))
+    };
+    let mut found: Vec<(String, String, usize)> = try_main().into_iter().collect();
+    for m in &program.modules {
+        if let Some(own) = project::module_line(&m.source(), line, shown) {
+            found.push((m.name.clone(), format!("{}.bas", m.name), own));
+        }
+    }
+    let named: Vec<_> = match module {
+        Some(module) if found.iter().any(|f| f.0.eq_ignore_ascii_case(module)) => found
+            .into_iter()
+            .filter(|f| f.0.eq_ignore_ascii_case(module))
+            .collect(),
+        Some(module)
+            if main.eq_ignore_ascii_case(module)
+                || program
+                    .modules
+                    .iter()
+                    .any(|m| m.name.eq_ignore_ascii_case(module)) =>
+        {
+            // The named file does not hold the code shown at that line.
+            return None;
+        }
+        _ => found,
+    };
+    match <[_; 1]>::try_from(named) {
+        Ok([(_, file, own)]) => Some((file, own)),
+        Err(_) => None,
+    }
 }
 
 /// Runs the jar in the reference locale (`forced`) or the machine's;
@@ -482,12 +541,20 @@ fn save(
     }
     if program.status == Status::Deviation {
         entry.verdict = Verdict::DeviationOutput;
-        let base = out_file(&config.out.join("deviation-outputs"), &program.name, "txt");
+        let base = out_file(
+            &config.out.join("deviation-outputs"),
+            &program.stem_path(),
+            "txt",
+        );
         write(&base, &reference.stdout)?;
         if let (Some(false), Some(m)) = (same, machine_run) {
             let other = format!("{}.txt", machine.locale);
             write(
-                &out_file(&config.out.join("deviation-outputs"), &program.name, &other),
+                &out_file(
+                    &config.out.join("deviation-outputs"),
+                    &program.stem_path(),
+                    &other,
+                ),
                 &m.stdout,
             )?;
         }
@@ -529,7 +596,10 @@ fn save(
         }
     }
     if program.path.with_extension("provisional").exists() {
-        removals.push(format!("tests/conformance/{}.provisional", program.name));
+        removals.push(format!(
+            "tests/conformance/{}.provisional",
+            program.stem_path()
+        ));
     }
     let expected_ending = match (&program.uncaught_error, program.exit_code) {
         (Some(kind), _) => Ending::Uncaught(kind.clone()),
@@ -553,13 +623,13 @@ fn save(
         );
     }
     write(
-        &out_file(&conformance_out(config), &program.name, "expected"),
+        &out_file(&conformance_out(config), &program.stem_path(), "expected"),
         &reference.stdout,
     )?;
     if let (Some(false), Some(m)) = (same, machine_run) {
         let ext = format!("{}.expected", machine.locale);
         write(
-            &out_file(&conformance_out(config), &program.name, &ext),
+            &out_file(&conformance_out(config), &program.stem_path(), &ext),
             &m.stdout,
         )?;
     }
@@ -593,7 +663,7 @@ fn write_meta(
     let text = fs::read_to_string(&path)?;
     let text = meta::rewrite(&text, recorded, keep_provisional, ending, rec);
     write(
-        &out_file(&conformance_out(config), &program.name, "meta.toml"),
+        &out_file(&conformance_out(config), &program.stem_path(), "meta.toml"),
         &text,
     )
 }
