@@ -920,9 +920,10 @@ initialization keywords, rather than changed as part of research.
     decrease), `quick=true` (under an hour elapsed), `total=5000050000`;
     a `false` is the answer to look at. `Now` reads the wall clock, so a
     clock step between two readings (backward, or forward by more than the
-    bound) can print `false` on a correct runtime; until the owner decides
-    whether a recording of these lines becomes conformance data, they are
-    observations.
+    bound) can print `false` on a correct runtime. The owner accepts that
+    rare case: the recording is imported as an ordinary test, and a lone
+    `false` on an otherwise green run is re-run before it is treated as a
+    failure.
   - `level1/datetime_timeparse_today`: is TimeParse's date part the start
     of today, in UTC, for both `00:00:00` and `12:34:56`? Each is checked
     against the UTC day starts of the readings before and after the calls

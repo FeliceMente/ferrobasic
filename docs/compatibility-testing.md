@@ -69,8 +69,9 @@ Linux, macOS or Windows, so tests keep to this contract (owner decision
   generous bound. It never logs a value derived from `Now`. `TimeParse`
   without a date ("today") is tested the same way, by relation. `Now`
   reads the wall clock, so a clock step during a run can still flip a
-  relation; whether such lines become conformance data when recorded is
-  open ([L1L9](open-questions.md#level-1-library)).
+  relation. The owner accepts that rare case: such tests are recorded
+  like any other, and a lone `false` from one of them is re-run before it
+  counts as a failure.
 - **DST, other zones and the two-digit-year window** are tested only
   through explicit APIs with fixed inputs (`DateTime.SetTimeZone` with a
   fixed offset, explicit dates), never through the machine. The DST

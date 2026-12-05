@@ -6,9 +6,9 @@ Sub AppStart (Args() As String)
     ' derived from Now is printed (docs/compatibility-testing.md, "Machine-dependent
     ' values"). Expected: after=true (later than 2026-01-01T00:00:00Z), ordered=true
     ' (two consecutive readings do not decrease), quick=true (under an hour elapsed).
-    ' A false line is the answer to look at. Now reads the wall clock: a clock step
-    ' between two readings can also print false, so these lines are observations until
-    ' the owner decides how they are imported (see docs/open-questions.md, L1L9).
+    ' A false line is the answer to look at. Now reads the wall clock, so a clock step
+    ' during the run (backward between two readings, or forward by over an hour) can
+    ' also print false; a re-run settles it (docs/compatibility-testing.md).
     ' FerroBASIC refuses this program today. See docs/open-questions.md, Level 1 library.
     Dim First As Long = DateTime.Now
     Dim Second As Long = DateTime.Now
