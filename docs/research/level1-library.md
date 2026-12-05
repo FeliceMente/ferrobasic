@@ -3,7 +3,7 @@
 Task C of [#146](https://github.com/FeliceMente/ferrobasic/issues/146),
 November 2026. This covers the single-module library work in
 [the M2 plan](../roadmap.md#m2-task-breakdown), independently of classes,
-events and the multi-module recorder. Nothing here is implemented. The eight
+events and the multi-module recorder. Nothing here is implemented. The 14
 probes below await **recording run 25**, B4J 10.70 on Windows, OpenJDK 19.
 There are no hand-written expected or provisional outputs. A recording
 supersedes these findings.
@@ -191,10 +191,17 @@ execution or raises at the setters: `level1/datetime_invalid_patterns`.
 It uses no date value, clock or time zone. Runtime behavior is source-backed;
 compiler validation is not established by these sources.
 
-*(Open, waiting for OD5)* **L1L9**: the clock, default/time-zone setup,
-DST gaps/overlaps, TimeParse's today and midnight boundary, default locale
-patterns and the two-digit-year window need an owner-approved test contract.
-No probe reads or sets the time zone, or reads Now in this batch.
+*(Open)* **L1L9**: the clock, the default zone, TimeParse's "today" and
+DST follow the [test contract](../compatibility-testing.md#machine-dependent-values)
+of owner decision OD5: recordings run with `-Duser.timezone=UTC`, a test
+never prints a value derived from `Now`, and DST, other zones and the
+two-digit-year window are tested only through explicit APIs with fixed
+inputs (`SetTimeZone` with a fixed offset, explicit dates). Probes:
+`level1/datetime_default_zone` (the forced zone reaches DateTime),
+`level1/datetime_now_relations` (Now by relation) and
+`level1/datetime_timeparse_today` (TimeParse's date part, by relation).
+The DST of a real zone stays open: it needs a per-test zone, which the
+contract does not provide.
 
 ## DateTime arithmetic and fields
 
@@ -230,9 +237,10 @@ Declarations: **source**, [DateTime.java, lines 222–297][date-fields].
   the calendar is US-locale, in the application zone.
 
 No unresolved ordinary arithmetic rule needs a new probe. Zone-sensitive
-field/arithmetic recordings wait for **L1L9 / OD5**. Fixed ticks with a
-numeric pattern alone do not fix a calendar field's zone; this batch does
-not silently assume the recording machine uses UTC.
+field/arithmetic tests may rely on the default zone being UTC, under the
+[test contract](../compatibility-testing.md#machine-dependent-values)
+(**L1L9**); `level1/datetime_default_zone` checks that the forced zone
+reaches DateTime's fields and formatters.
 
 ## Smart-string date/time formatters
 
@@ -258,7 +266,8 @@ formatters: `level1/smart_datetime_object`. Literal-only patterns `'D'`
 and `'T'` make every answer independent of locale, clock and zone. A
 compiler refusal, runtime error and successful helper coercion are distinct
 outcomes. Ordinary typed-Long formatting is documented, so is not an open
-question. DateTime's machine dependencies still wait for **L1L9 / OD5**.
+question. DateTime's machine dependencies follow the
+[test contract](../compatibility-testing.md#machine-dependent-values) (**L1L9**).
 
 ## BytesToString and CharsToString
 
@@ -336,11 +345,17 @@ Their deterministic current diagnostics were checked using IsDevTool("B4J")
 and a property explicitly set by the diagnostic sample itself. No probe
 assumes even a long random-looking key is absent from the machine.
 
-*(Open, waiting for OD5)* **L1L10**: an owner-approved environment variable,
-missing-variable policy, initial system-property values and cross-platform
-key case. There is no environment-reading conformance probe in this batch.
-Setting a private property before reading it would be deterministic, but
-these sources already settle that ordinary rule.
+*(Open)* **L1L10**: the environment and the initial properties follow
+the [test contract](../compatibility-testing.md#machine-dependent-values)
+of owner decision OD5: the recorder sets `FERRO_TEST_ENV=b4x` and removes
+`FERRO_TEST_UNSET`, and tests read only those two names, properties they
+set themselves, and the properties the recorder fixes (`user.timezone`,
+the locale properties). Probes: `level1/environment_test_variables` (the
+set and removed names, with a default), `level1/environment_name_case`
+(whether names match case-insensitively on the recording machine) and
+`level1/system_property_fixed` (the fixed properties). Setting a private
+property before reading it would be deterministic, but these sources
+already settle that ordinary rule.
 
 ## Initialized and NotInitialized
 
@@ -393,7 +408,7 @@ Each row is a question, not an expected-output file. No finite table can
 enumerate arbitrary unexpected stdout: numeric unit logging and explicit
 error/accepted labels preserve any unanticipated answer for owner review.
 The candidate answers below are the hypotheses distinguished by each probe.
-All eight have `level = 1`, `status = "pending-recording"`,
+All 14 have `level = 1`, `status = "pending-recording"`,
 `ferro_rejects = true`, and were listed by today's recorder dry run.
 
 | Question / probe under `level1/` | Candidate recorded stdout (lines separated by `;`) | FerroBASIC today |
@@ -406,6 +421,12 @@ All eight have `level = 1`, `status = "pending-recording"`,
 | L1L6 `regex_invalid_literal` | Runtime validation: `pattern=true`; compile-time validation: no stdout, build refusal; no validation: `false; accepted` (or `true; accepted`); other error: `pattern=false` | refuses Regex (Level 1) |
 | L1L7 `datetime_invalid_patterns` | Runtime validation: `date=true; time=true`; compile-time validation: no stdout, build refusal; accepted setter: `date=accepted` / `time=accepted`; other error: label `=false` | refuses DateTime (Level 1) |
 | L1L8 `smart_datetime_object` | Object coercion: `d=true; t=true; dt=true`; runtime error: `error` (possibly after prior lines); different semantics: corresponding `false`; compile-time refusal: no stdout | refuses DateTime and all three formatters (Level 1) |
+| L1L9 `datetime_default_zone` | Forced zone reaches DateTime: `offset=0; july=0; hour=0; 01/01/1970 00:00:00`; another zone: its offsets and local time | refuses DateTime (Level 1) |
+| L1L9 `datetime_now_relations` | `after=true; ordered=true; quick=true; total=5000050000`; a `false` is the answer to look at, or a rare wall-clock step, which a re-run settles | refuses DateTime (Level 1) |
+| L1L9 `datetime_timeparse_today` | Start of today in UTC for both parses: `midnight=true; afternoon=true; noon=true`; epoch-only parser: `midnight=false; afternoon=false`; another zone's day start: all three `false` | refuses DateTime (Level 1) |
+| L1L10 `environment_test_variables` | `set=b4x; unset=fallback; empty=`; another `unset` value: the name was not removed, or the default unused | refuses GetEnvironmentVariable (Level 1) |
+| L1L10 `environment_name_case` | Case-insensitive names: `lower=true; mixed=true`; case-sensitive: both `false` | refuses GetEnvironmentVariable (Level 1) |
+| L1L10 `system_property_fixed` | `zone=UTC; language=en; country=US`, the formatting locale's (falling back to the base properties), as the recorder chooses the machine-locale run, which prints the machine's | refuses GetSystemProperty (Level 1) |
 
 `ferro check` exits 3 for every probe. Temporary diagnostic
 samples checked 56 member/property/formatter cases across every signature group, including Matcher2,
@@ -417,8 +438,11 @@ Initialized/NotInitialized are undeclared names. These existing diagnostics
 are evidence of today's refusal, not proposed B4J diagnostics. No checker,
 recorder or interpreter code changes are part of this task.
 
-**L1L9** and **L1L10** have no probe until OD5. This respects OD6's assigned
-library research location without moving language rules out of the draft spec.
+The six probes of **L1L9** and **L1L10** keep to the
+[test contract](../compatibility-testing.md#machine-dependent-values) of
+OD5; FerroBASIC's harnesses must apply the same zone and environment when
+the interpreter implements these members (task F of
+[#146](https://github.com/FeliceMente/ferrobasic/issues/146)).
 
 [jcore]: https://github.com/AnywhereSoftware/B4J/tree/e26e645a611dd24c2034fbbeaf11ba26b70dee8b/jCore
 [core]: https://www.b4x.com/b4j/help/core.html

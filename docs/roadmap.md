@@ -91,8 +91,8 @@ The tooling plan is in [architecture.md](architecture.md#tooling-repl-lsp-dap-vs
       binaries. [Recording run 24](research/recording-run-24.md) (2026-11-21)
       records the 39 Level 0 probes of
       [#148](https://github.com/FeliceMente/ferrobasic/pull/148). Both
-      targets now report 413 tests: 339 passing, 6 documented deviations,
-      68 pending (16 Level 0, 52 Level 1, for run 25),
+      targets now report 421 tests: 339 passing, 6 documented deviations,
+      76 pending (18 Level 0, 58 Level 1, for run 25),
       no failures or provisional passes.
 
 The conformance gate and the M1 tooling items above are implemented.
@@ -149,8 +149,9 @@ every refusal of something still open is a "not known yet" diagnostic.
       programs, which today's recorder can record). Done in
       [#165](https://github.com/FeliceMente/ferrobasic/pull/165). The
       clock, time zone and environment questions (L1L9, L1L10 in
-      [open-questions.md](open-questions.md#level-1-library)) wait for
-      owner decision [OD5](#m2-owner-decisions) before they get probes.
+      [open-questions.md](open-questions.md#level-1-library)) have six
+      more probes under owner decision [OD5](#m2-owner-decisions)'s
+      [test contract](compatibility-testing.md#machine-dependent-values).
 - [ ] **First probe batch** (task D), after B: the
       [questions for probes](spec/level1.md#questions-for-probes) as
       `pending-recording` tests (with `ferro_rejects` where FerroBASIC
@@ -285,11 +286,17 @@ the item that names it.
   jCore can count once that library exists, and whether the recorded
   outputs of third-party programs are committed (under their licence) or
   kept by the owner and fetched like the projects.
-- **OD5 — nondeterministic library members in tests.** `DateTime.Now`,
-  the time zone, `GetEnvironmentVariable` and system properties differ
-  between the recording machine and FerroBASIC's run: whether the
-  recorder fixes them (time zone, a known environment variable) or tests
-  print only what is stable.
+- **OD5 — nondeterministic library members in tests.** *Decided*: a
+  [test contract](compatibility-testing.md#machine-dependent-values).
+  The recorder runs every test with `-Duser.timezone=UTC`, and tests may
+  rely on UTC as the default zone. The clock is never printed, only
+  relations that hold anywhere at any time (`TimeParse`'s "today" too).
+  DST, other zones and the two-digit-year window go only through explicit
+  APIs with fixed inputs; a real zone's DST stays open (L1L9). The
+  recorder sets `FERRO_TEST_ENV=b4x` and removes `FERRO_TEST_UNSET`, the
+  only names tests read; tests read only properties they set or the
+  recorder fixes. FerroBASIC's harnesses apply the same zone and
+  environment once task F of [#146](https://github.com/FeliceMente/ferrobasic/issues/146) (the Level 1 library members in the interpreter) implements these members.
 - **OD6 — where Level 1 research lives.** The library research of task
   C goes in `research/level1-library.md`. The language rules of
   [spec/level1.md](spec/level1.md) cite their sources in the spec itself,

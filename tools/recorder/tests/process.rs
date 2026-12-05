@@ -4,9 +4,13 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use ferro_recorder::{Processes, Runner};
+use ferro_recorder::{Environment, Processes, Runner};
 
 fn helper(name: &str, limit: Duration) -> ferro_recorder::Run {
+    helper_in(name, limit, &Environment::default())
+}
+
+fn helper_in(name: &str, limit: Duration, env: &Environment) -> ferro_recorder::Run {
     let me = std::env::current_exe().unwrap();
     let args = [
         "--ignored",
@@ -17,7 +21,13 @@ fn helper(name: &str, limit: Duration) -> ferro_recorder::Run {
     ]
     .map(String::from);
     Processes
-        .run(&me, &args, Path::new(env!("CARGO_TARGET_TMPDIR")), limit)
+        .run_in(
+            &me,
+            &args,
+            Path::new(env!("CARGO_TARGET_TMPDIR")),
+            limit,
+            env,
+        )
         .unwrap()
 }
 
@@ -46,6 +56,32 @@ fn stops_a_program_at_its_time_limit() {
 }
 
 #[test]
+fn changes_the_environment_of_the_program() {
+    // A name both removed and set ends up set.
+    let env = Environment {
+        set: vec![
+            ("FERRO_RECORDER_SET".into(), "b4x".into()),
+            ("FERRO_RECORDER_BOTH".into(), "set".into()),
+        ],
+        remove: vec!["PATH".into(), "FERRO_RECORDER_BOTH".into()],
+    };
+    let run = helper_in("prints_the_environment", Duration::from_secs(60), &env);
+    assert_eq!(run.code, Some(0));
+    let stdout = String::from_utf8_lossy(&run.stdout);
+    assert!(stdout.contains("set=Some(\"b4x\")\n"), "{stdout}");
+    assert!(stdout.contains("both=Some(\"set\")\n"), "{stdout}");
+    assert!(stdout.contains("path=None\n"), "{stdout}");
+    // Without changes, the program inherits the runner's environment.
+    let run = helper("prints_the_environment", Duration::from_secs(60));
+    let stdout = String::from_utf8_lossy(&run.stdout);
+    assert!(stdout.contains("set=None\n"), "{stdout}");
+    assert_eq!(
+        stdout.contains("path=None\n"),
+        std::env::var_os("PATH").is_none()
+    );
+}
+
+#[test]
 fn reports_a_missing_program() {
     let e = Processes
         .run(
@@ -70,6 +106,15 @@ fn talks() {
 #[ignore = "run by captures_both_streams_and_the_exit_code"]
 fn fails() {
     panic!("on purpose");
+}
+
+#[test]
+#[ignore = "run by changes_the_environment_of_the_program"]
+fn prints_the_environment() {
+    let get = |name: &str| std::env::var(name).ok();
+    println!("set={:?}", get("FERRO_RECORDER_SET"));
+    println!("both={:?}", get("FERRO_RECORDER_BOTH"));
+    println!("path={:?}", std::env::var_os("PATH").map(|_| ()));
 }
 
 #[test]
