@@ -11,7 +11,9 @@
 //! `' REFUSE HERE` fails it with the toolchain's error on the line after it,
 //! naming the module, `' JAVAC HERE` with a Java compiler error in the
 //! module's generated file, and `' JAVAC ELSEWHERE` with one in a generated
-//! file that is no module's.
+//! file that is no module's. `' ENV: name` prints `name=` and what the
+//! run's environment changes make of it (its value, `removed`, or
+//! `inherited`), and `' ZONE` prints the JVM's `user.timezone` option.
 
 use std::fs;
 use std::io;
@@ -19,14 +21,24 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ferro_corpus::Status;
-use ferro_recorder::{Config, Run, Runner, Verdict, record, select};
+use ferro_recorder::{Config, Environment, Run, Runner, Verdict, record, select};
 
 struct Fake {
     builder: PathBuf,
 }
 
 impl Runner for Fake {
-    fn run(&self, program: &Path, args: &[String], dir: &Path, _: Duration) -> io::Result<Run> {
+    fn run_in(
+        &self,
+        program: &Path,
+        args: &[String],
+        dir: &Path,
+        _: Duration,
+        env: &Environment,
+    ) -> io::Result<Run> {
+        let runs_a_jar = args.iter().any(|a| a == "-jar");
+        // Only a program's runs change the environment.
+        assert_eq!(*env == Environment::default(), !runs_a_jar, "{args:?}");
         if program == self.builder {
             assert_eq!(args[0], "-Task=Build");
             let project = args.last().unwrap().strip_prefix("-Project=").unwrap();
@@ -121,6 +133,19 @@ impl Runner for Fake {
 ",
                     );
                 }
+            } else if let Some(name) = line.strip_prefix("' ENV: ") {
+                let value = match env.set.iter().find(|(k, _)| k == name) {
+                    Some((_, v)) => v.as_str(),
+                    None if env.remove.iter().any(|k| k == name) => "removed",
+                    None => "inherited",
+                };
+                run.stdout.extend(format!("{name}={value}\r\n").bytes());
+            } else if line == "' ZONE" {
+                let zone = args
+                    .iter()
+                    .find_map(|a| a.strip_prefix("-Duser.timezone="))
+                    .unwrap_or("the machine's");
+                run.stdout.extend(format!("zone={zone}\r\n").bytes());
             } else if line == "' HANG" {
                 return Ok(Run {
                     timed_out: true,
@@ -525,6 +550,42 @@ fn records_the_refusal_of_a_pending_probe() {
     };
     assert_eq!(loaded("refused"), (Status::PendingRecording, false));
     assert_eq!(loaded("refused_rejects"), (Status::PendingRecording, true));
+}
+
+#[test]
+fn fixes_the_time_zone_and_the_environment() {
+    let root = repo(
+        "contract",
+        &[(
+            "contract",
+            "' ZONE\n' ENV: FERRO_TEST_ENV\n' ENV: FERRO_TEST_UNSET\n' ENV: PATH\n",
+            PENDING,
+            None,
+        )],
+    );
+    let summary = record(&config(&root), &fake(&root)).unwrap();
+    assert_eq!(summary.entries[0].verdict, Verdict::Recorded);
+    let out = root.join("out");
+    let conf = out.join("tests/conformance/level0");
+    assert_eq!(
+        read(conf.join("contract.expected")),
+        "zone=UTC\nFERRO_TEST_ENV=b4x\nFERRO_TEST_UNSET=removed\nPATH=inherited\n"
+    );
+    // The run in the machine's locale has the same zone and environment.
+    let meta = read(conf.join("contract.meta.toml"));
+    assert!(
+        meta.contains("machine_locale_output = \"same\"\n"),
+        "{meta}"
+    );
+    assert!(meta.contains(
+        "locale = \"en-US\"   # forced: the reference locale\n\
+         timezone = \"UTC\"   # forced: the reference time zone\n"
+    ));
+    let report = read(out.join("report.md"));
+    assert!(report.contains("- Time zone: UTC (forced, in every run)\n"));
+    assert!(report.contains(
+        "- Environment: `FERRO_TEST_ENV=b4x` set and `FERRO_TEST_UNSET` removed (in every run)\n"
+    ));
 }
 
 #[test]

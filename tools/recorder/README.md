@@ -32,7 +32,14 @@ redistributed.
      `en-US` already.
 
    Both runs write UTF-8 (`-Dstdout.encoding=UTF-8`), whatever the console's
-   code page. Each run has a time limit (30 s by default).
+   code page. Both run in the default time zone UTC
+   (`-Duser.timezone=UTC`), so the second run differs from the first only
+   in its locale, and in the same environment: the recorder's own, with
+   `FERRO_TEST_ENV=b4x` set and `FERRO_TEST_UNSET` removed. The builder
+   runs in the recorder's environment unchanged. Tests may rely on the zone
+   and on those two names only
+   ([Machine-dependent values](../../docs/compatibility-testing.md#machine-dependent-values)).
+   Each run has a time limit (30 s by default).
 5. **Writes the results** into `<out>` (see below), and rewrites the report
    after every test, so an interrupted run still leaves one.
 
@@ -45,10 +52,10 @@ stderr), never its message.
 
 | Path | What |
 | --- | --- |
-| `report.md` | one row per test, then the details: every difference from what the repository expected (the `.provisional` output, an earlier recording, how the program ends), the output in the machine's locale when it differs, anything written to stderr, builder output on a failure |
+| `report.md` | the toolchain, Java, platform, locales, time zone and environment, then one row per test, then the details: every difference from what the repository expected (the `.provisional` output, an earlier recording, how the program ends), the output in the machine's locale when it differs, anything written to stderr, builder output on a failure |
 | `tests/conformance/…/<test>.expected` | the recorded output, in `en-US` (for a test in a folder: `<folder>/Main.expected`, and so on for each file below) |
 | `tests/conformance/…/<test>.<locale>.expected` | the output in the machine's locale, only when it differs |
-| `tests/conformance/…/<test>.meta.toml` | for a successful pending probe: `status = "recorded"`, the `[recording]` table (product, version, platform, Java, locales, date), no `[provisional]` table; `exit_code` / `uncaught_error` corrected if the program ended otherwise. For a refused negative test or pending probe: the `[recording]` table with `rejected = true` (see below). Negative/deviation classifications, and a refused probe's `pending-recording`, stay unchanged |
+| `tests/conformance/…/<test>.meta.toml` | for a successful pending probe: `status = "recorded"`, the `[recording]` table (product, version, platform, Java, locales, time zone, date), no `[provisional]` table; `exit_code` / `uncaught_error` corrected if the program ended otherwise. For a refused negative test or pending probe: the `[recording]` table with `rejected = true` (see below). Negative/deviation classifications, and a refused probe's `pending-recording`, stay unchanged |
 | `remove.txt` | the `.provisional` files the recordings replace |
 | `deviation-outputs/…/<test>.txt` | what a deviation test prints, to compare by hand with the reference output in its `.meta.toml` (deviation tests get no `.expected`) |
 | `work/` | the generated projects, only with `--keep` |

@@ -3,6 +3,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::process::Environment;
+
 /// The settings `java -XshowSettings:properties -version` prints (on stderr):
 /// lines `    key = value` under `Property settings:`.
 pub fn properties(output: &str) -> BTreeMap<String, String> {
@@ -74,9 +76,30 @@ impl Machine {
 /// The reference locale every recording is made in.
 pub const REFERENCE_LOCALE: &str = "en-US";
 
+/// The default time zone every recording is made in (owner decision OD5,
+/// `docs/compatibility-testing.md`, "Machine-dependent values").
+pub const REFERENCE_TIME_ZONE: &str = "UTC";
+
+/// The environment variable every recording sets, and its value.
+pub const TEST_ENV: (&str, &str) = ("FERRO_TEST_ENV", "b4x");
+
+/// The environment variable every recording removes.
+pub const TEST_UNSET: &str = "FERRO_TEST_UNSET";
+
+/// The environment a program runs in: [`TEST_ENV`] set, [`TEST_UNSET`]
+/// removed, the rest inherited.
+pub fn test_environment() -> Environment {
+    Environment {
+        set: vec![(TEST_ENV.0.into(), TEST_ENV.1.into())],
+        remove: vec![TEST_UNSET.into()],
+    }
+}
+
 /// The arguments that run `jar`: in `en-US` when `forced` (every locale
-/// category), else in the machine's own locale. Output is always UTF-8,
-/// whatever the console's code page.
+/// category), else in the machine's own locale. The default time zone is
+/// always [`REFERENCE_TIME_ZONE`], so that a run in the machine's locale
+/// differs from the reference run only in its locale. Output is always
+/// UTF-8, whatever the console's code page.
 pub fn run_args(jar: &str, forced: bool) -> Vec<String> {
     let mut args = Vec::new();
     if forced {
@@ -85,6 +108,7 @@ pub fn run_args(jar: &str, forced: bool) -> Vec<String> {
             args.push(format!("-Duser.country{category}=US"));
         }
     }
+    args.push(format!("-Duser.timezone={REFERENCE_TIME_ZONE}"));
     args.push("-Dstdout.encoding=UTF-8".into());
     args.push("-Dstderr.encoding=UTF-8".into());
     args.push("-jar".into());
@@ -173,8 +197,34 @@ openjdk version \"19.0.2\" 2023-01-17
         assert!(args.contains(&"-Duser.country=US".to_string()));
         assert_eq!(args[args.len() - 2..], ["-jar", "Objects\\t.jar"]);
         let args = run_args("t.jar", false);
-        assert!(!args.iter().any(|a| a.starts_with("-Duser.")));
+        assert!(
+            !args
+                .iter()
+                .any(|a| a.starts_with("-Duser.language") || a.starts_with("-Duser.country"))
+        );
         assert!(args.contains(&"-Dstdout.encoding=UTF-8".to_string()));
+    }
+
+    #[test]
+    fn every_run_is_in_the_reference_time_zone() {
+        for forced in [true, false] {
+            let args = run_args("t.jar", forced);
+            let zones: Vec<_> = args
+                .iter()
+                .filter(|a| a.starts_with("-Duser.timezone="))
+                .collect();
+            assert_eq!(zones, ["-Duser.timezone=UTC"]);
+            // A JVM option: before `-jar`, not an argument of the program.
+            let jar = args.iter().position(|a| a == "-jar").unwrap();
+            assert!(args.iter().position(|a| a == zones[0]).unwrap() < jar);
+        }
+    }
+
+    #[test]
+    fn the_test_environment_sets_one_name_and_removes_another() {
+        let env = test_environment();
+        assert_eq!(env.set, [("FERRO_TEST_ENV".to_string(), "b4x".to_string())]);
+        assert_eq!(env.remove, ["FERRO_TEST_UNSET"]);
     }
 
     #[test]

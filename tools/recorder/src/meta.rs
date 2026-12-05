@@ -99,6 +99,10 @@ pub fn rewrite(
         crate::java::REFERENCE_LOCALE
     ));
     text.push_str(&format!(
+        "timezone = \"{}\"   # forced: the reference time zone\n",
+        crate::java::REFERENCE_TIME_ZONE
+    ));
+    text.push_str(&format!(
         "machine_locale = {}\n",
         quote(&rec.machine_locale)
     ));
@@ -216,6 +220,7 @@ version = \"10.30\"
 platform = \"Windows 10 10.0\"
 java = \"19.0.2 (Oracle Corporation)\"
 locale = \"en-US\"   # forced: the reference locale
+timezone = \"UTC\"   # forced: the reference time zone
 machine_locale = \"it-IT\"
 machine_locale_output = \"same\"
 date = \"2026-10-25\"

@@ -22,7 +22,7 @@ use std::time::Duration;
 use ferro_corpus::{Program, Status};
 use java::Machine;
 use meta::{Ending, Recording};
-pub use process::{Processes, Run, Runner};
+pub use process::{Environment, Processes, Run, Runner};
 use refusal::Refusal;
 
 /// What to record, and with which tools.
@@ -471,8 +471,9 @@ fn source_line(
     }
 }
 
-/// Runs the jar in the reference locale (`forced`) or the machine's;
-/// `None` if it timed out.
+/// Runs the jar in the reference locale (`forced`) or the machine's, in
+/// the reference time zone and the test environment either way; `None` if
+/// it timed out.
 fn run(
     config: &Config,
     runner: &dyn Runner,
@@ -480,11 +481,12 @@ fn run(
     jar: &str,
     forced: bool,
 ) -> io::Result<Option<Outcome>> {
-    let run = runner.run(
+    let run = runner.run_in(
         &config.java,
         &java::run_args(jar, forced),
         work,
         config.run_timeout,
+        &java::test_environment(),
     )?;
     if run.timed_out {
         return Ok(None);
@@ -814,6 +816,18 @@ fn write_report(
         "- Locale: {} (forced) and the machine's, {}",
         java::REFERENCE_LOCALE,
         machine.locale
+    );
+    let _ = writeln!(
+        r,
+        "- Time zone: {} (forced, in every run)",
+        java::REFERENCE_TIME_ZONE
+    );
+    let _ = writeln!(
+        r,
+        "- Environment: `{}={}` set and `{}` removed (in every run)",
+        java::TEST_ENV.0,
+        java::TEST_ENV.1,
+        java::TEST_UNSET
     );
     let _ = writeln!(r, "- Date: {}\n", config.date);
     let failures = summary.failures();
