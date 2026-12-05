@@ -1,0 +1,11 @@
+# Conformance test metadata. See docs/compatibility-testing.md.
+status = "pending-recording"
+level = 1
+features = ["modules", "me", "callsub"]
+
+# Recording run 25; filled in by tools/recorder.
+# [recording]
+# product = "B4J"
+# version = ""
+# platform = ""
+# date = ""
