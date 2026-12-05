@@ -15,6 +15,17 @@ fn conformance_corpus_parses() {
         if !program.rejected && !parse.errors().is_empty() {
             failures.push(format!("{}: {:?}", program.name, parse.errors()));
         }
+        for module in &program.modules {
+            let text = module.source();
+            let parse = ferro_syntax::parse(&text);
+            let name = format!("{}/{}.bas", program.name, module.name);
+            if parse.syntax().to_string() != text {
+                failures.push(format!("{name}: CST does not round-trip"));
+            }
+            if !program.rejected && !parse.errors().is_empty() {
+                failures.push(format!("{name}: {:?}", parse.errors()));
+            }
+        }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

@@ -6,6 +6,14 @@
 fn conformance_corpus_type_checks() {
     let mut failures = Vec::new();
     for program in ferro_corpus::programs() {
+        // A test of several modules counts as refused, without checking
+        // `Main.bas` alone: that would give wrong diagnostics, or accept what
+        // the whole program may not. This lasts until M2's track F builds
+        // several modules (the corpus requires such a test to be rejected).
+        if !program.modules.is_empty() {
+            assert!(program.rejected, "{}", program.name);
+            continue;
+        }
         let text = program.source();
         let parse = ferro_syntax::parse(&text);
         let mut errors: Vec<String> = parse.errors().iter().map(|e| e.message.clone()).collect();

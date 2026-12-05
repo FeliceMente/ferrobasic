@@ -3,6 +3,7 @@
 
 #[test]
 fn conformance_programs_lower_and_validate() {
+    // A test of several modules is always rejected (see `ferro_corpus`).
     for program in ferro_corpus::programs().into_iter().filter(|p| !p.rejected) {
         let name = &program.name;
         let parse = ferro_syntax::parse(&program.source());

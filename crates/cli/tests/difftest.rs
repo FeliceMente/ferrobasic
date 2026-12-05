@@ -48,6 +48,7 @@ fn a_refused_program_reports_the_diagnostic() {
     let program = ferro_corpus::Program {
         path,
         name: "refused".into(),
+        modules: Vec::new(),
         status: ferro_corpus::Status::Recorded,
         rejected: false,
         deviation: None,

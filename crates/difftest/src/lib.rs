@@ -104,6 +104,15 @@ enum Run {
 
 /// Runs one test on `target`, for at most `timeout`, and judges it.
 pub fn judge(program: &Program, target: &Target, timeout: Duration) -> Verdict {
+    // Until M2's implementation builds several modules, running `ferro` on
+    // `Main.bas` alone would report errors about the missing modules, or
+    // accept what the whole program may not.
+    if !program.modules.is_empty() {
+        return verdict(
+            program,
+            Run::Rejected("several modules: not supported yet".into()),
+        );
+    }
     let run = match target {
         Target::Interp => run_interp(program, timeout),
         Target::Standalone { ferro, work } => run_standalone(program, ferro, work, timeout),

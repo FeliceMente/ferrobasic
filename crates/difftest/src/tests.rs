@@ -38,6 +38,7 @@ fn program(name: &str, status: Status, rejected: bool, expected: Option<(&str, &
     let program = Program {
         path,
         name: name.into(),
+        modules: Vec::new(),
         status,
         rejected,
         deviation: (status == Status::Deviation).then(|| "D1".into()),
@@ -411,5 +412,36 @@ fn the_corpus_passes_on_the_interpreter() {
             .entries
             .iter()
             .any(|e| e.verdict.state == State::Pass)
+    );
+}
+
+/// A test of several modules is refused, on both targets, without running
+/// `ferro` on `Main.bas` alone.
+#[test]
+fn a_test_of_several_modules_is_refused_unrun() {
+    let mut pending = program("several", Status::PendingRecording, true, None);
+    let module = pending.dir.join("Counter.bas");
+    pending.modules.push(ferro_corpus::Module {
+        name: "Counter".into(),
+        kind: ferro_corpus::ModuleKind::Class,
+        path: module,
+    });
+    // A `ferro` that does not exist: running it would be a failure.
+    let standalone = Target::Standalone {
+        ferro: pending.dir.join("no-such-ferro"),
+        work: pending.dir.join("work"),
+    };
+    for target in [Target::Interp, standalone] {
+        let verdict = judge(&pending, &target, DEFAULT_TIMEOUT);
+        assert_eq!(verdict.state, State::Pending);
+        assert_eq!(verdict.detail, "rejected until recorded");
+    }
+    // Were it accepted by mistake (no `ferro_rejects`), the verdict says why.
+    pending.rejected = false;
+    let verdict = judge(&pending, &Target::Interp, DEFAULT_TIMEOUT);
+    assert_eq!(verdict.state, State::Fail);
+    assert_eq!(
+        verdict.detail,
+        "rejected, but must build:\nseveral modules: not supported yet"
     );
 }
