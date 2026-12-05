@@ -109,11 +109,12 @@ file: its expected stdout, derived by hand from the sources in
 
 [Run 24](research/recording-run-24.md) (2026-11-21) recorded 123 tests:
 the 78 negative and 6 deviation tests, and 39 Level 0 probes. Both
-conformance targets report **358 tests, 339 passing, 6 documented
-deviations, 0 failures, 13 pending and 0 passes against provisional
+conformance targets report **369 tests, 339 passing, 6 documented
+deviations, 0 failures, 24 pending and 0 passes against provisional
 output**. Passes include negative tests rejected as expected. Of the 39
 probes, 19 were refused and are negative tests, and all 20 recordings
-pass. The 13 pending tests are new probes for the next run. No
+pass. The 24 pending tests (16 Level 0 and eight
+[Level 1 library probes](research/level1-library.md)) await run 25. No
 `.provisional` files remain. The conformance gate is
 satisfied, and the first M1 [Language Server diagnostics](language-server.md)
 are implemented
@@ -328,15 +329,19 @@ docs/comments-only pushes. Checker changes also need `ferro-compare`.
 and runs `scripts/check-all.sh` without flags or skips: format, cross-target
 Clippy, workspace tests, interpreter and standalone conformance, the recorder's
 dry run, the downloaded real-world corpus and the static Linux binary.
-It must be green before merge. The Cargo registry and `target/` are cached
-with a key made of `Cargo.lock`, the resolved Rust toolchain, the check
-scripts, the CI workflow and the commit. A successful run saves a cache when
-its commit-specific key has no exact match; a re-run of the same commit can
-find one and save nothing, and a failed or cancelled run saves nothing. On an
-exact miss, the job restores the newest cache with the same prefix, if there
-is one. Cache reuse is limited to later runs of the same PR; there is no
-shared cache warmed by pushes to `dev`. Only this CI workflow uses the cache,
-never `release.yml`. A new push cancels the PR's previous CI run.
+CI never uses `--quick`, not even for docs-only PRs: `--quick` is only the
+local shortcut `AGENTS.md` allows for them, and CI then still covers the
+static Linux binary that a local `--quick` run skips.
+The `check-all (Linux)` job must be green before merge. The Cargo registry
+and `target/` are cached with a key made of `Cargo.lock`, the resolved Rust
+toolchain, the check scripts, the CI workflow and the commit. A successful
+run saves a cache when its commit-specific key has no exact match; a re-run
+of the same commit can find one and save nothing, and a failed or cancelled
+run saves nothing. On an exact miss, the job restores the newest cache with
+the same prefix, if there is one. Cache reuse is limited to later runs of the
+same PR; there is no shared cache warmed by pushes to `dev`. Only this CI
+workflow uses the cache, never `release.yml`. A new push cancels the PR's
+previous CI run.
 
 Pull requests into `main` (releases) and on demand ("Run workflow") get the
 full checks:

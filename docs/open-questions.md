@@ -182,8 +182,6 @@ answer.
       ([public samples](spec/project-files.md#sources)).
 - [x] `LogDebug` prints nothing in release mode (recording:
       `level0/log_debug`).
-- [ ] Exact text of JDK-generated exception messages seen through
-      `LastException.Message` (index and number-parse errors), and which JDK.
 - [ ] Default JVM locale on the recording machine (affects `ToLowerCase` /
       `ToUpperCase` for Turkish, Azeri and Lithuanian locales). Recordings
       force `en-US`; the recorder also runs each test in the machine's own
@@ -201,7 +199,8 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-There are currently 13 pending probes and no provisional corpus results;
+There are currently 24 pending probes (16 Level 0 and eight Level 1 library)
+and no provisional corpus results;
 they await the owner's next Windows recording run after run 24.
 
 - [x] `For` evaluates the step, then the limit, then the start (recording:
@@ -258,12 +257,58 @@ they await the owner's next Windows recording run after run 24.
       when they are passed to `BA.switchObjectToInt` (recording:
       `level0/case_values_evaluated`), also when `Case Else` runs
       (recording: `level0/case_values_evaluated_else`).
-- [ ] Exact texts of JDK-generated messages (`ClassCastException`,
-      `IndexOutOfBoundsException`, …) seen through `LastException.Message`.
-      `SortType`'s wrapped `IllegalArgumentException` (an item of another
-      type) has no message in FerroBASIC; on JDK 21 `Field.get` says
-      `Can not get java.lang.Object field <class>.N on <class>`, naming B4J's
-      generated classes (a record's is `b4j.example.main$_point`).
+- [ ] JDK-generated exception messages seen through `LastException.Message`:
+      null dereferences, casts, indices, number parsing, reflection and the
+      other exception kinds raised by the interpreter. Run 25 must confirm
+      which JDK details B4J exposes after wrapping and selecting the innermost
+      cause. The recording JDK is OpenJDK 19; the exact text also depends on
+      the bytecode and class names B4J generates. `Message` is Java
+      `toString()`, not `getMessage()` ([research](research/level0-semantics.md#try--catch-and-lastexception-source-docs)),
+      so even a bare exception has a nonempty `Message` (its class name).
+      Dedicated message probes for indices and number parsing are still
+      needed; those cases remain part of this question.
+      Three pending probes log predicates, never the whole text:
+  - `level0/exception_message_null_pointer`: `GetType(Null)` dereferences
+    null. A JEP 358 message prints `kind=true`, `detail=true`, `because=true`;
+    a bare NPE prints `kind=true`, `detail=false`, `because=false`, as
+    FerroBASIC does meanwhile. Another detail prints `detail=true` but
+    `because=false`. [JEP 358](https://openjdk.org/jeps/358) describes the
+    failed operation and the null expression; OpenJDK 19's
+    [message builder](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/hotspot/share/interpreter/bytecodeUtils.cpp#L1172-L1179)
+    supplies `because`, and its
+    [default setting](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/hotspot/share/runtime/globals.hpp#L642-L644)
+    enables helpful messages. This applies to VM-generated NPEs, not every
+    explicitly constructed NPE.
+  - `level0/exception_message_class_cast`: the recorded failing conversion
+    of a 2D array held in Object to List (`list_from_2d_array_object`).
+    The JDK's [checkcast message](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/hotspot/share/runtime/sharedRuntime.cpp#L2127-L2166)
+    prints `kind=true`, `cast=true`, `loader=true`; FerroBASIC's shorter
+    text prints `kind=true`, `cast=true`, `loader=false`. A bare CCE prints
+    `kind=true`, `cast=false`, `loader=false`.
+  - `level0/exception_message_illegal_argument`: `SortType` with two record
+    types, one reflection error only (`list_sort_type_errors`, A/B).
+    JDK 19's [Field.get detail](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/jdk/internal/reflect/MethodHandleFieldAccessorImpl.java#L68-L86)
+    names the field and generated classes: `kind=true`, `detail=true`,
+    `field=true`. FerroBASIC leaves this cause bare: `kind=true`,
+    `detail=false`, `field=false`. Another detail gives `detail=true`,
+    `field=false`. A retained RuntimeException wrapper gives `kind=false`;
+    the direct probes also check the kind prefix. Every probe prints
+    `no exception` if its operation succeeds (the null probe also logs
+    the returned type).
+
+  Planned deviation (the next free ID; the old D8 is retired), only if
+  run 25 confirms a difference: original behaviour is the JDK's detail
+  message, exposed with the exception class through `LastException.Message`;
+  FerroBASIC supplies no detail for NPEs and reflection's
+  IllegalArgumentException, and its own or JDK-like text for
+  other kinds (some already match). The reason for accepting the difference
+  is that reproducing JDK wording requires its version-specific algorithms
+  and B4J's generated bytecode and class names. No interpreter messages
+  change while these probes are pending. The run-25 import must classify
+  each confirming probe as `deviation` and add it to
+  [deviations.md](deviations.md) with its recorded test; a matching probe
+  becomes `recorded`. No deviation row exists yet because no recording
+  settles these message predicates.
 - [x] Which fields `SortType` finds on the first item's class (jCore calls
       `getClass().getDeclaredField(name)`, then `setAccessible(true)`): a
       record has `IsInitialized` too, and sorts by it; a field a JDK class
@@ -780,6 +825,76 @@ evidence, while unchecked parts remain open:
       [Research](research/level0-semantics.md#built-in-members-source-docs-recorded).
       [OpenJDK 19 source](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/ConditionalSpecialCasing.java#L193-L221)
 
+## Level 1 library
+
+Sources, signatures and candidate output for each question are in
+[research/level1-library.md](research/level1-library.md). These eight
+single-module probes await recording run 25. FerroBASIC currently refuses
+all eight (`ferro_rejects = true`); no new acceptance is introduced here.
+Existing diagnostics are retained, including undeclared names for the new
+initialization keywords, rather than changed as part of research.
+
+- [ ] **L1L1 — BytesToString remainder sentinel.** Does nonzero StartOffset
+  with Length=-1 use the whole array length (bounds exception) or remaining
+  bytes? `level1/bytes_length_rest`: `bounds=true` versus `text=BC`;
+  `bounds=false` identifies another exception. FerroBASIC refuses the call
+  as a Level 1 conversion.
+- [ ] **L1L2 — Invalid byte decoding on OpenJDK 19.** The named-charset
+  String constructor leaves malformed input unspecified.
+  `level1/bytes_invalid_sequences`: replacement gives `utf8=65533,40` and
+  `ascii=65533`; dropping gives `utf8=40` and `ascii=`; exceptions print
+  `utf8=error` / `ascii=error`, other policies their UTF-16 units.
+  FerroBASIC refuses BytesToString as a Level 1 conversion.
+- [ ] **L1L3 — Array arguments to initialization keywords.** Does the
+  compiler pass a typed null array and an allocated empty array unchanged?
+  `level1/initialized_array`: `null=false,true; empty=true,false` if so;
+  `null=true,false` if all typed arrays count as initialized, the
+  corresponding `=error` if conversion raises, or no stdout for compiler
+  refusal. The settled empty default of a declaration is not reopened. FerroBASIC refuses Initialized and NotInitialized as
+  undeclared names.
+- [ ] **L1L4 — Wrapper arguments, direct and boxed.** Does an unset List
+  preserve its initialization state through both call paths?
+  `level1/initialized_wrapped_object`: `direct=false,true` and
+  `boxed=false,true` if preserved; `true,false` if lost, or the
+  corresponding `=error` if unwrapping raises. A compiler refusal has
+  no stdout. FerroBASIC refuses both keyword names.
+- [ ] **L1L5 — Generated record initialization field.** Do the keywords
+  inspect a Type record passed as Object, before/after Initialize?
+  `level1/initialized_record`: `unset=false,true; ready=true,false` for
+  field reflection, `unset=true,false; ready=true,false` for null-only
+  testing; the corresponding `=error` for runtime failure, or no stdout
+  for compiler refusal. FerroBASIC refuses both keyword names.
+- [ ] **L1L6 — Invalid literal regex validation stage.**
+  `level1/regex_invalid_literal`: runtime PatternSyntaxException prints
+  `pattern=true`; compile-time refusal has no stdout; unvalidated calls
+  print a Boolean then `accepted`; another exception prints `pattern=false`.
+  Runtime source cannot establish compiler validation. FerroBASIC refuses
+  Regex as a Level 1 object.
+- [ ] **L1L7 — Invalid literal date/time pattern validation stage.**
+  `level1/datetime_invalid_patterns`: runtime setter validation prints
+  `date=true; time=true`; compiler refusal has no stdout; accepted setters
+  print `date=accepted` / `time=accepted`, other exceptions the corresponding
+  `=false`. No clock or time zone is used. FerroBASIC refuses DateTime as
+  a Level 1 object.
+- [ ] **L1L8 — Smart date/time Object operand binding.**
+  `level1/smart_datetime_object`: numeric text in Object gives
+  `d=true; t=true; dt=true` if the runtime helper performs coercion;
+  a runtime error prints `error`, differing semantics the corresponding
+  `false`, compiler refusal no stdout. Literal-only patterns make output
+  independent of locale and zone. FerroBASIC refuses DateTime and all
+  three formatters at Level 0.
+- [ ] **L1L9 — DateTime machine/clock contract, waiting for OD5.** Now,
+  TimeParse's today/midnight, default time zone, DST gap/overlap behavior,
+  locale patterns and the time-dependent two-digit-year window. No probe
+  until the owner settles the recording environment/output contract.
+  FerroBASIC currently refuses DateTime.
+- [ ] **L1L10 — Process environment contract, waiting for OD5.** Which
+  variable may be assumed set or absent, initial system properties and
+  environment-name case across machines. No probe reads machine variables
+  or assumes an arbitrary property is absent. Ordinary property set/read
+  and IsDevTool rules are source-backed; FerroBASIC refuses these members
+  as Level 1 process environment.
+
 ## Porting
 
 - [ ] Collect a corpus of real projects per product and document the project-file format from it.
@@ -812,9 +927,11 @@ evidence, while unchecked parts remain open:
       [macOS embedding evaluation](research/macos-embedding.md) distinguishes
       unused PE/image/ELF support from the SHA-256 signer and measures
       binary/notices savings.
-- [ ] Decide whether to pin or replace `libsui`. The
-      [evaluation](research/macos-embedding.md) recommends keeping it,
-      pinning exactly to `=0.16.4`, and retaining #132's header padding and
-      overlap check; the owner's decision remains open.
+- [x] Decide whether to pin or replace `libsui`: pinned. The owner chose
+      the [evaluation](research/macos-embedding.md)'s option 3: `libsui` is
+      kept, required exactly as `=0.16.4` (`crates/cli/Cargo.toml`), and
+      #132's header padding and overlap check stay. Replacing it is to be
+      revisited only if `libsui` upstream gains features, or if reducing
+      dependencies becomes a goal.
 - [ ] Evaluate Cranelift for the REPL JIT and debug builds.
 - [ ] Evaluate `zig cc` / `cargo-zigbuild` as the cross-linker.
