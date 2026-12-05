@@ -16,18 +16,51 @@ pub struct Run {
     pub stderr: Vec<u8>,
 }
 
+/// Changes to the environment a program inherits: variables set, and
+/// names removed. The default changes nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Environment {
+    pub set: Vec<(String, String)>,
+    pub remove: Vec<String>,
+}
+
 /// Runs the builder and Java. The real one starts processes; tests use a
 /// fake.
 pub trait Runner {
-    fn run(&self, program: &Path, args: &[String], dir: &Path, limit: Duration) -> io::Result<Run>;
+    /// Runs `program` with the environment it inherits changed by `env`.
+    fn run_in(
+        &self,
+        program: &Path,
+        args: &[String],
+        dir: &Path,
+        limit: Duration,
+        env: &Environment,
+    ) -> io::Result<Run>;
+
+    /// Runs `program` in the environment it inherits.
+    fn run(&self, program: &Path, args: &[String], dir: &Path, limit: Duration) -> io::Result<Run> {
+        self.run_in(program, args, dir, limit, &Environment::default())
+    }
 }
 
 /// Starts real processes.
 pub struct Processes;
 
 impl Runner for Processes {
-    fn run(&self, program: &Path, args: &[String], dir: &Path, limit: Duration) -> io::Result<Run> {
-        let mut child = Command::new(program)
+    fn run_in(
+        &self,
+        program: &Path,
+        args: &[String],
+        dir: &Path,
+        limit: Duration,
+        env: &Environment,
+    ) -> io::Result<Run> {
+        let mut command = Command::new(program);
+        for name in &env.remove {
+            command.env_remove(name);
+        }
+        command.envs(env.set.iter().map(|(k, v)| (k, v)));
+        let mut child = command
             .args(args)
             .current_dir(dir)
             .stdin(Stdio::null())
