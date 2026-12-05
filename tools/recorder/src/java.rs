@@ -11,7 +11,11 @@ pub fn properties(output: &str) -> BTreeMap<String, String> {
     let mut props = BTreeMap::new();
     let mut last: Option<String> = None;
     for line in output.lines() {
-        if let Some((key, value)) = line.split_once(" = ") {
+        // An empty value may have lost its trailing space.
+        let pair = line
+            .split_once(" = ")
+            .or_else(|| line.strip_suffix(" =").map(|key| (key, "")));
+        if let Some((key, value)) = pair {
             let key = key.trim();
             if !key.is_empty() && !key.contains(' ') {
                 props.insert(key.to_string(), value.trim().to_string());
@@ -53,10 +57,12 @@ impl Machine {
             .trim()
             .to_string();
         // Formatting follows the FORMAT category, which Windows can set
-        // apart from the display language.
-        let pick = |format: &str, plain: &str| match get(format) {
-            "" => get(plain).to_string(),
-            v => v.to_string(),
+        // apart from the display language. As in Java, each FORMAT property
+        // falls back to the base one only when it is absent: an empty one
+        // means no country (or language).
+        let pick = |format: &str, plain: &str| match props.get(format) {
+            Some(v) => v.clone(),
+            None => get(plain).to_string(),
         };
         let language = pick("user.language.format", "user.language");
         let country = pick("user.country.format", "user.country");
@@ -206,6 +212,17 @@ openjdk version \"19.0.2\" 2023-01-17
         );
         assert_eq!(Machine::from_properties(&props).locale, "it-IT");
         assert_eq!(Machine::from_properties(&BTreeMap::new()).locale, "unknown");
+        // An empty FORMAT country is no country, not the base one.
+        for line in [
+            "    user.country.format = \n",
+            "    user.country.format =\n",
+        ] {
+            let props = properties(&format!(
+                "    user.language = en\n    user.country = US\n    user.language.format = en\n{line}"
+            ));
+            assert_eq!(props["user.country.format"], "");
+            assert_eq!(Machine::from_properties(&props).locale, "en");
+        }
     }
 
     #[test]
