@@ -300,24 +300,28 @@ they await the owner's next Windows recording run after run 24.
     [ArrayList.get](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/util/ArrayList.java)
     through `Objects.checkIndex`, and [String's
     checkIndex](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/String.java)
-    print `kind=true`, `index=true`, `length=true` ("Index 5 out of bounds
-    for length 3"); the `List.Get` text is already recorded
-    (`exception_printing`). JDK 19's
+    give the array "Index 5 out of bounds for length 3", `List.Get`
+    "Index 5 out of bounds for length 1", and `CharAt` "Index 15 out of
+    bounds for length 12". Each gives `kind=true`, `index=true`, and
+    `length=true`. The `List.Get` wording is already recorded for an empty
+    list (`exception_printing`). JDK 19's
     [checkBoundsBeginEnd](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/String.java)
-    prints `kind=true`, `begin=true`, `length=true` ("begin 3, end 99,
-    length 12"), the wording `CharAt` does not use. FerroBASIC prints the
-    same texts meanwhile; a bare exception prints `kind=true`, `index=false`,
-    `length=false`.
+    gives `SubString2` "begin 3, end 99, length 12", which sets `kind=true`,
+    `begin=true`, `end=true`, and `length=true`. FerroBASIC prints the
+    same texts meanwhile. A bare exception of the expected kind gives
+    `kind=true` and sets every detail predicate for that case to false.
   - `level0/exception_message_number_format`: an empty String to a Long and
     a Double, an overflowing Long, and text with a space, converted through
     `ObjectToLongNumber`/`ObjectToNumber`. JDK 19's
     [Long.parseLong](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/Long.java)
     and [forInputString](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/NumberFormatException.java)
-    print `kind=true`, `input=true` ("For input string: ..."), also for the
-    empty String and the overflow; [Double.parseDouble](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/Double.java)
-    prints `kind=true`, `input=true` for other text but `kind=true`,
-    `input=false`, `empty=true` ("empty String") for an empty one, while a
-    bare NumberFormatException gives `empty=false`. FerroBASIC prints the
+    give `kind=true` and `input=true` when "For input string:" is followed
+    by the exact quoted value (`""` or `"9223372036854775808"`).
+    [Double.parseDouble](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/Double.java)
+    gives `kind=true` and `input=true` for the diagnostic quoting `"1 2"`.
+    For an empty String it gives `kind=true`, `input=false` and
+    `empty=true` ("empty String"). A bare NumberFormatException gives
+    `empty=false`. FerroBASIC prints the
     same meanwhile. The texts "null", "a", "[1, 2]", "true" and
     "java.lang.Object@<hash>" are already recorded or researched, so the
     probe asks only the unrecorded cases.

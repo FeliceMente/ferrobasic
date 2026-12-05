@@ -13,13 +13,14 @@ Sub AppStart (Args() As String)
     ' space gives kind=true, input=true in both. The texts "null", "a",
     ' "[1, 2]", "true" and "java.lang.Object@<hash>" are already recorded
     ' (see docs/open-questions.md, JDK-generated exception messages).
+    Dim QuotedInput As String = "For input string: " & QUOTE
     Dim Empty As Object = ""
     Try
         Dim n As Long = Empty
         Log("no exception")
     Catch
         Log("empty long kind=" & LastException.Message.StartsWith("java.lang.NumberFormatException"))
-        Log("empty long input=" & LastException.Message.Contains("For input string"))
+        Log("empty long input=" & LastException.Message.EndsWith(QuotedInput & QUOTE))
     End Try
     Try
         Dim d As Double = Empty
@@ -35,7 +36,7 @@ Sub AppStart (Args() As String)
         Log("no exception")
     Catch
         Log("overflow kind=" & LastException.Message.StartsWith("java.lang.NumberFormatException"))
-        Log("overflow input=" & LastException.Message.Contains("For input string"))
+        Log("overflow input=" & LastException.Message.EndsWith(QuotedInput & "9223372036854775808" & QUOTE))
     End Try
     Dim Spaced As Object = "1 2"
     Try
@@ -43,6 +44,6 @@ Sub AppStart (Args() As String)
         Log("no exception")
     Catch
         Log("spaced kind=" & LastException.Message.StartsWith("java.lang.NumberFormatException"))
-        Log("spaced input=" & LastException.Message.Contains("For input string"))
+        Log("spaced input=" & LastException.Message.EndsWith(QuotedInput & "1 2" & QUOTE))
     End Try
 End Sub

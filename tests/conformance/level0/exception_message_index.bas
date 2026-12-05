@@ -14,12 +14,12 @@ Sub AppStart (Args() As String)
         Log("no exception")
     Catch
         Log("array kind=" & LastException.Message.StartsWith("java.lang.ArrayIndexOutOfBoundsException"))
-        Log("array index=" & LastException.Message.Contains("5"))
-        Log("array length=" & LastException.Message.Contains("length 3"))
+        Log("array index=" & LastException.Message.Contains("Index 5 out of bounds"))
+        Log("array length=" & LastException.Message.EndsWith(" length 3"))
     End Try
     ' A List.Get past the end raises IndexOutOfBoundsException; its text is
     ' already recorded (exception_printing: "Index 3 out of bounds for
-    ' length 0"), so this case only confirms the kind through Message.
+    ' length 0"). This case checks the fields for a nonempty list.
     ' JDK 19's ArrayList.get gives kind=true, index=true, length=true, as
     ' FerroBASIC does meanwhile.
     Dim L As List
@@ -30,8 +30,8 @@ Sub AppStart (Args() As String)
         Log("no exception")
     Catch
         Log("list kind=" & LastException.Message.StartsWith("java.lang.IndexOutOfBoundsException"))
-        Log("list index=" & LastException.Message.Contains("5"))
-        Log("list length=" & LastException.Message.Contains("length 1"))
+        Log("list index=" & LastException.Message.Contains("Index 5 out of bounds"))
+        Log("list length=" & LastException.Message.EndsWith(" length 1"))
     End Try
     ' A CharAt past the end raises StringIndexOutOfBoundsException: JDK 19's
     ' checkIndex gives kind=true, index=true, length=true ("Index 15 out of
@@ -46,17 +46,18 @@ Sub AppStart (Args() As String)
     Catch
         Log("charat kind=" & LastException.Message.StartsWith("java.lang.StringIndexOutOfBoundsException"))
         Log("charat index=" & LastException.Message.Contains("Index 15 out of bounds"))
-        Log("charat length=" & LastException.Message.Contains("length 12"))
+        Log("charat length=" & LastException.Message.EndsWith(" length 12"))
     End Try
     ' A SubString2 past the end raises StringIndexOutOfBoundsException:
-    ' JDK 19's checkBoundsBeginEnd gives kind=true, begin=true, length=true,
-    ' as FerroBASIC does meanwhile.
+    ' JDK 19's checkBoundsBeginEnd gives kind=true, begin=true, end=true,
+    ' length=true, as FerroBASIC does meanwhile.
     Try
         Log(s.SubString2(3, 99))
         Log("no exception")
     Catch
         Log("substring kind=" & LastException.Message.StartsWith("java.lang.StringIndexOutOfBoundsException"))
-        Log("substring begin=" & LastException.Message.Contains("begin 3"))
-        Log("substring length=" & LastException.Message.Contains("length 12"))
+        Log("substring begin=" & LastException.Message.Contains("begin 3,"))
+        Log("substring end=" & LastException.Message.Contains(", end 99,"))
+        Log("substring length=" & LastException.Message.EndsWith(", length 12"))
     End Try
 End Sub
