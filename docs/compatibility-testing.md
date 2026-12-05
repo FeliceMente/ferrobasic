@@ -330,12 +330,13 @@ Clippy, workspace tests, interpreter and standalone conformance, the recorder's
 dry run, the downloaded real-world corpus and the static Linux binary.
 It must be green before merge. The Cargo registry and `target/` are cached
 with a key made of `Cargo.lock`, the resolved Rust toolchain, the check
-scripts, the CI workflow and the commit: every run saves a fresh cache, and
-a run restores the newest one whose key matches all but the commit. Cache
-reuse is limited to later runs of the same PR; there is no shared cache
-warmed by pushes to `dev`. Only this CI
-workflow uses the cache, never `release.yml`. A new push cancels the PR's
-previous CI run.
+scripts, the CI workflow and the commit. A successful run saves a cache when
+its commit-specific key has no exact match; a re-run of the same commit can
+find one and save nothing, and a failed or cancelled run saves nothing. On an
+exact miss, the job restores the newest cache with the same prefix, if there
+is one. Cache reuse is limited to later runs of the same PR; there is no
+shared cache warmed by pushes to `dev`. Only this CI workflow uses the cache,
+never `release.yml`. A new push cancels the PR's previous CI run.
 
 Pull requests into `main` (releases) and on demand ("Run workflow") get the
 full checks:
