@@ -35,7 +35,9 @@ redistributed.
    code page. Both run in the default time zone UTC
    (`-Duser.timezone=UTC`), so the second run differs from the first only
    in its locale, and in the same environment: the recorder's own, with
-   `FERRO_TEST_ENV=b4x` set and `FERRO_TEST_UNSET` removed. The builder
+   `FERRO_TEST_ENV=b4x` set and `FERRO_TEST_UNSET` removed. `_JAVA_OPTIONS`
+   is removed too: the JVM applies it after the command line's flags, so it
+   could override the locale and the zone. The builder
    runs in the recorder's environment unchanged. Tests may rely on the zone
    and on those two names only
    ([Machine-dependent values](../../docs/compatibility-testing.md#machine-dependent-values)).

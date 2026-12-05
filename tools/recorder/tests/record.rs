@@ -558,7 +558,7 @@ fn fixes_the_time_zone_and_the_environment() {
         "contract",
         &[(
             "contract",
-            "' ZONE\n' ENV: FERRO_TEST_ENV\n' ENV: FERRO_TEST_UNSET\n' ENV: PATH\n",
+            "' ZONE\n' ENV: FERRO_TEST_ENV\n' ENV: FERRO_TEST_UNSET\n' ENV: _JAVA_OPTIONS\n' ENV: PATH\n",
             PENDING,
             None,
         )],
@@ -569,7 +569,7 @@ fn fixes_the_time_zone_and_the_environment() {
     let conf = out.join("tests/conformance/level0");
     assert_eq!(
         read(conf.join("contract.expected")),
-        "zone=UTC\nFERRO_TEST_ENV=b4x\nFERRO_TEST_UNSET=removed\nPATH=inherited\n"
+        "zone=UTC\nFERRO_TEST_ENV=b4x\nFERRO_TEST_UNSET=removed\n_JAVA_OPTIONS=removed\nPATH=inherited\n"
     );
     // The run in the machine's locale has the same zone and environment.
     let meta = read(conf.join("contract.meta.toml"));
@@ -584,7 +584,7 @@ fn fixes_the_time_zone_and_the_environment() {
     let report = read(out.join("report.md"));
     assert!(report.contains("- Time zone: UTC (forced, in every run)\n"));
     assert!(report.contains(
-        "- Environment: `FERRO_TEST_ENV=b4x` set and `FERRO_TEST_UNSET` removed (in every run)\n"
+        "- Environment: `FERRO_TEST_ENV=b4x` set, `FERRO_TEST_UNSET` and `_JAVA_OPTIONS` removed (in every run)\n"
     ));
 }
 

@@ -86,12 +86,20 @@ pub const TEST_ENV: (&str, &str) = ("FERRO_TEST_ENV", "b4x");
 /// The environment variable every recording removes.
 pub const TEST_UNSET: &str = "FERRO_TEST_UNSET";
 
+/// The JVM options read from the environment that HotSpot applies after
+/// the command line's, so they could override the reference locale and
+/// time zone ([OpenJDK 19, `arguments.cpp`][order]). `JAVA_TOOL_OPTIONS`
+/// and `JDK_JAVA_OPTIONS` come before the command line's flags, which win.
+///
+/// [order]: https://github.com/openjdk/jdk/blob/jdk-19%2B36/src/hotspot/share/runtime/arguments.cpp#L2062-L2070
+pub const LATE_JVM_OPTIONS: &str = "_JAVA_OPTIONS";
+
 /// The environment a program runs in: [`TEST_ENV`] set, [`TEST_UNSET`]
-/// removed, the rest inherited.
+/// and [`LATE_JVM_OPTIONS`] removed, the rest inherited.
 pub fn test_environment() -> Environment {
     Environment {
         set: vec![(TEST_ENV.0.into(), TEST_ENV.1.into())],
-        remove: vec![TEST_UNSET.into()],
+        remove: vec![TEST_UNSET.into(), LATE_JVM_OPTIONS.into()],
     }
 }
 
@@ -221,10 +229,10 @@ openjdk version \"19.0.2\" 2023-01-17
     }
 
     #[test]
-    fn the_test_environment_sets_one_name_and_removes_another() {
+    fn the_test_environment_sets_one_name_and_removes_others() {
         let env = test_environment();
         assert_eq!(env.set, [("FERRO_TEST_ENV".to_string(), "b4x".to_string())]);
-        assert_eq!(env.remove, ["FERRO_TEST_UNSET"]);
+        assert_eq!(env.remove, ["FERRO_TEST_UNSET", "_JAVA_OPTIONS"]);
     }
 
     #[test]

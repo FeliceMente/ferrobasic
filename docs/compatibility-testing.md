@@ -59,8 +59,10 @@ Linux, macOS or Windows, so tests keep to this contract (owner decision
 [OD5](roadmap.md#m2-owner-decisions)):
 
 - **Time zone.** The recorder runs every test with
-  `-Duser.timezone=UTC`, beside the locale flags. Tests may rely on the
-  default zone being UTC, which has no DST.
+  `-Duser.timezone=UTC`, beside the locale flags, and removes
+  `_JAVA_OPTIONS` from the program's environment, since the JVM would
+  apply it after those flags. Tests may rely on the default zone being
+  UTC, which has no DST.
 - **The clock** is never printed. A test logs only relations that hold on
   any machine at any time: `DateTime.Now` greater than a fixed past tick,
   two consecutive readings non-decreasing, an elapsed time under a

@@ -824,10 +824,11 @@ fn write_report(
     );
     let _ = writeln!(
         r,
-        "- Environment: `{}={}` set and `{}` removed (in every run)",
+        "- Environment: `{}={}` set, `{}` and `{}` removed (in every run)",
         java::TEST_ENV.0,
         java::TEST_ENV.1,
-        java::TEST_UNSET
+        java::TEST_UNSET,
+        java::LATE_JVM_OPTIONS
     );
     let _ = writeln!(r, "- Date: {}\n", config.date);
     let failures = summary.failures();
