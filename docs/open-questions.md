@@ -199,7 +199,7 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-There are currently 27 pending probes (18 Level 0, eight Level 1 library
+There are currently 33 pending probes (18 Level 0, 14 Level 1 library
 and one [Level 1](#level-1) probe of several modules) and no provisional
 corpus results;
 they await the owner's next Windows recording run after run 24.
@@ -872,11 +872,14 @@ other questions get probes in task D of
 ## Level 1 library
 
 Sources, signatures and candidate output for each question are in
-[research/level1-library.md](research/level1-library.md). L1L1 to L1L8
+[research/level1-library.md](research/level1-library.md). L1L1 to L1L10
 have single-module probes, which await recording run 25; FerroBASIC
-currently refuses all eight (`ferro_rejects = true`), and no new acceptance
-is introduced here. L1L9 and L1L10 are open with no probe, waiting for owner
-decision [OD5](roadmap.md#m2-owner-decisions).
+currently refuses all 14 (`ferro_rejects = true`), and no new acceptance
+is introduced here. The probes of L1L9 and L1L10 keep to the
+[test contract](compatibility-testing.md#machine-dependent-values) of owner decision
+[OD5](roadmap.md#m2-owner-decisions): UTC as the default zone, the clock
+only by relation, and only the two environment names the recorder
+controls.
 Existing diagnostics are retained, including undeclared names for the new
 initialization keywords, rather than changed as part of research.
 
@@ -929,17 +932,56 @@ initialization keywords, rather than changed as part of research.
   `false`, compiler refusal no stdout. Literal-only patterns make output
   independent of locale and zone. FerroBASIC refuses DateTime and all
   three formatters at Level 0.
-- [ ] **L1L9 — DateTime machine/clock contract, waiting for OD5.** Now,
-  TimeParse's today/midnight, default time zone, DST gap/overlap behavior,
-  locale patterns and the time-dependent two-digit-year window. No probe
-  until the owner settles the recording environment/output contract.
-  FerroBASIC currently refuses DateTime.
-- [ ] **L1L10 — Process environment contract, waiting for OD5.** Which
-  variable may be assumed set or absent, initial system properties and
-  environment-name case across machines. No probe reads machine variables
-  or assumes an arbitrary property is absent. Ordinary property set/read
-  and IsDevTool rules are source-backed; FerroBASIC refuses these members
-  as Level 1 process environment.
+- [ ] **L1L9 — DateTime and the machine's clock and zone.** OD5 settles
+  the [test contract](compatibility-testing.md#machine-dependent-values): the
+  recorder forces `-Duser.timezone=UTC`, a test never prints a value
+  derived from `Now`, and DST, other zones and the two-digit-year window
+  are tested only through explicit APIs with fixed inputs. Probes:
+  - `level1/datetime_default_zone`: does the forced zone reach DateTime?
+    `offset=0`, `july=0`, `hour=0`, `01/01/1970 00:00:00` if so; another
+    zone prints its own offsets and local time.
+  - `level1/datetime_now_relations`: `after=true` (Now is later than
+    2026-01-01T00:00:00Z), `ordered=true` (two consecutive readings do not
+    decrease), `quick=true` (under an hour elapsed), `total=5000050000`;
+    a `false` is the answer to look at. `Now` reads the wall clock, so a
+    clock step between two readings (backward, or forward by more than the
+    bound) can print `false` on a correct runtime. The owner accepts that
+    rare case: the recording is imported as an ordinary test, and a lone
+    `false` on an otherwise green run is re-run before it is treated as a
+    failure.
+  - `level1/datetime_timeparse_today`: is TimeParse's date part the start
+    of today, in UTC, for both `00:00:00` and `12:34:56`? Each is checked
+    against the UTC day starts of the readings before and after the calls
+    (either, if they span midnight). `midnight=true`, `afternoon=true`,
+    `noon=true` if so; an epoch-only parser prints `false` for the first
+    two, a day start in another zone `false` for all three.
+
+  Still open with no probe: the DST gaps and overlaps of a real zone,
+  which need a per-test zone that the contract does not provide.
+  FerroBASIC refuses DateTime as a Level 1 object.
+- [ ] **L1L10 — The process environment and system properties.** OD5
+  settles the [test contract](compatibility-testing.md#machine-dependent-values): the
+  recorder sets `FERRO_TEST_ENV=b4x` and removes `FERRO_TEST_UNSET`, and
+  tests read only those names and the properties the recorder fixes or the
+  test sets itself. Probes:
+  - `level1/environment_test_variables`: `set=b4x`, `unset=fallback`,
+    `empty=` if the default replaces a missing variable; another `unset`
+    value means it was not removed or the default is not used.
+  - `level1/environment_name_case`: on the recording machine (Windows), do
+    names match case-insensitively? `lower=true` and `mixed=true` if so,
+    `false` if not. FerroBASIC runs on Linux and macOS too, where Java's
+    names are case-sensitive: whatever the recording says, matching it
+    everywhere or documenting a deviation is a decision for task F of
+    [#146](https://github.com/FeliceMente/ferrobasic/issues/146).
+  - `level1/system_property_fixed`: `zone=UTC`, `language=en`,
+    `country=US`, the properties the recorder fixes for the reference run.
+    Language and country are the formatting locale's (`user.language.format`,
+    `user.country.format`), falling back to the base properties, as the
+    recorder reads them to decide on the run in the machine's locale; that
+    run, when there is one, prints the machine's.
+
+  Ordinary property set/read and IsDevTool rules are source-backed;
+  FerroBASIC refuses these members as Level 1 process environment.
 
 ## Porting
 
