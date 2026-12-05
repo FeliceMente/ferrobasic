@@ -199,8 +199,9 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-There are currently 24 pending probes (16 Level 0 and eight Level 1 library)
-and no provisional corpus results;
+There are currently 25 pending probes (16 Level 0, eight Level 1 library
+and one [Level 1](#level-1) probe of several modules) and no provisional
+corpus results;
 they await the owner's next Windows recording run after run 24.
 
 - [x] `For` evaluates the step, then the limit, then the start (recording:
@@ -824,6 +825,24 @@ evidence, while unchecked parts remain open:
       `962, 962, 963, 963, 963`).
       [Research](research/level0-semantics.md#built-in-members-source-docs-recorded).
       [OpenJDK 19 source](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/ConditionalSpecialCasing.java#L193-L221)
+
+## Level 1
+
+Language questions of [spec/level1.md](spec/level1.md#questions-for-probes)
+(Q1, Q2, …). Their probes are tests of several modules
+([layout](compatibility-testing.md#test-file-layout)), which FerroBASIC
+refuses (`ferro_rejects = true`) until it builds several modules. The
+other questions get probes in task D of
+[#146](https://github.com/FeliceMente/ferrobasic/issues/146).
+
+- [ ] **Q1 — Order of `Process_Globals`.** Main and the code module
+  Module2 each log a label in `Process_Globals`, `AppStart` logs one, then
+  calls a Sub of Module2: probe `level1/process_globals_order`. Main's
+  first prints `main globals`, `module2 globals`, `appstart`; Module2's
+  first puts `module2 globals` before `main globals`; a module set up on
+  first use prints it after `appstart`. Whether Module2's runs when
+  nothing uses Module2 is left to task D. FerroBASIC refuses the program
+  meanwhile.
 
 ## Level 1 library
 
