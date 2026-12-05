@@ -33,18 +33,62 @@ flowchart LR
   recording machine runs each test once on the reference with
   `tools/recorder` ([its README](../tools/recorder/README.md)), which writes
   `*.expected` and the `*.meta.toml`'s `[recording]` table: B4X version,
-  platform, Java, locales, date. The recorder writes into a separate folder,
+  platform, Java, locales, time zone, date. The recorder writes into a separate folder,
   applied to the repository in a pull request.
 - The reference locale is `en-US`, forced for every locale category. Each
   test also runs in the recording machine's own locale; when that output
   differs, it is kept as `<name>.<locale>.expected` (for example
   `it-IT`), which the harnesses ignore for now: it is evidence of
   locale-dependent behaviour.
+- The default time zone is UTC and the environment is fixed in both runs:
+  see [Machine-dependent values](#machine-dependent-values).
 - Deviation tests are run too, but get no `.expected` file (FerroBASIC knowingly
   differs from it): their output is compared by hand with the reference output
   in their `.meta.toml`.
 - CI compares FerroBASIC's outputs with the recordings only. A new B4X release
   triggers a re-recording, and changes between versions are reported.
+
+### Machine-dependent values
+
+Some library members answer differently on different machines: the
+clock (`DateTime.Now`), the default time zone (with it DST, `TimeParse`'s
+"today" and `DateTime.TimeZoneOffset`), `GetEnvironmentVariable`, and the
+initial system properties. A recording made on the owner's Windows
+machine must still be the expected output when FerroBASIC runs the test on
+Linux, macOS or Windows, so tests keep to this contract (owner decision
+[OD5](roadmap.md#m2-owner-decisions)):
+
+- **Time zone.** The recorder runs every test with
+  `-Duser.timezone=UTC`, beside the locale flags. Tests may rely on the
+  default zone being UTC, which has no DST.
+- **The clock** is never printed. A test logs only relations that hold on
+  any machine at any time: `DateTime.Now` greater than a fixed past tick,
+  two consecutive readings non-decreasing, an elapsed time under a
+  generous bound. It never logs a value derived from `Now`. `TimeParse`
+  without a date ("today") is tested the same way, by relation.
+- **DST, other zones and the two-digit-year window** are tested only
+  through explicit APIs with fixed inputs (`DateTime.SetTimeZone` with a
+  fixed offset, explicit dates), never through the machine. The DST
+  behaviour of a real zone stays open
+  ([L1L9](open-questions.md#level-1-library)): it needs a per-test zone,
+  which the contract does not provide.
+- **The environment.** The recorder sets `FERRO_TEST_ENV=b4x` and removes
+  `FERRO_TEST_UNSET` from the program's environment; the rest is
+  inherited. Tests read only those two names (and their case variants,
+  to probe how names match).
+- **System properties.** A test reads only properties it set itself, or
+  ones the recorder fixes (`user.timezone` and the locale properties);
+  never `java.version`, `os.name`, paths or the like.
+
+Requirements on FerroBASIC's harnesses, for M2 task F of [#146](https://github.com/FeliceMente/ferrobasic/issues/146) (the Level 1 library members in the interpreter), when the
+interpreter implements `DateTime` and the environment members (not
+implemented yet: FerroBASIC refuses these members today):
+
+- `ferro-difftest`, both targets, and every other harness that compares
+  with recordings run each test with UTC as its default time zone,
+  whatever the host's zone is;
+- and with `FERRO_TEST_ENV=b4x` set and `FERRO_TEST_UNSET` removed from
+  the test's environment.
 
 ## Test file layout
 
@@ -149,11 +193,11 @@ file: its expected stdout, derived by hand from the sources in
 
 [Run 24](research/recording-run-24.md) (2026-11-21) recorded 123 tests:
 the 78 negative and 6 deviation tests, and 39 Level 0 probes. Both
-conformance targets report **370 tests, 339 passing, 6 documented
-deviations, 0 failures, 25 pending and 0 passes against provisional
+conformance targets report **376 tests, 339 passing, 6 documented
+deviations, 0 failures, 31 pending and 0 passes against provisional
 output**. Passes include negative tests rejected as expected. Of the 39
 probes, 19 were refused and are negative tests, and all 20 recordings
-pass. The 25 pending tests (16 Level 0, eight
+pass. The 31 pending tests (16 Level 0, 14
 [Level 1 library probes](research/level1-library.md) and one Level 1
 probe of several modules) await run 25. No
 `.provisional` files remain. The conformance gate is
@@ -164,7 +208,8 @@ are implemented
 `status` is the test classification, not a recording timestamp. Negative and
 deviation tests keep their classification after recording. `[recording]`
 records provenance: `product`, `version`, `platform`, `java`, `locale`,
-`machine_locale`, optional `machine_locale_output` (`same` or `differs`) and
+`timezone` (always `UTC`, forced like the locale; older recordings
+lack it), `machine_locale`, optional `machine_locale_output` (`same` or `differs`) and
 `date`. For a test B4J refused to build, it also has `rejected = true`,
 followed by B4J's error and the line it names as comments when the builder
 output has them. This is distinct from top-level `ferro_rejects`, which
