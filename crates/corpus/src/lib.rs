@@ -71,7 +71,9 @@ pub struct Program {
     /// `level1/counter`.
     pub name: String,
     /// The other modules of a test in a folder, in name order; empty for a
-    /// single-file test.
+    /// single-file test. Until FerroBASIC builds several modules (M2, track
+    /// F), the harnesses count such a test as not supported yet, whatever
+    /// its status: its recording can be imported meanwhile.
     pub modules: Vec<Module>,
     pub status: Status,
     /// FerroBASIC refuses to compile it, on purpose: a `negative` test, or a
@@ -154,7 +156,7 @@ pub fn programs_in(root: &Path) -> Vec<Program> {
     let deviations = deviation_ids(
         &fs::read_to_string(root.join("../../docs/deviations.md")).unwrap_or_default(),
     );
-    files
+    let programs: Vec<Program> = files
         .into_iter()
         .map(|path| {
             let is_folder = path.file_name().is_some_and(|n| n == MAIN_MODULE);
@@ -183,14 +185,6 @@ pub fn programs_in(root: &Path) -> Vec<Program> {
                 .unwrap_or_else(|e| panic!("{}: {e}", meta_path.display()));
             let mut program = from_meta(path, name, &meta)
                 .unwrap_or_else(|e| panic!("{}: {e}", meta_path.display()));
-            // Until M2's track F builds several modules, FerroBASIC refuses
-            // them, so the test must say so.
-            assert!(
-                modules.is_empty() || program.rejected,
-                "{}: a test of several modules needs `ferro_rejects = true` (or `negative`) \
-                 until FerroBASIC builds several modules",
-                program.name
-            );
             program.modules = modules;
             if let Some(id) = &program.deviation {
                 assert!(
@@ -201,7 +195,20 @@ pub fn programs_in(root: &Path) -> Vec<Program> {
             }
             program
         })
-        .collect()
+        .collect();
+    // A flat `x.bas` and a folder `x/Main.bas` would both be `x`.
+    let mut by_name: Vec<&Program> = programs.iter().collect();
+    by_name.sort_by(|a, b| a.name.cmp(&b.name));
+    for pair in by_name.windows(2) {
+        assert!(
+            pair[0].name != pair[1].name,
+            "two tests are named {}: {} and {}",
+            pair[0].name,
+            pair[0].path.display(),
+            pair[1].path.display()
+        );
+    }
+    programs
 }
 
 /// The IDs in the first column of the table in `docs/deviations.md`.
@@ -594,6 +601,12 @@ mod tests {
                 ("level1/two/Main.bas", "Sub AppStart\nEnd Sub\n"),
                 ("level1/two/Main.meta.toml", META),
                 ("level1/two/Zed.bas", CLASS),
+                // Recorded by the original toolchain, and still not built by
+                // FerroBASIC: it loads all the same.
+                ("level1/rec/Main.bas", "Sub AppStart\nEnd Sub\n"),
+                ("level1/rec/Main.meta.toml", "status = \"recorded\"\n"),
+                ("level1/rec/Main.expected", "x\n"),
+                ("level1/rec/M.bas", CLASS),
                 (
                     "level1/two/Alpha.bas",
                     "\u{feff}Type=StaticCode\r\n@EndOfDesignText@\r\n",
@@ -602,9 +615,13 @@ mod tests {
         );
         let programs = programs_in(&root);
         let names: Vec<_> = programs.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(names, ["level1/flat", "level1/two"]);
+        assert_eq!(names, ["level1/flat", "level1/rec", "level1/two"]);
         assert!(programs[0].modules.is_empty());
-        let two = &programs[1];
+        let rec = &programs[1];
+        assert_eq!(rec.status, Status::Recorded);
+        assert!(!rec.rejected);
+        assert_eq!(rec.expected_output().as_deref(), Some("x\n"));
+        let two = &programs[2];
         assert!(two.path.ends_with("level1/two/Main.bas"));
         assert!(two.rejected);
         let modules: Vec<_> = two
@@ -688,13 +705,15 @@ mod tests {
                 "named exactly Main.bas",
             ),
             (
-                "accepted",
+                "twice",
                 vec![
                     main,
-                    ("level1/t/Main.meta.toml", "status = \"recorded\"\n"),
+                    meta,
                     ("level1/t/M.bas", CLASS),
+                    ("level1/t.bas", ""),
+                    ("level1/t.meta.toml", META),
                 ],
-                "ferro_rejects",
+                "two tests are named level1/t: ",
             ),
             (
                 "nometa",

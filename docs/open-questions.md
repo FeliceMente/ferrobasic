@@ -830,8 +830,8 @@ evidence, while unchecked parts remain open:
 
 Language questions of [spec/level1.md](spec/level1.md#questions-for-probes)
 (Q1, Q2, …). Their probes are tests of several modules
-([layout](compatibility-testing.md#test-file-layout)), which FerroBASIC
-refuses (`ferro_rejects = true`) until it builds several modules. The
+([layout](compatibility-testing.md#test-file-layout)), which the harnesses
+count as pending until FerroBASIC builds several modules. The
 other questions get probes in task D of
 [#146](https://github.com/FeliceMente/ferrobasic/issues/146).
 
@@ -841,8 +841,8 @@ other questions get probes in task D of
   first prints `main globals`, `module2 globals`, `appstart`; Module2's
   first puts `module2 globals` before `main globals`; a module set up on
   first use prints it after `appstart`. Whether Module2's runs when
-  nothing uses Module2 is left to task D. FerroBASIC refuses the program
-  meanwhile.
+  nothing uses Module2 is left to task D. FerroBASIC does not build the
+  program meanwhile.
 
 ## Level 1 library
 

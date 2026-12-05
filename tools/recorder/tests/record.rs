@@ -556,7 +556,9 @@ fn selects_tests_by_name() {
 
 const STATIC: &str = "B4J=true\r\nGroup=Default Group\r\nModulesStructureVersion=1\r\nType=StaticCode\r\nVersion=10\r\n@EndOfDesignText@\r\n";
 const CLASS: &str = "B4J=true\r\nGroup=Default Group\r\nModulesStructureVersion=1\r\nType=Class\r\nVersion=10\r\n@EndOfDesignText@\r\n";
-const REJECTED: &str = "status = \"pending-recording\"\nferro_rejects = true\nlevel = 1\n";
+/// A pending probe of several modules: FerroBASIC does not build it yet,
+/// with no `ferro_rejects`, as the corpus counts such tests apart.
+const PROBE: &str = "status = \"pending-recording\"\nlevel = 1\n";
 
 /// A repository whose one test is the folder `level1/<test>`, holding
 /// `files` (name, text).
@@ -579,7 +581,7 @@ fn records_a_test_of_several_modules() {
         "order",
         &[
             ("Main.bas", "' OUT: main\n".into()),
-            ("Main.meta.toml", REJECTED.into()),
+            ("Main.meta.toml", PROBE.into()),
             ("Module2.bas", module2.clone()),
             ("Counter.bas", counter.clone()),
         ],
@@ -619,6 +621,20 @@ fn records_a_test_of_several_modules() {
             .join("out/tests/conformance/level1/order.expected")
             .exists()
     );
+
+    // Applied to the repository, the recording loads: recorded, with its
+    // output, though FerroBASIC does not build several modules yet.
+    let folder = root.join("tests/conformance/level1/order");
+    for file in ["Main.meta.toml", "Main.expected"] {
+        fs::copy(conf.join(file), folder.join(file)).unwrap();
+    }
+    let programs = ferro_corpus::programs_in(&root.join("tests/conformance"));
+    let order = &programs[0];
+    assert_eq!(order.name, "level1/order");
+    assert_eq!(order.status, Status::Recorded);
+    assert!(!order.rejected);
+    assert_eq!(order.expected_output().as_deref(), Some("main\n"));
+    assert_eq!(order.modules.len(), 2);
 }
 
 #[test]
@@ -631,7 +647,7 @@ fn maps_a_refusal_to_the_module_named() {
         "t",
         &[
             ("Main.bas", "Sub AppStart\nLog(x)\nEnd Sub\n".into()),
-            ("Main.meta.toml", REJECTED.into()),
+            ("Main.meta.toml", PROBE.into()),
             ("Counter.bas", counter.clone()),
         ],
     );
@@ -651,7 +667,7 @@ fn maps_a_refusal_to_the_module_named() {
         "t",
         &[
             ("Main.bas", "Sub AppStart\nLog(x)\nEnd Sub\n".into()),
-            ("Main.meta.toml", REJECTED.into()),
+            ("Main.meta.toml", PROBE.into()),
             ("Counter.bas", javac.clone()),
         ],
     );
@@ -668,7 +684,7 @@ fn maps_a_refusal_to_the_module_named() {
     let files = |other: Option<&str>| {
         let mut files = vec![
             ("Main.bas", "Sub AppStart\nLog(x)\nEnd Sub\n".to_string()),
-            ("Main.meta.toml", REJECTED.to_string()),
+            ("Main.meta.toml", PROBE.to_string()),
             ("Counter.bas", elsewhere.clone()),
         ];
         if let Some(text) = other {

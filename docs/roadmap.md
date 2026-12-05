@@ -137,8 +137,8 @@ every refusal of something still open is a "not known yet" diagnostic.
     and their files, and mapping a builder's line in any module back to
     the test's file (`test_line`);
   - `ferro-difftest`, the front-end harness and `ferro-recorder --dry-run`
-    taking such tests, still refused by FerroBASIC (`ferro_rejects`) until
-    the features below land.
+    taking such tests, counted as pending ("not supported yet") until the
+    features below land, while their recordings can be imported.
 - [x] **Level 1 library research** (task C), independent of B: `DateTime`
       (and the `$date{}`, `$time{}`, `$datetime{}` formatters), `Regex`,
       `BytesToString`, `CharsToString`, `GetEnvironmentVariable`,

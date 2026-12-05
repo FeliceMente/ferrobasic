@@ -9,7 +9,8 @@ Sub AppStart (Args() As String)
     ' "main globals", "module2 globals", "appstart", "module2 hello".
     ' Module2's first prints "module2 globals" before "main globals".
     ' Run on first use, Module2's would print after "appstart".
-    ' FerroBASIC refuses tests of several modules until it builds them.
+    ' FerroBASIC does not build several modules yet: the harnesses count
+    ' this test as pending until it does.
     ' See docs/open-questions.md, Level 1.
     Log("appstart")
     Module2.Hello

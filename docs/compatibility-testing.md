@@ -83,12 +83,18 @@ tests/conformance/level1/<name>/
 - No `.b4j` is committed: the recorder writes the project file, with a
   `Module<n>` line per module ([tools/recorder](../tools/recorder/README.md#tests-of-several-modules)).
   Shared modules (`Module1=|relative|…`) are not used in conformance tests.
+- Two tests with one name (a flat `level1/x.bas` and a folder
+  `level1/x/`) are an error too, naming both paths.
 - Until FerroBASIC builds several modules (M2, the "Several modules" item
-  of the [roadmap](roadmap.md#m2-task-breakdown)), such a test must be
-  refused by FerroBASIC: `ferro_rejects = true` or `negative`, or the
-  corpus reports an error. The harnesses count it as refused without
-  checking or running `Main.bas` alone, which would give wrong diagnostics
-  or accept what the whole program may not.
+  of the [roadmap](roadmap.md#m2-task-breakdown)), the harnesses do not
+  check or run such a test as `Main.bas` alone, which would give wrong
+  diagnostics or accept what the whole program may not. `ferro-difftest`
+  counts it as pending ("several modules: not supported yet"), a negative
+  one as passing, whatever the original toolchain recorded for it; the
+  front-end and bundle harnesses skip it. Its status and recording are
+  independent of that: a probe needs no `ferro_rejects` for its modules
+  alone, and its recording is imported as for any test (`recorded`, with
+  `Main.expected`).
 
 `status` in `.meta.toml` is one of `pending-recording`, `recorded`,
 `deviation` (see `docs/deviations.md`) or `negative` (must be rejected).

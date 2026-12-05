@@ -6,12 +6,11 @@
 fn conformance_corpus_type_checks() {
     let mut failures = Vec::new();
     for program in ferro_corpus::programs() {
-        // A test of several modules counts as refused, without checking
+        // A test of several modules is skipped, not type-checked as
         // `Main.bas` alone: that would give wrong diagnostics, or accept what
         // the whole program may not. This lasts until M2's track F builds
-        // several modules (the corpus requires such a test to be rejected).
+        // several modules.
         if !program.modules.is_empty() {
-            assert!(program.rejected, "{}", program.name);
             continue;
         }
         let text = program.source();

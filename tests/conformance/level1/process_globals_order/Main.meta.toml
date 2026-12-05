@@ -1,6 +1,5 @@
 # Conformance test metadata. See docs/compatibility-testing.md.
 status = "pending-recording"
-ferro_rejects = true  # FerroBASIC refuses several modules until M2 builds them; awaiting recording
 level = 1
 features = ["modules", "process-globals"]
 
