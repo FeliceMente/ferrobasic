@@ -828,9 +828,11 @@ evidence, while unchecked parts remain open:
 ## Level 1 library
 
 Sources, signatures and candidate output for each question are in
-[research/level1-library.md](research/level1-library.md). These eight
-single-module probes await recording run 25. FerroBASIC currently refuses
-all eight (`ferro_rejects = true`); no new acceptance is introduced here.
+[research/level1-library.md](research/level1-library.md). L1L1 to L1L8
+have single-module probes, which await recording run 25; FerroBASIC
+currently refuses all eight (`ferro_rejects = true`), and no new acceptance
+is introduced here. L1L9 and L1L10 are open with no probe, waiting for owner
+decision [OD5](roadmap.md#m2-owner-decisions).
 Existing diagnostics are retained, including undeclared names for the new
 initialization keywords, rather than changed as part of research.
 
@@ -850,8 +852,8 @@ initialization keywords, rather than changed as part of research.
   `level1/initialized_array`: `null=false,true; empty=true,false` if so;
   `null=true,false` if all typed arrays count as initialized, the
   corresponding `=error` if conversion raises, or no stdout for compiler
-  refusal. The settled empty default of a declaration is not reopened. FerroBASIC refuses Initialized and NotInitialized as
-  undeclared names.
+  refusal. The settled empty default of a declaration is not reopened.
+  FerroBASIC refuses Initialized and NotInitialized as undeclared names.
 - [ ] **L1L4 — Wrapper arguments, direct and boxed.** Does an unset List
   preserve its initialization state through both call paths?
   `level1/initialized_wrapped_object`: `direct=false,true` and
