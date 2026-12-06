@@ -470,3 +470,116 @@ fn a_test_of_several_modules_is_not_run() {
         State::Fail
     );
 }
+
+/// A recorded test of Level 1 or higher that FerroBASIC refuses
+/// (`ferro_rejects`): pending while the refusal names a later level, a
+/// failure on any other refusal or when it builds. The counterpart of the
+/// folder rule above; the verdict is the same on both targets.
+#[test]
+fn a_recorded_test_of_a_later_level_waits_for_its_construct() {
+    let source = |fixture: &Fixture, body: &str| {
+        fs::write(
+            &fixture.path,
+            format!(
+                "Sub Process_Globals\nEnd Sub\n\nSub AppStart (Args() As String)\n{body}\nEnd Sub\n"
+            ),
+        )
+        .unwrap();
+    };
+    let later = |name: &str, body: &str| {
+        let mut fixture = program(name, Status::Recorded, true, Some(("expected", "1\n")));
+        fixture.level = Some(1);
+        source(&fixture, body);
+        fixture
+    };
+    // Refused for a construct of a later level: pending.
+    for (name, body) in [
+        ("later-member", "    Log(DateTime.Now)"),
+        ("later-type", "    Dim t As Timer"),
+        ("later-keyword", "    Log(Initialized(Null))"),
+        ("later-me", "    Log(Me)"),
+    ] {
+        let fixture = later(name, body);
+        assert!(fixture.recorded_later_level());
+        let v = judge(&fixture, &Target::Interp, DEFAULT_TIMEOUT);
+        assert_eq!(v.state, State::Pending, "{name}: {}", v.detail);
+        assert_eq!(v.detail, "Level 1: not supported yet (recorded)");
+    }
+    // The same through the text `ferro bundle` prints, as the standalone
+    // target reads it.
+    let fixture = later("later-bundle", "    Log(DateTime.Now)");
+    let first = first_error(
+        "t.bas:5:9: error: `DateTime` is not supported at Level 0: it needs the DateTime object (Level 1)\n",
+    );
+    let v = verdict(&fixture, Run::Rejected(first));
+    assert_eq!(v.detail, "Level 1: not supported yet (recorded)");
+    let mut level2 = later("later-level2", "    Sleep(0)");
+    level2.level = Some(2);
+    assert_eq!(
+        judge(&level2, &Target::Interp, DEFAULT_TIMEOUT).detail,
+        "Level 2: not supported yet (recorded)"
+    );
+
+    // Refused with a firm error: the original built it, so this is a bug.
+    let firm = later("later-firm", "    Log(Missing(1))");
+    let v = judge(&firm, &Target::Interp, DEFAULT_TIMEOUT);
+    assert_eq!(v.state, State::Fail);
+    assert_eq!(
+        v.detail,
+        "rejected, but the original toolchain built it:\n`Missing` is not declared"
+    );
+    // Built: the marker goes, and the recording is compared.
+    let builds = later("later-builds", "    Log(1)");
+    let v = judge(&builds, &Target::Interp, DEFAULT_TIMEOUT);
+    assert_eq!(v.state, State::Fail);
+    assert_eq!(
+        v.detail,
+        "builds: remove ferro_rejects so its recording is compared"
+    );
+    // Its recording is still required.
+    let mut unrecorded = program("later-unrec", Status::Recorded, true, None);
+    unrecorded.level = Some(1);
+    source(&unrecorded, "    Log(DateTime.Now)");
+    assert_eq!(
+        judge(&unrecorded, &Target::Interp, DEFAULT_TIMEOUT).detail,
+        "recorded, but has no .expected output"
+    );
+
+    // At Level 0 a recorded test FerroBASIC refuses still fails, whatever
+    // the diagnostic.
+    let level0 = program(
+        "level0-rec",
+        Status::Recorded,
+        false,
+        Some(("expected", "1\n")),
+    );
+    source(&level0, "    Log(DateTime.Now)");
+    let v = judge(&level0, &Target::Interp, DEFAULT_TIMEOUT);
+    assert_eq!(v.state, State::Fail);
+    assert!(
+        v.detail.starts_with("rejected, but must build:\n"),
+        "{}",
+        v.detail
+    );
+}
+
+#[test]
+fn which_diagnostics_name_a_later_level() {
+    for later in [
+        "`Sleep` is not supported at Level 0: it needs resumable subs (Level 2)",
+        "unknown type `Timer`: library types are not supported at Level 0",
+        "`Me` refers to a class instance: classes arrive at Level 1",
+        "classes (`Class_Globals`) are not supported at Level 0: they arrive at Level 1",
+        "`Wait For` is not supported at Level 0: it needs resumable subs (Level 2)",
+    ] {
+        assert!(names_a_later_level(later), "{later}");
+    }
+    for firm in [
+        "`Initialized` is not declared",
+        "Int has no member `Length` at Level 0",
+        "undeclared variable `x` is used before it was assigned any value",
+        "type tests (`Is`) are not supported yet",
+    ] {
+        assert!(!names_a_later_level(firm), "{firm}");
+    }
+}

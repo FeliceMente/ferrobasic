@@ -136,11 +136,48 @@ fn several_modules(program: &Program) -> Verdict {
     }
 }
 
+/// The verdict on a recorded test of Level 1 or higher that FerroBASIC
+/// refuses (`ferro_rejects`), with `first` its first diagnostic: the
+/// counterpart of [`several_modules`]. The original toolchain built it, so it
+/// is pending only while FerroBASIC refuses it for a construct of a later
+/// level; any other refusal is a bug.
+fn recorded_later_level(program: &Program, first: &str) -> Verdict {
+    if !program.path.with_extension("expected").exists() {
+        return Verdict::new(State::Fail, "recorded, but has no .expected output");
+    }
+    if !names_a_later_level(first) {
+        return Verdict::new(
+            State::Fail,
+            format!("rejected, but the original toolchain built it:\n{first}"),
+        );
+    }
+    let level = program.level.unwrap_or_default();
+    Verdict::new(
+        State::Pending,
+        format!("Level {level}: not supported yet (recorded)"),
+    )
+}
+
+/// Whether a diagnostic refuses a construct because it belongs to a later
+/// level, rather than as an error in the program. The checker has no
+/// diagnostic kind, and `ferro bundle` passes on only its text, so the text
+/// decides: its "not supported at Level 0" diagnostics (later-level
+/// keywords and objects, library types, `Class_Globals`, `Wait For`,
+/// directives) and its "classes arrive at Level 1" (`Me`). A firm error, such
+/// as "is not declared" or "has no member `X` at Level 0", says neither, so
+/// a recorded test refused with one fails and is looked at.
+fn names_a_later_level(diagnostic: &str) -> bool {
+    diagnostic.contains("not supported at Level 0") || diagnostic.contains("arrive at Level ")
+}
+
 fn verdict(program: &Program, run: Run) -> Verdict {
     let (stdout, error, exit_code) = match run {
         Run::Broken(why) => return Verdict::new(State::Fail, why),
         Run::Rejected(why) if !program.rejected => {
             return Verdict::new(State::Fail, format!("rejected, but must build:\n{why}"));
+        }
+        Run::Rejected(why) if program.recorded_later_level() => {
+            return recorded_later_level(program, &why);
         }
         Run::Rejected(_) => {
             return match program.status {
@@ -155,6 +192,12 @@ fn verdict(program: &Program, run: Run) -> Verdict {
             exit_code,
         } => (stdout, error, exit_code),
     };
+    if program.recorded_later_level() {
+        return Verdict::new(
+            State::Fail,
+            "builds: remove ferro_rejects so its recording is compared",
+        );
+    }
     if program.rejected {
         return Verdict::new(State::Fail, "builds, but must be rejected");
     }
