@@ -362,12 +362,15 @@ Level 1 (`level1/class_me_identity`,
   and reflection's IllegalArgumentException no detail text, and
   `SubString2` JDK 19's `checkBoundsBeginEnd` text, which B4J's is not.
 - [ ] What B4J's `SubString2` and `SubString` texts past the end are.
-      Pending probe `level0/exception_message_substring` asks for the
-      JDK's `Preconditions` text ("Range [3, 99) out of bounds for length
-      12", `range=true`), the older "String index out of range"
-      (`old=true`), or none (`detail=false`), and which numbers the text
-      names. If B4J's text is one FerroBASIC can give, D9 shrinks to the
-      null-dereference and reflection texts.
+      Pending probe `level0/exception_message_substring` logs each whole
+      message (`message=…`, `one message=…`): perhaps the JDK's
+      `Preconditions` text ("Range [3, 99) out of bounds for length 12"),
+      the older "String index out of range", or none. If B4J's text is one
+      FerroBASIC can give, D9 shrinks to the null-dereference and
+      reflection texts. The array, `List.Get` and `CharAt` lines of
+      `exception_message_index` match the recording, and
+      `crates/interp/tests/exception_messages.rs` keeps them checked,
+      which the deviation test is not.
 - [x] Which fields `SortType` finds on the first item's class (jCore calls
       `getClass().getDeclaredField(name)`, then `setAccessible(true)`): a
       record has `IsInitialized` too, and sorts by it; a field a JDK class
