@@ -266,6 +266,9 @@ impl Lowerer {
         if let Some(sig) = builtins::lookup(Owner::Global, &name) {
             return self.builtin(sig, None, args.unwrap_or(&[]), full);
         }
+        if self.refused_reads.contains(&at) {
+            return error_expr(full);
+        }
         let message = if let Some(what) = builtins::later_level(&name) {
             format!("`{name}` is not supported at Level 0: it needs {what}")
         } else if name.eq_ignore_ascii_case("Bit") {

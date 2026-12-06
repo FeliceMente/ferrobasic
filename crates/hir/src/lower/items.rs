@@ -566,16 +566,27 @@ impl Lowerer {
         let mut before = HashSet::new();
         let mut skip = HashSet::new();
         let mut loops = Vec::new();
+        // The first read of each built-in type's name, and the names that
+        // something else than such a read keeps a loop from declaring.
+        let mut builtin_reads = HashMap::new();
+        let mut blocked = HashSet::new();
         for found in in_source_order(sub, true) {
             match found {
                 Found::Assign(node) => {
                     before.insert(key(&name_of(&node)));
+                    blocked.insert(key(&name_of(&node)));
                 }
                 Found::Use(node)
                     if self.records.contains_key(&key(&name_of(&node)))
                         || builtin_type(&name_of(&node)).is_some() =>
                 {
-                    before.insert(key(&name_of(&node)));
+                    let k = key(&name_of(&node));
+                    if builtin_type(&name_of(&node)).is_some() {
+                        builtin_reads.entry(k.clone()).or_insert(node);
+                    } else {
+                        blocked.insert(k.clone());
+                    }
+                    before.insert(k);
                 }
                 Found::Loop {
                     name,
@@ -593,6 +604,7 @@ impl Lowerer {
                     ..
                 } => {
                     skip.insert(key(&name_of(&name)));
+                    blocked.insert(key(&name_of(&name)));
                 }
                 _ => {}
             }
@@ -600,12 +612,16 @@ impl Lowerer {
         for name in loops {
             let text = name_of(&name);
             let k = key(&text);
+            // Only a read of the name before it, or nothing, keeps the loop
+            // from declaring it.
+            let read = builtin_reads.get(&k).filter(|_| !blocked.contains(&k));
             if builtin_type(&text).is_some()
                 && !self.globals.contains_key(&k)
-                && !skip.contains(&k)
+                && (!skip.contains(&k) || read.is_some())
                 && !self.refused_loop_names.contains(&k)
             {
-                self.refuse_loop_named_like_builtin_type(&text, &name);
+                let read = read.cloned();
+                self.refuse_loop_named_like_builtin_type(&text, &name, read.as_ref());
                 continue;
             }
             if !self.globals.contains_key(&k)
@@ -626,9 +642,25 @@ impl Lowerer {
     /// name. B4J refuses `Long` ("long is not a valid identifier", recorded:
     /// `process_globals_for_each_untyped_named_like_builtin_type`, run 25);
     /// the other built-in types' names are not recorded, so they are
-    /// refused as not known yet.
-    fn refuse_loop_named_like_builtin_type(&mut self, text: &str, name: &SyntaxNode) {
+    /// refused as not known yet. After a read of `Long` there, B4J reports
+    /// it at the first read (recorded:
+    /// `process_globals_for_each_untyped_named_like_builtin_type_read_before`),
+    /// which then gets no other error.
+    fn refuse_loop_named_like_builtin_type(
+        &mut self,
+        text: &str,
+        name: &SyntaxNode,
+        read: Option<&SyntaxNode>,
+    ) {
         self.refused_loop_names.insert(key(text));
+        let at = if text.eq_ignore_ascii_case("Long") {
+            read.map_or_else(|| range(name), range)
+        } else {
+            range(name)
+        };
+        if at != range(name) {
+            self.refused_reads.insert(at);
+        }
         let message = if text.eq_ignore_ascii_case("Long") {
             format!("`{text}` is not a valid identifier: use another name for the loop variable")
         } else {
@@ -642,7 +674,7 @@ impl Lowerer {
             )
             .message()
         };
-        self.error(range(name), message);
+        self.error(at, message);
     }
 
     /// Whether `text` names nothing but a variable: not a Sub, a `Type` or a

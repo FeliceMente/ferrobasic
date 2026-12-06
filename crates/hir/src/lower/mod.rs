@@ -74,6 +74,9 @@ struct Lowerer {
     globals: HashMap<String, GlobalId>,
     /// Loop variables of `Process_Globals` already refused with an error.
     refused_loop_names: HashSet<String>,
+    /// Reads of `Process_Globals` already refused with an error for the
+    /// loop after them (`refuse_loop_named_like_builtin_type`).
+    refused_reads: HashSet<TextRange>,
     /// What declared each module variable first.
     global_origins: HashMap<String, Origin>,
     /// The loops of the Sub being lowered (`Process_Globals` included) over

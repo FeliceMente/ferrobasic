@@ -2136,8 +2136,9 @@ fn for_each_without_as_over_a_declared_variable() {
     ));
     // After an assignment of the name there, it is refused (recording run
     // 24: `process_globals_for_each_untyped_assign_before`); not recorded
-    // after a read of a Type's or a built-in type's name, nor with a
-    // `For … As` over it there.
+    // after a read of a Type's name, nor with a `For … As` over it there.
+    // After a read of a built-in type's name, the loop is refused as one
+    // over that name (`process_globals_untyped_loop_named_like_builtin_type`).
     let diags = errors(&app(
         "    Type Point (X As Int)\n    Log(Point)\n    For Each Point In Array As Int(5)\n    Next\n",
         "",
@@ -2148,7 +2149,10 @@ fn for_each_without_as_over_a_declared_variable() {
             &format!("    Log({name})\n    For Each {name} In Array As Int(5)\n    Next\n"),
             "",
         ));
-        assert!(has(&diags, "must be declared first"), "{name}: {diags:?}");
+        assert!(
+            has(&diags, "has the name of a built-in type"),
+            "{name}: {diags:?}"
+        );
     }
     for before in ["    u = 5\n", "    For u As Int = 1 To 2\n    Next\n"] {
         let diags = errors(&app(
@@ -2215,5 +2219,38 @@ fn process_globals_untyped_loop_named_like_builtin_type() {
         let d = errors(&program(name));
         assert!(has(&d, "has the name of a built-in type"), "{d:?}");
         assert!(has(&d, "not known yet"), "{d:?}");
+    }
+    // After a read of the name there, B4J reports `Long` at the read, and
+    // only there (recorded, run 25:
+    // `process_globals_for_each_untyped_named_like_builtin_type_read_before`).
+    let read_before = |name: &str| {
+        format!(
+            "Sub Process_Globals\n    Log({name})\n    For Each {name} In Array As Int(5, 6)\n    \
+             Next\nEnd Sub\nSub AppStart (Args() As String)\nEnd Sub\n"
+        )
+    };
+    let text = read_before("Long");
+    let (_, diags) = check(&ferro_syntax::parse(&text).syntax());
+    let found: Vec<_> = diags
+        .iter()
+        .map(|d| (&text[d.range], d.message.as_str()))
+        .collect();
+    assert_eq!(
+        found,
+        [(
+            "Long",
+            "`Long` is not a valid identifier: use another name for the loop variable"
+        )]
+    );
+    assert_eq!(
+        u32::from(diags[0].range.start()),
+        text.find("Log(Long)").unwrap() as u32 + 4
+    );
+    // Another built-in type's name is refused at the loop, as not known
+    // yet, never with a `Dim` of the type's name as advice.
+    for name in ["Int", "Map"] {
+        let d = errors(&read_before(name));
+        assert!(has(&d, "has the name of a built-in type"), "{d:?}");
+        assert!(!has(&d, "must be declared first"), "{d:?}");
     }
 }
