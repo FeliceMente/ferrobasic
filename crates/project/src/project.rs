@@ -213,9 +213,11 @@ pub struct Project {
     /// found and read.
     pub modules: Vec<Module>,
     /// Modules that could not be found or read, each at its line of the
-    /// project file, and a `.b4j.meta` file that could not be read, at the
-    /// file's start.
+    /// project file.
     pub problems: Vec<Problem>,
+    /// A `.b4j.meta` file that could not be read, at its start: not an
+    /// error in the program, as the file only holds the IDE's state.
+    pub meta_problem: Option<Problem>,
 }
 
 impl Project {
@@ -301,7 +303,7 @@ impl Project {
 /// and every module it names. An unreadable project file, or one without a
 /// header, is an error. A module that cannot be found or read is a
 /// [`Problem`] at its line of the project file; a `.b4j.meta` file that
-/// cannot be read is one too, and is left out, as it only holds the IDE's
+/// cannot be read is its `meta_problem`, and is left out, as it only holds the IDE's
 /// state.
 pub fn load(path: &Path) -> Result<Project, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -315,11 +317,12 @@ pub fn load(path: &Path) -> Result<Project, String> {
     let mut meta_path = path.as_os_str().to_owned();
     meta_path.push(".meta");
     let meta_path = PathBuf::from(meta_path);
+    let mut meta_problem = None;
     let meta = match fs::read_to_string(&meta_path) {
         Ok(text) => Some(MetaFile::parse(&text)),
         Err(e) if e.kind() == io::ErrorKind::NotFound => None,
         Err(e) => {
-            problems.push(Problem {
+            meta_problem = Some(Problem {
                 offset: 0,
                 message: format!(
                     "{}: {e}: left out, as it only holds the IDE's state",
@@ -369,6 +372,7 @@ pub fn load(path: &Path) -> Result<Project, String> {
         meta,
         modules,
         problems,
+        meta_problem,
     })
 }
 
@@ -568,12 +572,9 @@ mod tests {
         fs::write(dir.join("P.b4j.meta"), b"ModuleBookmarks0=caf\xe9\n").unwrap();
         let p = load(&path).unwrap();
         assert!(p.meta.is_none());
-        assert_eq!(p.problems.len(), 1);
-        assert!(
-            p.problems[0].message.contains("IDE's state"),
-            "{:?}",
-            p.problems
-        );
+        assert!(p.problems.is_empty(), "{:?}", p.problems);
+        let problem = p.meta_problem.unwrap();
+        assert!(problem.message.contains("IDE's state"), "{problem:?}");
         fs::remove_dir_all(&dir).unwrap();
     }
 

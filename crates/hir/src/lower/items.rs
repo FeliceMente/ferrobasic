@@ -5,6 +5,7 @@ use super::*;
 impl Lowerer {
     pub(super) fn error(&mut self, range: TextRange, message: impl Into<String>) {
         self.diags.push(Diagnostic {
+            module: 0,
             range,
             message: message.into(),
         });

@@ -71,8 +71,13 @@ const LICENSES: &str = concat!(
 /// Exit codes from `docs/spec/cli.md`.
 const EXIT_USAGE: u8 = 2;
 
-/// Name of the program inside a standalone binary's payload.
+/// Name of the program's main module inside a standalone binary's payload:
+/// a module file, or a project file holding the main module's code.
 const MAIN_ENTRY: &str = "main.bas";
+
+/// Prefix of every other module's name inside the payload, `modules/<Name>`,
+/// in the project's `Module<n>` order.
+const MODULE_ENTRY: &str = "modules/";
 
 /// Most compile errors printed for one file; the rest are only counted.
 const MAX_ERRORS_SHOWN: usize = 100;
@@ -293,28 +298,49 @@ fn read_source(path: &Path) -> Result<String, ExitCode> {
     })
 }
 
-/// Parses and type-checks a module, printing every error. `Err` holds the
-/// exit code to stop with.
-fn compile(path: &Path) -> Result<(String, ferro_hir::Module), ExitCode> {
+/// The files of the program `path` names: a module file, or a project file
+/// with every module it names (`docs/spec/cli.md`, "Inputs").
+fn sources(path: &Path) -> Result<ferro_cli::Sources, ExitCode> {
     let text = read_source(path)?;
-    let header_errors = ferro_cli::header_errors(&text, is_project(path));
-    let module = compile_text(path, &text, header_errors)?;
-    Ok((text, module))
+    if !is_project(path) {
+        return Ok(ferro_cli::Sources::module(path, text));
+    }
+    // A project file with no header is reported as an error in it, as a
+    // header it cannot honour is; it names no module to read.
+    if ferro_project::HeaderFile::parse(&text).is_none() {
+        return Ok(ferro_cli::Sources::project(path, text, Vec::new()));
+    }
+    ferro_cli::Sources::load_project(path).map_err(|error| {
+        err(&format!("ferro: cannot read {error}\n"));
+        ExitCode::from(EXIT_USAGE)
+    })
 }
 
-/// [`compile`] on source already in memory; `path` names it in diagnostics,
-/// which follow `header_errors`.
-fn compile_text(
-    path: &Path,
-    text: &str,
-    header_errors: Vec<(ferro_syntax::TextRange, String)>,
-) -> Result<ferro_hir::Module, ExitCode> {
-    let (module, errors) = ferro_cli::check(text, header_errors);
+/// Parses and type-checks the program `path` names, printing every error.
+/// `Err` holds the exit code to stop with.
+fn compile(path: &Path) -> Result<(ferro_cli::Sources, ferro_hir::Module), ExitCode> {
+    let sources = sources(path)?;
+    let module = compile_sources(&sources)?;
+    Ok((sources, module))
+}
+
+/// [`compile`] on files already in memory; each is named in its
+/// diagnostics by its path.
+fn compile_sources(sources: &ferro_cli::Sources) -> Result<ferro_hir::Module, ExitCode> {
+    let (module, errors) = ferro_cli::check_program(sources);
     // One diagnostic at a time: each holds its whole source line, which can
     // be long, so never keep them all in memory.
-    let lines = LineIndex::new(text);
-    for (range, message) in errors.iter().take(MAX_ERRORS_SHOWN) {
-        err(&render_error(path, text, &lines, *range, message));
+    let mut lines: Vec<Option<LineIndex>> = sources.files.iter().map(|_| None).collect();
+    for error in errors.iter().take(MAX_ERRORS_SHOWN) {
+        let file = &sources.files[error.file];
+        let index = lines[error.file].get_or_insert_with(|| LineIndex::new(&file.text));
+        err(&render_error(
+            &file.path,
+            &file.text,
+            index,
+            error.range,
+            &error.message,
+        ));
     }
     if errors.len() > MAX_ERRORS_SHOWN {
         err(&format!(
@@ -342,14 +368,15 @@ fn check(path: &Path) -> ExitCode {
 /// the way B4J prints it (`docs/spec/cli.md`); stdout written before it is kept.
 fn run(path: &Path, args: &[String]) -> ExitCode {
     match compile(path) {
-        Ok((text, module)) => execute(&text, &module, args),
+        Ok((sources, module)) => execute(&sources, &module, args),
         Err(code) => code,
     }
 }
 
 /// Lowers and interprets a checked module; shared by `ferro run` and
 /// standalone binaries, so both behave identically.
-fn execute(text: &str, module: &ferro_hir::Module, args: &[String]) -> ExitCode {
+fn execute(sources: &ferro_cli::Sources, module: &ferro_hir::Module, args: &[String]) -> ExitCode {
+    let text = &sources.main().text;
     let stdout = std::io::stdout();
     let stderr = std::io::stderr();
     let outcome = ferro_cli::run(text, module, args, &mut stdout.lock(), &mut stderr.lock());
@@ -389,34 +416,54 @@ fn run_embedded() -> Option<ExitCode> {
             ));
         }
     };
-    let Some(entry) = entries.iter().find(|e| e.name == MAIN_ENTRY) else {
-        return fail(&format_args!(
-            "{}: embedded program is corrupt: no {MAIN_ENTRY}",
+    let corrupt = |what: &dyn std::fmt::Display| {
+        fail(&format_args!(
+            "{}: embedded program is corrupt: {what}",
             exe.display()
-        ));
+        ))
     };
-    let Ok(text) = String::from_utf8(entry.bytes.clone()) else {
-        return fail(&format_args!(
-            "{}: embedded program is corrupt: {MAIN_ENTRY} is not UTF-8",
-            exe.display()
-        ));
-    };
+    let mut files = Vec::new();
+    // The main module, then the others in their order.
+    let main = entries.iter().filter(|e| e.name == MAIN_ENTRY);
+    let modules = entries.iter().filter(|e| e.name.starts_with(MODULE_ENTRY));
+    for entry in main.chain(modules) {
+        let Ok(text) = String::from_utf8(entry.bytes.clone()) else {
+            return corrupt(&format_args!("{} is not UTF-8", entry.name));
+        };
+        let name = match entry.name.strip_prefix(MODULE_ENTRY) {
+            Some(name) => name.to_string(),
+            None => ferro_cli::MAIN_MODULE.to_string(),
+        };
+        files.push(ferro_cli::SourceFile {
+            path: PathBuf::from(&entry.name),
+            name,
+            text,
+        });
+    }
+    if files
+        .first()
+        .is_none_or(|f| f.path != Path::new(MAIN_ENTRY))
+    {
+        return corrupt(&format_args!("no {MAIN_ENTRY}"));
+    }
     let args = program_args(&std::env::args_os().skip(1).collect::<Vec<_>>());
-    // The program was checked at build time; a failure here means the payload
-    // does not come from a matching `ferro bundle`.
-    // Its header was checked when it was bundled.
-    Some(
-        match compile_text(Path::new(MAIN_ENTRY), &text, Vec::new()) {
-            Ok(module) => execute(&text, &module, &args),
-            Err(_) => ExitCode::from(EXIT_USAGE),
-        },
-    )
+    // The program was checked at build time, its headers included; a
+    // failure here means the payload does not come from a matching
+    // `ferro bundle`.
+    let sources = ferro_cli::Sources {
+        files,
+        errors: Vec::new(),
+    };
+    Some(match compile_sources(&sources) {
+        Ok(module) => execute(&sources, &module, &args),
+        Err(_) => ExitCode::from(EXIT_USAGE),
+    })
 }
 
-/// `ferro bundle`: check the module, then write this executable with the
-/// program embedded (`docs/spec/cli.md`).
+/// `ferro bundle`: check the program, then write this executable with
+/// every module of it embedded (`docs/spec/cli.md`).
 fn bundle(path: &Path, out: Option<&Path>) -> ExitCode {
-    let (text, _) = match compile(path) {
+    let (sources, _) = match compile(path) {
         Ok(compiled) => compiled,
         Err(code) => return code,
     };
@@ -425,11 +472,24 @@ fn bundle(path: &Path, out: Option<&Path>) -> ExitCode {
         None => default_output(path),
     };
     let written = std::env::current_exe().and_then(|exe| {
-        check_output(path, &exe, &out).map_err(std::io::Error::other)?;
-        let entries = [standalone::Entry {
-            name: MAIN_ENTRY.into(),
-            bytes: text.into_bytes(),
-        }];
+        let modules: Vec<&Path> = sources.files[1..]
+            .iter()
+            .map(|f| f.path.as_path())
+            .collect();
+        check_output(path, &modules, &exe, &out).map_err(std::io::Error::other)?;
+        let entries: Vec<standalone::Entry> = sources
+            .files
+            .iter()
+            .enumerate()
+            .map(|(i, file)| standalone::Entry {
+                name: if i == 0 {
+                    MAIN_ENTRY.into()
+                } else {
+                    format!("{MODULE_ENTRY}{}", file.name)
+                },
+                bytes: file.text.clone().into_bytes(),
+            })
+            .collect();
         let bytes = standalone::standalone_bytes(&exe, &entries)?;
         // Sign the staged file: `out` is replaced only by a finished binary.
         standalone::write_standalone(&bytes, &out, sign_for_intel_mac)
@@ -444,18 +504,22 @@ fn bundle(path: &Path, out: Option<&Path>) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// `ferro bundle` replaces its output, so it refuses an output that is the
-/// input itself or the running `ferro` (directly, through a symlink or as a
+/// `ferro bundle` replaces its output, so it refuses an output that is one
+/// of its input files (the module, or the project file and its modules) or
+/// the running `ferro` (directly, through a symlink or as a
 /// hard link), or that exists and is not a regular file (a directory, a
 /// device such as `/dev/null`, a pipe). Any other symlink is replaced, not
 /// followed.
-fn check_output(input: &Path, exe: &Path, out: &Path) -> Result<(), String> {
+fn check_output(input: &Path, modules: &[&Path], exe: &Path, out: &Path) -> Result<(), String> {
     let Ok(meta) = std::fs::symlink_metadata(out) else {
         return Ok(()); // Nothing there yet.
     };
     let same = |other: &Path| same_file(out, other);
     if same(input) {
         return Err("it is the input file; choose another output with -o".into());
+    }
+    if modules.iter().any(|module| same(module)) {
+        return Err("it is a module of the project; choose another output with -o".into());
     }
     if same(exe) {
         return Err("it is the running ferro executable".into());

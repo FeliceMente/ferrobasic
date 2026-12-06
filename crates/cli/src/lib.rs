@@ -2,6 +2,8 @@
 //! that its `interp` target behaves exactly as `ferro run`: what is
 //! printed, and how, stays in the `ferro` binary.
 
+use std::path::{Path, PathBuf};
+
 use ferro_syntax::{TextRange, TextSize};
 
 /// The exit code of `ferro check`, `run` and `bundle` on a program with
@@ -50,6 +52,153 @@ pub fn check(
         errors.extend(syntax);
         None
     };
+    (module.filter(|_| errors.is_empty()), errors)
+}
+
+/// One file of a program: its main module (a module file, or a project
+/// file holding the main module's code) or another module.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceFile {
+    /// The module's name: `Main` for the main module.
+    pub name: String,
+    /// Where it was read from, as diagnostics show it.
+    pub path: PathBuf,
+    pub text: String,
+}
+
+/// An error in one file of a program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error {
+    /// The file it is in: an index into [`Sources::files`].
+    pub file: usize,
+    pub range: TextRange,
+    pub message: String,
+}
+
+/// A program's files, its main module first and its other modules in the
+/// project's `Module<n>` order, with the errors found in reading them: what
+/// their headers ask that FerroBASIC cannot honour, and modules that
+/// cannot be found or read.
+#[derive(Debug, Clone, Default)]
+pub struct Sources {
+    pub files: Vec<SourceFile>,
+    pub errors: Vec<Error>,
+}
+
+/// The name of every program's main module.
+pub const MAIN_MODULE: &str = "Main";
+
+impl Sources {
+    /// A program of one module file (`.bas`), read already.
+    pub fn module(path: &Path, text: String) -> Sources {
+        let errors = file_errors(0, ferro_project::check_module(&text));
+        Sources {
+            files: vec![SourceFile {
+                name: MAIN_MODULE.into(),
+                path: path.to_path_buf(),
+                text,
+            }],
+            errors,
+        }
+    }
+
+    /// A project file's text and its other modules, read already: the
+    /// project's header is checked, and each module's.
+    pub fn project(path: &Path, text: String, modules: Vec<SourceFile>) -> Sources {
+        let mut errors = file_errors(0, ferro_project::check_project_with_modules(&text));
+        for (i, module) in modules.iter().enumerate() {
+            errors.extend(file_errors(
+                i + 1,
+                ferro_project::check_module(&module.text),
+            ));
+        }
+        let main = SourceFile {
+            name: MAIN_MODULE.into(),
+            path: path.to_path_buf(),
+            text,
+        };
+        Sources {
+            files: std::iter::once(main).chain(modules).collect(),
+            errors,
+        }
+    }
+
+    /// Reads the project file at `path` and every module it names
+    /// (`docs/spec/project-files.md`, "Reading a project"). A module that
+    /// cannot be found or read is an error at its line of the project
+    /// file; `Err` only when the project file itself cannot be read.
+    pub fn load_project(path: &Path) -> Result<Sources, String> {
+        let project = ferro_project::load(path)?;
+        let modules = project
+            .modules
+            .iter()
+            .map(|module| SourceFile {
+                name: module.reference.name().to_string(),
+                path: module.path.clone(),
+                text: module.text.to_string(),
+            })
+            .collect();
+        let mut sources = Sources::project(path, project.file.to_string(), modules);
+        // Among the project header's errors, in the order of their lines.
+        sources.errors.extend(file_errors(0, project.problems));
+        sources.errors.sort_by_key(|e| (e.file, e.range.start()));
+        Ok(sources)
+    }
+
+    /// The program's main module: its project file, or its module file.
+    pub fn main(&self) -> &SourceFile {
+        &self.files[0]
+    }
+}
+
+fn file_errors(file: usize, problems: Vec<ferro_project::Problem>) -> Vec<Error> {
+    problems
+        .into_iter()
+        .map(|p| Error {
+            file,
+            range: TextRange::empty(TextSize::try_from(p.offset).unwrap_or_default()),
+            message: p.message,
+        })
+        .collect()
+}
+
+/// Parses and type-checks a program: its errors follow those of
+/// [`Sources::errors`], and the module comes back only when there is none.
+/// Type checking runs only when no file has a syntax error.
+pub fn check_program(sources: &Sources) -> (Option<ferro_hir::Module>, Vec<Error>) {
+    let mut errors = sources.errors.clone();
+    let parses: Vec<_> = sources
+        .files
+        .iter()
+        .map(|file| ferro_syntax::parse(&file.text))
+        .collect();
+    for (file, parse) in parses.iter().enumerate() {
+        errors.extend(parse.errors().iter().map(|e| Error {
+            file,
+            range: e.range,
+            message: e.message.clone(),
+        }));
+    }
+    let syntax_ok = parses.iter().all(|p| p.errors().is_empty());
+    let module = syntax_ok.then(|| {
+        let roots: Vec<_> = parses.iter().map(|p| p.syntax()).collect();
+        let modules: Vec<_> = sources
+            .files
+            .iter()
+            .zip(&roots)
+            .map(|(file, root)| ferro_hir::Source {
+                name: &file.name,
+                root,
+            })
+            .collect();
+        let (module, diags) = ferro_hir::check_program(&modules);
+        errors.extend(diags.into_iter().map(|d| Error {
+            file: d.module,
+            range: d.range,
+            message: d.message,
+        }));
+        module
+    });
     (module.filter(|_| errors.is_empty()), errors)
 }
 

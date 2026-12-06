@@ -65,12 +65,24 @@ pub struct Problem {
     pub message: String,
 }
 
-/// Checks a project file (`.b4j`): Level 0 runs only a console program
-/// (`AppType=StandardJava`) whose one library is jCore, with no other
-/// module and no file of its own. Every problem is reported, each at its
-/// header line. Other keys (`Build1`, `Group`, `Version`, the `NumberOf…`
-/// counts) only describe the project in the IDE, and are ignored.
+/// Checks a project file (`.b4j`) read on its own, as the language server
+/// does: Level 0 runs only a console program (`AppType=StandardJava`) whose
+/// one library is jCore, with no other module and no file of its own. Every
+/// problem is reported, each at its header line. Other keys (`Build1`,
+/// `Group`, `Version`, the `NumberOf…` counts) only describe the project in
+/// the IDE, and are ignored.
 pub fn check_project(text: &str) -> Vec<Problem> {
+    project_problems(text, false)
+}
+
+/// Checks a project file read with its modules ([`load`]): as
+/// [`check_project`], except that its `Module<n>` lines are not problems;
+/// the modules they name are checked on their own ([`check_module`]).
+pub fn check_project_with_modules(text: &str) -> Vec<Problem> {
+    project_problems(text, true)
+}
+
+fn project_problems(text: &str, with_modules: bool) -> Vec<Problem> {
     let Some(entries) = header(text) else {
         return vec![Problem {
             offset: 0,
@@ -110,7 +122,7 @@ pub fn check_project(text: &str) -> Vec<Problem> {
                 entry,
                 format!("the project uses library `{value}`: only jCore is supported at Level 0"),
             );
-        } else if numbered(key, "Module") {
+        } else if numbered(key, "Module") && !with_modules {
             problem(
                 entry,
                 format!(
@@ -272,6 +284,20 @@ mod tests {
         let problems = check_module("B4J=true\rType=Class\r@EndOfDesignText@\rSub X\rEnd Sub\r");
         assert_eq!(problems.len(), 1);
         assert_eq!(problems[0].offset, 9);
+    }
+
+    #[test]
+    fn modules_are_problems_only_in_a_project_read_alone() {
+        let text =
+            "AppType=StandardJava\nLibrary1=jcore\nModule1=Tools\nFile1=a.txt\n@EndOfDesignText@\n";
+        let alone = check_project(text);
+        let alone = messages(&alone);
+        assert_eq!(alone.len(), 2, "{alone:?}");
+        assert!(alone[0].contains("module `Tools`"));
+        let with_modules = check_project_with_modules(text);
+        let with_modules = messages(&with_modules);
+        assert_eq!(with_modules.len(), 1, "{with_modules:?}");
+        assert!(with_modules[0].contains("file `a.txt`"));
     }
 
     #[test]

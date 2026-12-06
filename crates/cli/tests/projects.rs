@@ -197,7 +197,8 @@ fn an_unsupported_project_is_refused_line_by_line() {
             "App.b4j:3:1: error: the project includes file `1.bjl`",
             "App.b4j:6:1: error: the project uses library `b4xpages`",
             "App.b4j:8:1: error: the project uses library `jfx`",
-            "App.b4j:9:1: error: the project has module `|relative|..\\B4XMainPage`",
+            // Its module is looked for, and not found.
+            "App.b4j:9:1: error: module `B4XMainPage`: ",
             "5 error(s)",
         ] {
             assert!(stderr.contains(expected), "{command}: {expected}\n{stderr}");
@@ -254,4 +255,99 @@ fn a_module_header_must_be_a_code_module() {
     let out = ferro(&dir.0, &["check", "Bare.b4j"]);
     assert_eq!(out.status.code(), Some(3));
     assert!(text(&out.stderr).contains("not a project file"));
+}
+
+/// A console project naming `Module1=<module>`, with `main` as its code.
+fn project_with_module(module: &str, main: &str) -> String {
+    format!(
+        "AppType=StandardJava\r\nBuild1=Default,b4j.example\r\nGroup=Default Group\r\nLibrary1=jcore\r\nModule1={module}\r\nNumberOfFiles=0\r\nNumberOfLibraries=1\r\nNumberOfModules=1\r\nVersion=10\r\n@EndOfDesignText@\r\n{main}"
+    )
+}
+
+/// A module file as the IDE writes it, of kind `kind`.
+fn module_file(kind: &str, code: &str) -> String {
+    format!(
+        "B4J=true\r\nGroup=Default Group\r\nModulesStructureVersion=1\r\nType={kind}\r\nVersion=10\r\n@EndOfDesignText@\r\n{code}"
+    )
+}
+
+const MAIN: &str = "Sub Process_Globals\r\nEnd Sub\r\n\r\nSub AppStart (Args() As String)\r\n\tLog(1)\r\nEnd Sub\r\n";
+
+#[test]
+fn a_project_reads_its_modules() {
+    let dir = Scratch::new("with-modules");
+    // Named in another case than its file, as the IDE allows.
+    dir.file("App/App.b4j", &project_with_module("tools", MAIN));
+    dir.file(
+        "App/Tools.bas",
+        &module_file("StaticCode", "Sub Process_Globals\r\nEnd Sub\r\n"),
+    );
+    for command in ["check", "run", "bundle"] {
+        let out = ferro(&dir.0, &[command, "App"]);
+        let stderr = text(&out.stderr);
+        assert_eq!(out.status.code(), Some(3), "{command}: {stderr}");
+        // Read and parsed, then refused until the module table lands.
+        assert!(
+            stderr.lines().next().unwrap_or_default().ends_with(
+                "Tools.bas:1:1: error: module `tools`: programs with several modules \
+                 arrive at Level 1 (not implemented yet)"
+            ),
+            "{command}: {stderr}"
+        );
+    }
+}
+
+#[test]
+fn an_error_in_a_module_is_shown_in_its_file() {
+    let dir = Scratch::new("module-errors");
+    dir.file("App/App.b4j", &project_with_module("Tools", MAIN));
+    dir.file(
+        "App/Tools.bas",
+        &module_file(
+            "StaticCode",
+            "Sub Process_Globals\r\n\tLog((\r\nEnd Sub\r\n",
+        ),
+    );
+    let out = ferro(&dir.0, &["check", "App/App.b4j"]);
+    let stderr = text(&out.stderr);
+    assert_eq!(out.status.code(), Some(3), "{stderr}");
+    assert!(stderr.contains("Tools.bas:8:"), "{stderr}");
+    assert!(!stderr.contains("several modules"), "{stderr}");
+}
+
+#[test]
+fn a_class_module_is_refused_at_its_type_line() {
+    let dir = Scratch::new("class-module");
+    dir.file("App/App.b4j", &project_with_module("Person", MAIN));
+    dir.file(
+        "App/Person.bas",
+        &module_file("Class", "Sub Class_Globals\r\nEnd Sub\r\n"),
+    );
+    let out = ferro(&dir.0, &["check", "App"]);
+    let stderr = text(&out.stderr);
+    assert_eq!(out.status.code(), Some(3), "{stderr}");
+    assert!(
+        stderr.lines().next().unwrap_or_default().ends_with(
+            "Person.bas:4:1: error: this is a class module (`Type=Class`): classes arrive at Level 1"
+        ),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn a_missing_module_is_an_error_at_its_line() {
+    let dir = Scratch::new("missing-module");
+    dir.file("App/App.b4j", &project_with_module("Gone", MAIN));
+    let out = ferro(&dir.0, &["check", "App"]);
+    let stderr = text(&out.stderr);
+    assert_eq!(out.status.code(), Some(3), "{stderr}");
+    assert!(
+        stderr
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .contains("App.b4j:5:1: error: module `Gone`: "),
+        "{stderr}"
+    );
+    assert!(stderr.contains("not found"), "{stderr}");
 }
