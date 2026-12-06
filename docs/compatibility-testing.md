@@ -232,24 +232,25 @@ file: its expected stdout, derived by hand from the sources in
 
 [Run 25](research/recording-run-25.md) (2026-12-06) recorded 223 tests:
 the 97 negative and 6 deviation tests, and 120 probes (18 Level 0, 93
-Level 1, 9 Level 2). Both conformance targets report **470 tests, 358
-passing, 6 documented deviations, 0 failures, 106 pending and 0 passes
+Level 1, 9 Level 2). Both conformance targets report **471 tests, 360
+passing, 6 documented deviations, 0 failures, 105 pending and 0 passes
 against provisional output**. Passes include negative tests rejected as
 expected. By level:
 
 | Level | pass | fail | deviation | pending |
 | --- | ---: | ---: | ---: | ---: |
-| 0 | 346 | 0 | 6 | 14 |
+| 0 | 348 | 0 | 6 | 13 |
 | 1 | 11 | 0 | 0 | 84 |
 | 2 | 1 | 0 | 0 | 8 |
 
 Of the 120 probes, 17 were refused: 16 are negative tests, and
 `level1/class_me_identity` stays pending, with new probe
-`level1/class_me_identity_object` for the next run. 11 Level 0
+`level1/class_me_identity_object` for the next run. 9 Level 0
 pending tests are recorded, and each is imported with the change that
-makes FerroBASIC pass it. Four more probes wait for the next run:
-`level1/class_missing_initialize_call`, and three over the names of
-built-in types (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
+makes FerroBASIC pass it. Five more probes wait for the next run:
+`level1/class_missing_initialize_call`,
+`level0/process_globals_undeclared_read_before_assign`, and three over
+the names of built-in types (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
 `_string` and `_map`). The 89 recorded Level 1 and 2 tests are
 pending until FerroBASIC implements them (the
 [folder rule](#test-file-layout) and

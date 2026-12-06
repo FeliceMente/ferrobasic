@@ -11,8 +11,13 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
 
 - An untyped `For Each` in `Process_Globals` over `Long` is refused with
   B4J's words, "`Long` is not a valid identifier", at the loop or at a
-  read of `Long` before it; FerroBASIC built it before. One over another built-in type's name (`Int`, `Map`, …) is
-  refused as not known yet.
+  read of `Long` before it; FerroBASIC built it before. One over another
+  built-in type's name (`Int`, `Map`, …) is refused as not known yet.
+- In `Process_Globals`, an assignment of an integer to a name nothing
+  declares declares a module `String`, and a read of a `Type`'s name
+  before an untyped `For Each` over it sees the loop's variable, as
+  `Null`. FerroBASIC refused both before. An assignment of another value,
+  or after a read of the name, is refused as not known yet.
 
 ### Recorded from B4J
 
@@ -24,8 +29,8 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   17 probes B4J refused are negative tests but one, whose question a
   new probe asks again. Level 0 recordings that need FerroBASIC changes
   land with them.
-- 470 conformance tests: 358 pass in the interpreter and as standalone
-  binaries, 6 are documented deviations and 106 are pending (14 Level 0,
+- 471 conformance tests: 360 pass in the interpreter and as standalone
+  binaries, 6 are documented deviations and 105 are pending (13 Level 0,
   84 Level 1, 8 Level 2).
 
 ### Testing and tools

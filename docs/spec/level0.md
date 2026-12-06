@@ -248,7 +248,11 @@ alone included until the change that implements them
   and that is not a Sub, a built-in or a `Type`, is declared by an
   assignment to it, as a `String` (recorded: `undeclared_variable`,
   `undeclared_variable_type`); with a `Dim` or a loop of
-  it anywhere in the Sub, the hoisted declaration is that variable. Reading a name nothing
+  it anywhere in the Sub, the hoisted declaration is that variable. In
+  `Process_Globals` an assignment of an integer declares a module `String`
+  (recording run 25: `process_globals_undeclared_assign`); one of another
+  value, or after a read of the name there or a loop over it, is *(open)*,
+  so an error. Reading a name nothing
   declares or assigns is a compile error, in a Sub and in `Process_Globals`
   ("undeclared variable `x` is used before it was assigned any value",
   B4J's words; recording run 24: `undeclared_read_*`,
@@ -423,8 +427,9 @@ From lowest to highest precedence.
   nothing declares there, it declares a module variable `Object` that every
   Sub sees (recorded: `process_globals_for_each_untyped_undeclared`), and
   which a read before the loop already sees, as `Null` (recording run 24:
-  `process_globals_for_each_untyped_read_before`; with a `Type`'s name,
-  recorded in run 25 as building but not implemented yet, an error; with
+  `process_globals_for_each_untyped_read_before`; with a `Type`'s name
+  too, recording run 25:
+  `process_globals_for_each_untyped_named_like_type_read_before`; with
   `Long`, refused at the read: "long is not a valid identifier.",
   recording run 25:
   `process_globals_for_each_untyped_named_like_builtin_type_read_before`).
