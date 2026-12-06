@@ -305,15 +305,8 @@ fn sources(path: &Path) -> Result<ferro_cli::Sources, ExitCode> {
     if !is_project(path) {
         return Ok(ferro_cli::Sources::module(path, text));
     }
-    // A project file with no header is reported as an error in it, as a
-    // header it cannot honour is; it names no module to read.
-    if ferro_project::HeaderFile::parse(&text).is_none() {
-        return Ok(ferro_cli::Sources::project(path, text, Vec::new()));
-    }
-    ferro_cli::Sources::load_project(path).map_err(|error| {
-        err(&format!("ferro: cannot read {error}\n"));
-        ExitCode::from(EXIT_USAGE)
-    })
+    // Read once: the project file may be a pipe, or change meanwhile.
+    Ok(ferro_cli::Sources::load_project(path, text))
 }
 
 /// Parses and type-checks the program `path` names, printing every error.

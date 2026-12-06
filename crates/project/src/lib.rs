@@ -12,7 +12,7 @@ mod file;
 mod project;
 
 pub use file::{HeaderFile, Line, Lines, MetaFile};
-pub use project::{Build, FileEntry, Module, ModuleRef, ModuleText, Project, load};
+pub use project::{Build, FileEntry, Module, ModuleRef, ModuleText, Project, load, load_text};
 
 /// One `Key=Value` line of a header.
 #[derive(Debug, Clone, PartialEq, Eq)]

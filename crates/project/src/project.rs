@@ -314,7 +314,14 @@ impl Project {
 /// state.
 pub fn load(path: &Path) -> Result<Project, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let file = HeaderFile::parse(&text).ok_or_else(|| {
+    load_text(path, &text)
+}
+
+/// [`load`] for a project file whose text `text` was read already from
+/// `path`: the project file is not read again, only its `.b4j.meta` file
+/// and its modules.
+pub fn load_text(path: &Path, text: &str) -> Result<Project, String> {
+    let file = HeaderFile::parse(text).ok_or_else(|| {
         format!(
             "{}: not a project file: it has no header ending with `@EndOfDesignText@`",
             path.display()

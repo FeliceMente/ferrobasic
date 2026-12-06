@@ -123,12 +123,16 @@ impl Sources {
         }
     }
 
-    /// Reads the project file at `path` and every module it names
-    /// (`docs/spec/project-files.md`, "Reading a project"). A module that
-    /// cannot be found or read is an error at its line of the project
-    /// file; `Err` only when the project file itself cannot be read.
-    pub fn load_project(path: &Path) -> Result<Sources, String> {
-        let project = ferro_project::load(path)?;
+    /// The project file `text`, read already from `path`, and every module
+    /// it names, read now (`docs/spec/project-files.md`, "Reading a
+    /// project"): the project file itself is not read again. A module that
+    /// cannot be found or read is an error at its line of the project file.
+    /// A project file with no header is an error in it, and names no
+    /// module.
+    pub fn load_project(path: &Path, text: String) -> Sources {
+        let Ok(project) = ferro_project::load_text(path, &text) else {
+            return Sources::project(path, text, Vec::new());
+        };
         let modules = project
             .modules
             .iter()
@@ -138,11 +142,11 @@ impl Sources {
                 text: module.text.to_string(),
             })
             .collect();
-        let mut sources = Sources::project(path, project.file.to_string(), modules);
+        let mut sources = Sources::project(path, text, modules);
         // Among the project header's errors, in the order of their lines.
         sources.errors.extend(file_errors(0, project.problems));
         sources.errors.sort_by_key(|e| (e.file, e.range.start()));
-        Ok(sources)
+        sources
     }
 
     /// The program's main module: its project file, or its module file.
