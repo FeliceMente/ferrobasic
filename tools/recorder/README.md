@@ -159,7 +159,13 @@ Copy `tests/` from the output folder over the repository, delete the files
 description. Every disagreement it lists is then fixed where it belongs, in
 the interpreter or in `docs/research`, never in the recording. A
 `ferro_rejects` test that now has an `.expected` file needs a decision
-before the corpus accepts it.
+before the corpus accepts it, at Level 0. At Level 1 and higher the corpus
+accepts it as the recorder writes it (`status = "recorded"`, still with
+`ferro_rejects`, its `.expected` and any `exit_code` or `uncaught_error`):
+`ferro-difftest` counts it as pending until FerroBASIC implements its
+construct, and the decision waits until then
+([recorded tests of a later level](../../docs/compatibility-testing.md#recorded-tests-of-a-later-level)).
+`report.md` says "decide what to do" for both.
 
 ## Licensing
 

@@ -165,6 +165,9 @@ every refusal of something still open is a "not known yet" diagnostic.
       become recorded ones or refusals, and `spec/level1.md` stops being a
       draft for what the run settles. Later batches and runs follow each
       item below, as Level 0's did.
+      Recorded Level 1 and 2 tests that FerroBASIC refuses stay `recorded`
+      with `ferro_rejects`, pending until their construct is implemented
+      ([the rule](compatibility-testing.md#recorded-tests-of-a-later-level)).
 - [ ] **Several modules** (Level 1), after the run:
   - `ferro-project`: load a console `.b4j` with its code modules (paths
     as [spec/project-files.md](spec/project-files.md) says); `ferro check`,

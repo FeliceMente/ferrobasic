@@ -80,8 +80,13 @@ seem to disagree, `AGENTS.md` wins.
   previous run's.
 - Each newly recorded test whose `.meta.toml` still has `ferro_rejects`
   needs a decision:
-  - B4J built it (an `.expected` file): implement what it printed, and
-    remove `ferro_rejects`.
+  - B4J built it (an `.expected` file), at Level 0: implement what it
+    printed, and remove `ferro_rejects`.
+  - B4J built it, at Level 1 or higher: import it as the recorder wrote it
+    (`recorded`, still with `ferro_rejects`). `ferro-difftest` counts it as
+    pending until task F implements its construct; then it builds, fails,
+    and loses `ferro_rejects` (`docs/compatibility-testing.md`, "Recorded
+    tests of a later level").
   - B4J refused it (`rejected = true` in its `[recording]` table): keep
     refusing, with B4J's message where the recording shows it, and make it
     a `negative` test (`status = "negative"`, no `ferro_rejects`), as
