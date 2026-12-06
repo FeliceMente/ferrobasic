@@ -145,11 +145,13 @@ them. In recording run 25, a `Dim` alone of `Private` or `Public` is
 refused too (`keyword_name_private_dim_only`, `_public_dim_only`), and one
 of `Case`, `Continue`, `Else`, `Exit` or `Return` builds
 (`keyword_name_case_dim_only` and the others).
-FerroBASIC builds a `Dim` of those five with `As` in a Sub, and refuses a
-read of them, where B4J refuses it, though with its own syntax errors.
-It refuses the other nine at the declaration, and the five in other
-positions: a `Dim` without `As`, after a single-line `If … Then`, with
-`Private` or `Public`, or in `Process_Globals`, which no recording covers
+FerroBASIC builds a `Dim` of one of those five alone, with `As` and a
+value, in a Sub, and refuses a read of them, where B4J refuses it, though
+with its own syntax errors. It refuses the other nine at the
+declaration, and the five in shapes and positions no
+recording covers: a `Dim` of several variables, a `Dim Const`, a `Dim`
+without a value or without `As`, after a single-line `If … Then`, with
+`Private` or `Public`, or in `Process_Globals`
 ([open questions](../open-questions.md)).
 
 ## Types

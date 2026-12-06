@@ -24,7 +24,8 @@
 (* the others). Run 25: a Dim alone of Private or Public is refused,    *)
 (* and one with As of Case, Continue, Else, Exit or Return builds        *)
 (* (keyword_name_*_dim_only): a block-level Dim declarator then takes    *)
-(* these five keywords as names when As follows them.                    *)
+(* these five keywords as names when As follows them. The checker        *)
+(* refuses the shapes not recorded (several variables, Const, no value). *)
 (* Whitespace, comments and continuations are trivia kept in the CST.       *)
 
 module        = [ BOM ] , [ header ] , program ;
