@@ -232,15 +232,15 @@ file: its expected stdout, derived by hand from the sources in
 
 [Run 25](research/recording-run-25.md) (2026-12-06) recorded 223 tests:
 the 97 negative and 6 deviation tests, and 120 probes (18 Level 0, 93
-Level 1, 9 Level 2). Both conformance targets report **476 tests, 366
+Level 1, 9 Level 2). Both conformance targets report **481 tests, 371
 passing, 9 documented deviations, 0 failures, 101 pending and 0 passes
 against provisional output**. Passes include negative tests rejected as
 expected. By level:
 
 | Level | pass | fail | deviation | pending |
 | --- | ---: | ---: | ---: | ---: |
-| 0 | 354 | 0 | 9 | 9 |
-| 1 | 11 | 0 | 0 | 84 |
+| 0 | 354 | 0 | 9 | 11 |
+| 1 | 16 | 0 | 0 | 82 |
 | 2 | 1 | 0 | 0 | 8 |
 
 Of the 120 probes, 17 were refused: 16 are negative tests, and
@@ -253,7 +253,12 @@ or the deviation that documents it. Ten more probes wait for the next run: `leve
 built-in types (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
 `_string` and `_map`) and four over the `Dim` shapes of a local named
 `Case` (`level0/keyword_name_case_dim_const`, `_dim_multi_first`,
-`_dim_multi_second` and `_dim_no_value`). The 89 recorded Level 1 and 2 tests are
+`_dim_multi_second` and `_dim_no_value`). Five more come with the
+conversion and initialization members of task F:
+`level0/uninitialized_list_to_object`,
+`level0/uninitialized_list_compare_null`, `level1/bytes_utf8_replacement`,
+`level1/bytes_charset_names` and `level1/bytes_bounds_message`. The 84
+recorded Level 1 and 2 tests still waiting are
 pending until FerroBASIC implements them (the
 [folder rule](#test-file-layout) and
 [recorded tests of a later level](#recorded-tests-of-a-later-level)).

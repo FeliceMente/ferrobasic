@@ -25,9 +25,22 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   FerroBASIC refused it at the `Dim` before. Other `Dim` shapes of these
   names are refused as not known yet. A read of it is still refused, now
   at the read, as in B4J.
+- An uninitialised List, Map or StringBuilder assigned or passed as an
+  `Object` raises "Object should first be initialized", as jCore's
+  `getObject` does (recorded: `level1/initialized_wrapped_object`);
+  FerroBASIC gave `Null` before. Compared with `Null`, it still equals it.
 - A class cast's `LastException.Message` gives the JDK's text, with where
   each class is loaded: "… (X and Y are in module java.base of loader
   'bootstrap')".
+
+### Level 1 library
+
+- `BytesToString`, `CharsToString`, `Initialized` and `NotInitialized`
+  (task F of #146). `BytesToString` decodes UTF-8, US-ASCII and
+  ISO-8859-1 as OpenJDK 19's `String` does, malformed input becoming
+  U+FFFD; an unknown charset name raises `UnsupportedEncodingException`,
+  and a legal name of another charset stops the program. Leaving out its
+  optional arguments is refused with a diagnostic that says so.
 
 ### Known deviations
 

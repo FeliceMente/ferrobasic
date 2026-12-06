@@ -46,9 +46,25 @@ A member not listed here gets a precise diagnostic. For example:
 Not in Level 0: `Sleep`, `CallSub*`, `CallSubDelayed*`, `Sender`, `Me`,
 `StartMessageLoop`/`StopMessageLoop`, `File`, `DateTime`, `Regex`, `Matcher`, `Timer`,
 `ResumableSub`,
-`SubExists`, `BytesToString`, `CharsToString`, `GetEnvironmentVariable`,
-`GetSystemProperty`/`SetSystemProperty`, `IsDevTool`, `Initialized`/`NotInitialized`,
+`SubExists`, `GetEnvironmentVariable`,
+`GetSystemProperty`/`SetSystemProperty`, `IsDevTool`,
 `Density`, `DipToCurrent`.
+
+### Level 1 library members implemented
+
+The library members of Level 1 that FerroBASIC implements, from the
+[Level 1 library research](../research/level1-library.md). The checker
+accepts them in any program; the rest of Level 1 is not supported yet.
+
+| Member | Behaviour |
+| --- | --- |
+| `BytesToString(Data() As Byte, StartOffset As Int, Length As Int, CharSet As String) As String` | `new String(Data, StartOffset, Length, CharSet)`, with `Length = -1` meaning `Data.Length`, whatever the offset (recorded: `level1/bytes_length_rest`). The charset is looked up first: UTF-8, US-ASCII and ISO-8859-1 under their OpenJDK 19 names and aliases, whatever their case; an illegal or unknown name raises `UnsupportedEncodingException`, a legal name of another charset stops the program with `ferro.NotSupportedError`. Then a range outside the array raises `StringIndexOutOfBoundsException` ("Range [1, 1 + 3) out of bounds for length 3"). Malformed input becomes U+FFFD as OpenJDK 19's `String.decodeUTF8_UTF16` does (recorded: `level1/bytes_invalid_sequences`). |
+| `CharsToString(Chars() As Char, StartOffset As Int, Length As Int) As String` | `new String(Chars, StartOffset, Length)`: the UTF-16 units copied, a range outside the array raising as above. |
+| `Initialized(Object As Object) As Boolean`, `NotInitialized(Object As Object) As Boolean` | jCore's `Common.NotInitialized` and its negation: `Null` is not initialized; a List, Map, StringBuilder or Exception passed directly is not converted to `Object`, and answers whether it wraps something; a `Type` record answers its `IsInitialized` field; any other value is initialized. |
+
+B4J lets the trailing arguments of `BytesToString` be left out
+(`@DefaultValue` 0, -1 and `"UTF-8"`); FerroBASIC does not support
+optional parameters yet, so all four are needed.
 
 ## String
 

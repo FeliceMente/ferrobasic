@@ -3,7 +3,11 @@
 Task C of [#146](https://github.com/FeliceMente/ferrobasic/issues/146),
 November 2026. This covers the single-module library work in
 [the M2 plan](../roadmap.md#m2-task-breakdown), independently of classes,
-events and the multi-module recorder. Nothing here is implemented. The 14
+events and the multi-module recorder. Task F implements these findings
+family by family; each section says when its members are implemented.
+Implemented so far: `BytesToString`, `CharsToString`, `Initialized` and
+`NotInitialized`.
+The 14
 probes below were recorded in **recording run 25** (B4J 10.70 on Windows,
 OpenJDK 19, 2026-12-06; [report](recording-run-25.md)), which answers
 L1L1 to L1L10; each question below names its answer. There are no
@@ -323,6 +327,17 @@ unmappable US-ASCII: `level1/bytes_invalid_sequences` logs UTF-16 numbers,
 not replacement glyphs dependent on terminal encoding. Each call has its
 own Catch so one exception cannot hide the other answer.
 
+**Implemented** (task F): both members, in `crates/interp/src/builtins.rs`
+and `charsets.rs`, following OpenJDK 19's `String` ([source at
+`jdk-19.0.2+7`][jdk19-string]): the charset lookup before the bounds
+check, the bounds message of `Preconditions.checkFromIndexSize`, and
+`decodeUTF8_UTF16` step for step (checked against 200,000 random byte
+strings on a local OpenJDK 21, whose decoder is the same code). Only
+UTF-8, US-ASCII and ISO-8859-1 are known, with the JDK's aliases
+(`make/data/charsetmapping/charsets`). Probes for the next run:
+`level1/bytes_utf8_replacement` (the other malformed shapes),
+`level1/bytes_charset_names` and `level1/bytes_bounds_message`.
+
 ## Environment, system properties and product identity
 
 Declarations: **source**, [Common.java, lines 409–410][tool-source] and
@@ -420,6 +435,17 @@ field exists (e.g. `list_sort_type_initialized`), but do not call these
 new keywords. User-defined classes and their initialization remain task
 D's multi-module questions; no class module is added here.
 
+**Implemented** (task F): both keywords, with the branches above for the
+values FerroBASIC has: `Null`, the wrappers (passed unconverted, as
+`level1/initialized_wrapped_object` records for the direct call), `Type`
+records (their field), and every other value initialized. The `boxed`
+answer (`error`) follows from `AbsObjectWrapper.getObject`: FerroBASIC now
+raises when an uninitialised wrapper is converted to `Object`, which it
+used to turn into `Null`; probe `level0/uninitialized_list_to_object`
+records where B4J raises, and `level0/uninitialized_list_compare_null`
+how such a wrapper compares with `Null`, which FerroBASIC leaves as it
+was.
+
 ## Probe inventory and current diagnostics
 
 Each row is a question, not an expected-output file. No finite table can
@@ -491,6 +517,7 @@ the interpreter implements these members (task F of
 [jdk-calendar]: https://docs.oracle.com/en/java/javase/19/docs/api/java.base/java/util/Calendar.html#add(int,int)
 [jdk-bytes]: https://docs.oracle.com/en/java/javase/19/docs/api/java.base/java/lang/String.html#%3Cinit%3E(byte%5B%5D,int,int,java.lang.String)
 [jdk-chars]: https://docs.oracle.com/en/java/javase/19/docs/api/java.base/java/lang/String.html#%3Cinit%3E(char%5B%5D,int,int)
+[jdk19-string]: https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/String.java
 [jdk-system]: https://docs.oracle.com/en/java/javase/19/docs/api/java.base/java/lang/System.html
 [forum-match]: https://www.b4x.com/android/forum/threads/strange-behavior-regex.109929/
 [forum-dotall]: https://www.b4x.com/android/forum/threads/need-help-with-regex-and-replacing-stings-in-a-html-file.28268/
