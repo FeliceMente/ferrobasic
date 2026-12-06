@@ -2246,6 +2246,51 @@ fn process_globals_untyped_loop_named_like_builtin_type() {
         u32::from(diags[0].range.start()),
         text.find("Log(Long)").unwrap() as u32 + 4
     );
+    // What comes after the loop does not move the refusal: a read after
+    // it leaves it at the loop, and an assignment after it leaves it at
+    // the read before.
+    let at = |text: &str| {
+        let (_, diags) = check(&ferro_syntax::parse(text).syntax());
+        diags
+            .iter()
+            .map(|d| (u32::from(d.range.start()), d.message.clone()))
+            .collect::<Vec<_>>()
+    };
+    let invalid = "`Long` is not a valid identifier: use another name for the loop variable";
+    let read_after = "Sub Process_Globals\n    For Each Long In Array As Int(5, 6)\n    Next\n    \
+                      Log(Long)\nEnd Sub\nSub AppStart (Args() As String)\nEnd Sub\n";
+    let diags = at(read_after);
+    assert_eq!(
+        diags.first(),
+        Some(&(
+            read_after.find("Long In").unwrap() as u32,
+            invalid.to_string()
+        )),
+        "{diags:?}"
+    );
+    assert!(
+        diags
+            .iter()
+            .all(|(_, m)| !m.contains("must be declared first")),
+        "{diags:?}"
+    );
+    let assign_after = "Sub Process_Globals\n    Log(Long)\n    For Each Long In Array As Int(5, 6)\n    \
+                        Next\n    Long = 1\nEnd Sub\nSub AppStart (Args() As String)\nEnd Sub\n";
+    let diags = at(assign_after);
+    assert_eq!(
+        diags.first(),
+        Some(&(
+            assign_after.find("Long)").unwrap() as u32,
+            invalid.to_string()
+        )),
+        "{diags:?}"
+    );
+    assert!(
+        diags
+            .iter()
+            .all(|(_, m)| !m.contains("must be declared first")),
+        "{diags:?}"
+    );
     // Another built-in type's name is refused at the loop, as not known
     // yet, never with a `Dim` of the type's name as advice.
     for name in ["Int", "Map"] {

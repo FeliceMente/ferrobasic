@@ -567,7 +567,8 @@ impl Lowerer {
         let mut skip = HashSet::new();
         let mut loops = Vec::new();
         // The first read of each built-in type's name, and the names that
-        // something else than such a read keeps a loop from declaring.
+        // something else than such a read keeps a loop from declaring, so
+        // far in source order.
         let mut builtin_reads = HashMap::new();
         let mut blocked = HashSet::new();
         for found in in_source_order(sub, true) {
@@ -593,10 +594,17 @@ impl Lowerer {
                     origin: Origin::UntypedForEach,
                     ..
                 } => {
-                    if before.contains(&key(&name_of(&name))) {
-                        skip.insert(key(&name_of(&name)));
+                    let k = key(&name_of(&name));
+                    if before.contains(&k) {
+                        skip.insert(k.clone());
                     }
-                    loops.push(name);
+                    // Only a read of the name before the loop, and nothing
+                    // else before it, keeps it from declaring the name.
+                    let read = builtin_reads
+                        .get(&k)
+                        .filter(|_| !blocked.contains(&k))
+                        .cloned();
+                    loops.push((name, read));
                 }
                 Found::Loop {
                     name,
@@ -609,18 +617,14 @@ impl Lowerer {
                 _ => {}
             }
         }
-        for name in loops {
+        for (name, read) in loops {
             let text = name_of(&name);
             let k = key(&text);
-            // Only a read of the name before it, or nothing, keeps the loop
-            // from declaring it.
-            let read = builtin_reads.get(&k).filter(|_| !blocked.contains(&k));
             if builtin_type(&text).is_some()
                 && !self.globals.contains_key(&k)
                 && (!skip.contains(&k) || read.is_some())
                 && !self.refused_loop_names.contains(&k)
             {
-                let read = read.cloned();
                 self.refuse_loop_named_like_builtin_type(&text, &name, read.as_ref());
                 continue;
             }

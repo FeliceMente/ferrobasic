@@ -666,7 +666,8 @@ and that needs a recording (`AGENTS.md`, "Before closing a task").
 Each question is meant to be answered by one small program's printed
 output (task D of [#146](https://github.com/FeliceMente/ferrobasic/issues/146)
 turned them into probes). Recording run 25 answers all but Q16's
-`Me = Other`; each question ends with B4J 10.70's answers. "Module2" is a
+`Me = Other` and Q9's call to a missing `Initialize`, which new probes ask
+again; each question ends with B4J 10.70's answers. "Module2" is a
 code module, "Person" a class, unless the question says otherwise. Programs that use the message
 loop end it with `StopMessageLoop` or `ExitApplication`, so every probe
 terminates.

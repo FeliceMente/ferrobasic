@@ -166,7 +166,9 @@ every refusal of something still open is a "not known yet" diagnostic.
       [#148](https://github.com/FeliceMente/ferrobasic/pull/148)
       ([report](research/recording-run-24.md)). The spec's *(open)* rules
       are now recorded ones or refusals, but for Q16's `Me = Other`
-      (probe `level1/class_me_identity_object`), and `spec/level1.md` is
+      (probe `level1/class_me_identity_object`) and Q9's call to the
+      `Initialize` of a class that declares none (probe
+      `level1/class_missing_initialize_call`), and `spec/level1.md` is
       no longer a draft for what the run settles. Eleven Level 0
       recordings are imported with the changes that make FerroBASIC pass
       them, in their own pull requests. Later batches and runs follow each
