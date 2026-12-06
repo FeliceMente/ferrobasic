@@ -714,7 +714,10 @@ evidence, while unchecked parts remain open:
       `level0/process_globals_undeclared_assign`), as FerroBASIC does.
 - [ ] The same assignment of another value (a String, a fraction, an
       expression), or after a read of the name there, or after a loop over
-      it. FerroBASIC refuses them as not known yet. Pending probe
+      it, or to a built-in name (`Long`, `Bit`, `IIf`, `Array`, …); and
+      whether an integer assigned after a first assignment of another
+      value declares the name. FerroBASIC refuses them as not known yet, and
+      only the first assignment of a name may declare it. Pending probe
       `level0/process_globals_undeclared_read_before_assign` asks the read
       first: a build refusal prints nothing, and if it builds the read
       gives `before=[]` (the String) or `before=[null]`, then `after=9`

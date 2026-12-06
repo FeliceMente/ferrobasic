@@ -16,8 +16,10 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
 - In `Process_Globals`, an assignment of an integer to a name nothing
   declares declares a module `String`, and a read of a `Type`'s name
   before an untyped `For Each` over it sees the loop's variable, as
-  `Null`. FerroBASIC refused both before. An assignment of another value,
-  or after a read of the name, is refused as not known yet.
+  `Null`. FerroBASIC refused both before. Only the first assignment of a
+  name may declare it. One of another value, after a read of the name, or
+  to a built-in name (`Long`, `Bit`, `IIf`, `Array`, …), is refused as
+  not known yet, as is a later one after a first that declares nothing.
 - A local variable named `Case`, `Continue`, `Else`, `Exit` or `Return`,
   declared alone with `Dim … As` and a value and never read, builds:
   FerroBASIC refused it at the `Dim` before. Other `Dim` shapes of these

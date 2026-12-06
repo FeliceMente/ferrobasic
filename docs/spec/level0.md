@@ -255,9 +255,10 @@ without a value or without `As`, after a single-line `If … Then`, with
   `undeclared_variable_type`); with a `Dim` or a loop of
   it anywhere in the Sub, the hoisted declaration is that variable. In
   `Process_Globals` an assignment of an integer declares a module `String`
-  (recording run 25: `process_globals_undeclared_assign`); one of another
-  value, or after a read of the name there or a loop over it, is *(open)*,
-  so an error. Reading a name nothing
+  (recording run 25: `process_globals_undeclared_assign`), when it is the
+  first assignment of the name there; one of another value, after a read
+  of the name there or a loop over it, to a built-in name (`Long`, `Bit`,
+  `IIf`, `Array`, …), or after a first one that declares nothing, is *(open)*, so an error. Reading a name nothing
   declares or assigns is a compile error, in a Sub and in `Process_Globals`
   ("undeclared variable `x` is used before it was assigned any value",
   B4J's words; recording run 24: `undeclared_read_*`,
