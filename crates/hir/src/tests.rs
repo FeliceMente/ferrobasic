@@ -2346,6 +2346,32 @@ fn dim_only_keyword_locals() {
             "{program}"
         );
     }
+    // Not recorded either: a `Dim` of several variables, or without a
+    // value (pending: `keyword_name_case_dim_multi_first` and the others).
+    for (dim, shape) in [
+        (
+            "Dim Case As Int = 4, Other As Int = 5",
+            "in a `Dim` of several variables",
+        ),
+        (
+            "Dim Other As Int = 5, Case As Int = 4",
+            "in a `Dim` of several variables",
+        ),
+        (
+            "Dim Const Other As Int = 5, Case As Int = 4",
+            "in a `Dim Const`",
+        ),
+        ("Dim Case As Int", "in a `Dim` without a value"),
+    ] {
+        let d = errors(&sub(&format!("    {dim}\n    Log(\"declared\")")));
+        assert!(
+            has(
+                &d,
+                &format!("`Case` is a keyword: whether it may name a local variable {shape}")
+            ),
+            "{dim}: {d:?}"
+        );
+    }
     let d = errors(
         "Sub Process_Globals\n    Dim Case As Int = 4\nEnd Sub\nSub AppStart (Args() As String)\nEnd Sub\n",
     );

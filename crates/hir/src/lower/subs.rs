@@ -52,6 +52,7 @@ impl Lowerer {
         if self.in_process_globals {
             self.refuse_keyword_named_globals(&body);
         } else {
+            self.refuse_unrecorded_keyword_dims(&body);
             self.hoist_locals(&body);
         }
         let block = self.block(&body);
@@ -75,6 +76,41 @@ impl Lowerer {
             let message = Refusal::open(
                 format!("`{}` is a keyword", token.text()),
                 format!("it may name a variable of `{}`", self.globals_sub()),
+                "use another name",
+            )
+            .message();
+            self.error(token.text_range(), message);
+        }
+    }
+
+    /// A local named like a keyword, in a `Dim` that is not the shape B4J
+    /// builds: one variable, `As` a type and a value, no `Const` (recording
+    /// run 25: `keyword_name_case_dim_only` and the others). The other
+    /// shapes are not recorded (pending: `keyword_name_case_dim_const`,
+    /// `_dim_multi_first`, `_dim_multi_second`, `_dim_no_value`).
+    fn refuse_unrecorded_keyword_dims(&mut self, body: &SyntaxNode) {
+        for decl in body.descendants().filter(|n| n.kind() == DECLARATOR) {
+            let Some(token) = child(&decl, NAME).and_then(|n| tokens(&n).next()) else {
+                continue;
+            };
+            if matches!(token.kind(), IDENT | IN_KW | EACH_KW) {
+                continue;
+            }
+            let Some(stmt) = decl.parent().filter(|s| s.kind() == DIM_STMT) else {
+                continue;
+            };
+            let shape = if child(&stmt, CONST_MODIFIER).is_some() {
+                "in a `Dim Const`"
+            } else if stmt.children().filter(|n| n.kind() == DECLARATOR).count() > 1 {
+                "in a `Dim` of several variables"
+            } else if !has_token(&decl, EQ) {
+                "in a `Dim` without a value"
+            } else {
+                continue;
+            };
+            let message = Refusal::open(
+                format!("`{}` is a keyword", token.text()),
+                format!("it may name a local variable {shape}"),
                 "use another name",
             )
             .message();
