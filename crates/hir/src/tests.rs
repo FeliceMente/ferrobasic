@@ -2291,6 +2291,27 @@ fn process_globals_untyped_loop_named_like_builtin_type() {
             .all(|(_, m)| !m.contains("must be declared first")),
         "{diags:?}"
     );
+    // Nor does a second loop over the name after the first: the first loop
+    // is refused, with or without a read or an assignment between them.
+    for between in ["Log(Long)", "Long = 1"] {
+        let text = format!(
+            "Sub Process_Globals\n    For Each Long In Array As Int(5, 6)\n    Next\n    \
+             {between}\n    For Each Long In Array As Int(5, 6)\n    Next\nEnd Sub\n\
+             Sub AppStart (Args() As String)\nEnd Sub\n"
+        );
+        let diags = at(&text);
+        assert_eq!(
+            diags.first(),
+            Some(&(text.find("Long In").unwrap() as u32, invalid.to_string())),
+            "{between}: {diags:?}"
+        );
+        assert!(
+            diags
+                .iter()
+                .all(|(_, m)| !m.contains("must be declared first")),
+            "{between}: {diags:?}"
+        );
+    }
     // Another built-in type's name is refused at the loop, as not known
     // yet, never with a `Dim` of the type's name as advice.
     for name in ["Int", "Map"] {

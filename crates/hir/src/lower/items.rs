@@ -571,6 +571,7 @@ impl Lowerer {
         // far in source order.
         let mut builtin_reads = HashMap::new();
         let mut blocked = HashSet::new();
+        let mut typed_counters = HashSet::new();
         for found in in_source_order(sub, true) {
             match found {
                 Found::Assign(node) => {
@@ -595,16 +596,20 @@ impl Lowerer {
                     ..
                 } => {
                     let k = key(&name_of(&name));
-                    if before.contains(&k) {
+                    let after_something = before.contains(&k);
+                    if after_something {
                         skip.insert(k.clone());
                     }
-                    // Only a read of the name before the loop, and nothing
-                    // else before it, keeps it from declaring the name.
+                    // Over a built-in type's name, what comes before this
+                    // loop, in source order, decides whether it is refused
+                    // as one: nothing but a read of the name, which is
+                    // then where it is refused, or nothing at all.
                     let read = builtin_reads
                         .get(&k)
                         .filter(|_| !blocked.contains(&k))
                         .cloned();
-                    loops.push((name, read));
+                    let builtin_refused = read.is_some() || !after_something;
+                    loops.push((name, read, builtin_refused));
                 }
                 Found::Loop {
                     name,
@@ -613,16 +618,20 @@ impl Lowerer {
                 } => {
                     skip.insert(key(&name_of(&name)));
                     blocked.insert(key(&name_of(&name)));
+                    typed_counters.insert(key(&name_of(&name)));
                 }
                 _ => {}
             }
         }
-        for (name, read) in loops {
+        for (name, read, builtin_refused) in loops {
             let text = name_of(&name);
             let k = key(&text);
+            // A typed counter anywhere keeps the loop from declaring, as
+            // for any name, unless a read before refuses it first.
             if builtin_type(&text).is_some()
                 && !self.globals.contains_key(&k)
-                && (!skip.contains(&k) || read.is_some())
+                && builtin_refused
+                && (read.is_some() || !typed_counters.contains(&k))
                 && !self.refused_loop_names.contains(&k)
             {
                 self.refuse_loop_named_like_builtin_type(&text, &name, read.as_ref());
