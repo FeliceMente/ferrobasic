@@ -4,9 +4,11 @@ Task C of [#146](https://github.com/FeliceMente/ferrobasic/issues/146),
 November 2026. This covers the single-module library work in
 [the M2 plan](../roadmap.md#m2-task-breakdown), independently of classes,
 events and the multi-module recorder. Nothing here is implemented. The 14
-probes below await **recording run 25**, B4J 10.70 on Windows, OpenJDK 19.
-There are no hand-written expected or provisional outputs. A recording
-supersedes these findings.
+probes below were recorded in **recording run 25** (B4J 10.70 on Windows,
+OpenJDK 19, 2026-12-06; [report](recording-run-25.md)), which answers
+L1L1 to L1L10; each question below names its answer. There are no
+hand-written expected or provisional outputs. A recording supersedes these
+findings.
 
 ## Sources and boundaries
 
@@ -89,12 +91,13 @@ Rules:
   the [B4i reference](https://www.b4x.com/b4i/help/regularexpressions.html)
   as a B4J rule.
 
-*(Open)* **L1L6**, compiler validation of invalid **literal** regexes:
-the runtime source shows an exception but does not show whether the B4J
-compiler checks literals first. Probe `level1/regex_invalid_literal`
-distinguishes a build refusal from runtime `PatternSyntaxException`.
-There is no open question about the documented successful method calls,
-so no speculative probe duplicates those rules.
+**L1L6** *(recorded in run 25: `pattern=true`, run-time validation)*,
+compiler validation of invalid **literal** regexes: the runtime source
+shows an exception but does not show whether the B4J compiler checks
+literals first. Probe `level1/regex_invalid_literal` distinguishes a build
+refusal from runtime `PatternSyntaxException`. There is no open question
+about the documented successful method calls, so no speculative probe
+duplicates those rules.
 
 ## Matcher members
 
@@ -186,15 +189,18 @@ Rules:
   that instant; TimeZoneOffset uses the current clock. Defaults come from
   the machine. DeviceDefault patterns use Java DateFormat factories.
 
-*(Open)* **L1L7**, whether an invalid literal pattern is rejected before
-execution or raises at the setters: `level1/datetime_invalid_patterns`.
-It uses no date value, clock or time zone. Runtime behavior is source-backed;
+**L1L7** *(recorded in run 25: `date=true; time=true`, run-time
+validation)*, whether an invalid literal pattern is rejected before
+execution or raises at the setters: `level1/datetime_invalid_patterns`. It
+uses no date value, clock or time zone. Runtime behavior is source-backed;
 compiler validation is not established by these sources.
 
-*(Open)* **L1L9**: the clock, the default zone, TimeParse's "today" and
-DST follow the [test contract](../compatibility-testing.md#machine-dependent-values)
-of owner decision OD5: recordings run with `-Duser.timezone=UTC`, a test
-never prints a value derived from `Now`, and DST, other zones and the
+**L1L9** *(recorded in run 25: UTC reaches DateTime; every relation
+`true`; TimeParse's date is today in UTC)*: the clock, the default zone,
+TimeParse's "today" and DST follow the [test
+contract](../compatibility-testing.md#machine-dependent-values) of owner
+decision OD5: recordings run with `-Duser.timezone=UTC`, a test never
+prints a value derived from `Now`, and DST, other zones and the
 two-digit-year window are tested only through explicit APIs with fixed
 inputs (`SetTimeZone` with a fixed offset, explicit dates). Probes:
 `level1/datetime_default_zone` (the forced zone reaches DateTime),
@@ -261,13 +267,15 @@ B4J syntax is `$"$date{expression}"$`, `$time{}` and `$datetime{}`.
   integer String can be converted; a fractional String cannot. This is a
   helper rule, not evidence that the compiler accepts every Object operand.
 
-*(Open)* **L1L8**, binding an Object holding numeric text in these
+**L1L8** *(recorded in run 25: `d=true; t=true; dt=true`, the Object's
+text is converted)*, binding an Object holding numeric text in these
 formatters: `level1/smart_datetime_object`. Literal-only patterns `'D'`
 and `'T'` make every answer independent of locale, clock and zone. A
-compiler refusal, runtime error and successful helper coercion are distinct
-outcomes. Ordinary typed-Long formatting is documented, so is not an open
-question. DateTime's machine dependencies follow the
-[test contract](../compatibility-testing.md#machine-dependent-values) (**L1L9**).
+compiler refusal, runtime error and successful helper coercion are
+distinct outcomes. Ordinary typed-Long formatting is documented, so is not
+an open question. DateTime's machine dependencies follow the [test
+contract](../compatibility-testing.md#machine-dependent-values)
+(**L1L9**).
 
 ## BytesToString and CharsToString
 
@@ -303,12 +311,14 @@ String BytesToString(byte[] Data, @DefaultValue("0") int StartOffset,
   for encoded text, not arbitrary binary serialization. That advice does
   not specify the observable result of a malformed sequence.
 
-*(Open)* **L1L1**, Length=-1 at a nonzero offset: the source Javadoc says
-all available bytes, but the expression passes the **whole array length**,
-not the remainder. `level1/bytes_length_rest` distinguishes the source's
-bounds exception from decoding the remaining `BC`.
+**L1L1** *(recorded in run 25: `bounds=true`, the whole array's length)*,
+Length=-1 at a nonzero offset: the source Javadoc says all available
+bytes, but the expression passes the **whole array length**, not the
+remainder. `level1/bytes_length_rest` distinguishes the source's bounds
+exception from decoding the remaining `BC`.
 
-*(Open)* **L1L2**, actual OpenJDK 19 decoding of malformed UTF-8 and
+**L1L2** *(recorded in run 25: `utf8=65533,40`, `ascii=65533`,
+replacement)*, actual OpenJDK 19 decoding of malformed UTF-8 and
 unmappable US-ASCII: `level1/bytes_invalid_sequences` logs UTF-16 numbers,
 not replacement glyphs dependent on terminal encoding. Each call has its
 own Catch so one exception cannot hide the other answer.
@@ -345,9 +355,11 @@ Their deterministic current diagnostics were checked using IsDevTool("B4J")
 and a property explicitly set by the diagnostic sample itself. No probe
 assumes even a long random-looking key is absent from the machine.
 
-*(Open)* **L1L10**: the environment and the initial properties follow
-the [test contract](../compatibility-testing.md#machine-dependent-values)
-of owner decision OD5: the recorder sets `FERRO_TEST_ENV=b4x` and removes
+**L1L10** *(recorded in run 25: `set=b4x; unset=fallback; empty=`; names
+match whatever their case on Windows; `zone=UTC`, `en`, `US`)*: the
+environment and the initial properties follow the [test
+contract](../compatibility-testing.md#machine-dependent-values) of owner
+decision OD5: the recorder sets `FERRO_TEST_ENV=b4x` and removes
 `FERRO_TEST_UNSET`, and tests read only those two names, properties they
 set themselves, and the properties the recorder fixes (`user.timezone`,
 the locale properties). Probes: `level1/environment_test_variables` (the
@@ -355,7 +367,10 @@ set and removed names, with a default), `level1/environment_name_case`
 (whether names match case-insensitively on the recording machine) and
 `level1/system_property_fixed` (the fixed properties). Setting a private
 property before reading it would be deterministic, but these sources
-already settle that ordinary rule.
+already settle that ordinary rule. Since Windows matches names whatever
+their case and Linux and macOS do not, the owner chose to emulate the
+recording on every host when task F implements `GetEnvironmentVariable`,
+so that `level1/environment_name_case` passes everywhere.
 
 ## Initialized and NotInitialized
 
@@ -385,48 +400,53 @@ presence in B4J (not only in B4A/B4i).
   primitives are always initialized; **source**, [Common.java][initialized-source],
   is consistent with that when Java boxes them into non-null objects.
 
-*(Open)* **L1L3**, how a typed null array reaches the keywords versus an
-explicitly allocated empty array: `level1/initialized_array`. The null array
-is assigned through Object, as in recorded Level 0 `list_from_null_array`;
-this does not reopen the settled default of `Dim U() As Int` (empty array).
+**L1L3** *(recorded in run 25: `null=false,true; empty=true,false`, both
+arrays unchanged)*, how a typed null array reaches the keywords versus an
+explicitly allocated empty array: `level1/initialized_array`. The null
+array is assigned through Object, as in recorded Level 0
+`list_from_null_array`; this does not reopen the settled default of `Dim
+U() As Int` (empty array).
 
-*(Open)* **L1L4**, whether an uninitialized List passed directly or through
-Object preserves the wrapper's state without raising:
-`level1/initialized_wrapped_object`. The release example is not generated
-Java for these two argument paths.
+**L1L4** *(recorded in run 25: `direct=false,true; boxed=error`)*, whether
+an uninitialized List passed directly or through Object preserves the
+wrapper's state without raising: `level1/initialized_wrapped_object`. The
+release example is not generated Java for these two argument paths.
 
-*(Open)* **L1L5**, reflection of the generated Type's IsInitialized field
+**L1L5** *(recorded in run 25: `unset=false,true; ready=true,false`, the
+field is read)*, reflection of the generated Type's IsInitialized field
 when passed as Object, before and after Initialize:
 `level1/initialized_record`. Existing Level 0 recordings establish the
-field exists (e.g. `list_sort_type_initialized`), but do not call these new
-keywords. User-defined classes and their initialization remain task D's
-multi-module questions; no class module is added here.
+field exists (e.g. `list_sort_type_initialized`), but do not call these
+new keywords. User-defined classes and their initialization remain task
+D's multi-module questions; no class module is added here.
 
 ## Probe inventory and current diagnostics
 
 Each row is a question, not an expected-output file. No finite table can
 enumerate arbitrary unexpected stdout: numeric unit logging and explicit
 error/accepted labels preserve any unanticipated answer for owner review.
-The candidate answers below are the hypotheses distinguished by each probe.
-All 14 have `level = 1`, `status = "pending-recording"`,
-`ferro_rejects = true`, and were listed by today's recorder dry run.
+The candidate answers below are the hypotheses distinguished by each probe;
+the last column is what B4J 10.70 printed in recording run 25. All 14 have
+`level = 1`, `status = "recorded"` and `ferro_rejects = true`: they count
+as pending until task F implements them
+([later level](../compatibility-testing.md#recorded-tests-of-a-later-level)).
 
-| Question / probe under `level1/` | Candidate recorded stdout (lines separated by `;`) | FerroBASIC today |
-| --- | --- | --- |
-| L1L1 `bytes_length_rest` | Whole-array length: `bounds=true`; remainder: `text=BC`; other error: `bounds=false` | refuses BytesToString (Level 1) |
-| L1L2 `bytes_invalid_sequences` | Replacement: `utf8=65533,40; ascii=65533`; dropping: `utf8=40; ascii=`; exceptions: `utf8=error` / `ascii=error`; other policies print their UTF-16 units | refuses BytesToString (Level 1) |
-| L1L3 `initialized_array` | References preserved: `null=false,true; empty=true,false`; all typed arrays considered initialized: `null=true,false`; runtime conversion failure: corresponding `=error`; compiler refusal: no stdout | refuses both keywords (Level 1) |
-| L1L4 `initialized_wrapped_object` | State preserved: `direct=false,true; boxed=false,true`; lost state: corresponding `true,false`; eager unwrapping error: `direct=error` / `boxed=error`; build refusal: no stdout | refuses both keywords (Level 1) |
-| L1L5 `initialized_record` | Field observed: `unset=false,true; ready=true,false`; only null checked: `unset=true,false; ready=true,false`; runtime errors: label `=error`; build refusal: no stdout | refuses both keywords (Level 1) |
-| L1L6 `regex_invalid_literal` | Runtime validation: `pattern=true`; compile-time validation: no stdout, build refusal; no validation: `false; accepted` (or `true; accepted`); other error: `pattern=false` | refuses Regex (Level 1) |
-| L1L7 `datetime_invalid_patterns` | Runtime validation: `date=true; time=true`; compile-time validation: no stdout, build refusal; accepted setter: `date=accepted` / `time=accepted`; other error: label `=false` | refuses DateTime (Level 1) |
-| L1L8 `smart_datetime_object` | Object coercion: `d=true; t=true; dt=true`; runtime error: `error` (possibly after prior lines); different semantics: corresponding `false`; compile-time refusal: no stdout | refuses DateTime and all three formatters (Level 1) |
-| L1L9 `datetime_default_zone` | Forced zone reaches DateTime: `offset=0; july=0; hour=0; 01/01/1970 00:00:00`; another zone: its offsets and local time | refuses DateTime (Level 1) |
-| L1L9 `datetime_now_relations` | `after=true; ordered=true; quick=true; total=5000050000`; a `false` is the answer to look at, or a rare wall-clock step, which a re-run settles | refuses DateTime (Level 1) |
-| L1L9 `datetime_timeparse_today` | Start of today in UTC for both parses: `midnight=true; afternoon=true; noon=true`; epoch-only parser: `midnight=false; afternoon=false`; another zone's day start: all three `false` | refuses DateTime (Level 1) |
-| L1L10 `environment_test_variables` | `set=b4x; unset=fallback; empty=`; another `unset` value: the name was not removed, or the default unused | refuses GetEnvironmentVariable (Level 1) |
-| L1L10 `environment_name_case` | Case-insensitive names: `lower=true; mixed=true`; case-sensitive: both `false` | refuses GetEnvironmentVariable (Level 1) |
-| L1L10 `system_property_fixed` | `zone=UTC; language=en; country=US`, the formatting locale's (falling back to the base properties), as the recorder chooses the machine-locale run, which prints the machine's | refuses GetSystemProperty (Level 1) |
+| Question / probe under `level1/` | Candidate recorded stdout (lines separated by `;`) | FerroBASIC today | Recorded (run 25) |
+| --- | --- | --- | --- |
+| L1L1 `bytes_length_rest` | Whole-array length: `bounds=true`; remainder: `text=BC`; other error: `bounds=false` | refuses BytesToString (Level 1) | `bounds=true` |
+| L1L2 `bytes_invalid_sequences` | Replacement: `utf8=65533,40; ascii=65533`; dropping: `utf8=40; ascii=`; exceptions: `utf8=error` / `ascii=error`; other policies print their UTF-16 units | refuses BytesToString (Level 1) | `utf8=65533,40; ascii=65533` |
+| L1L3 `initialized_array` | References preserved: `null=false,true; empty=true,false`; all typed arrays considered initialized: `null=true,false`; runtime conversion failure: corresponding `=error`; compiler refusal: no stdout | refuses both keywords (Level 1) | `null=false,true; empty=true,false` |
+| L1L4 `initialized_wrapped_object` | State preserved: `direct=false,true; boxed=false,true`; lost state: corresponding `true,false`; eager unwrapping error: `direct=error` / `boxed=error`; build refusal: no stdout | refuses both keywords (Level 1) | `direct=false,true; boxed=error` |
+| L1L5 `initialized_record` | Field observed: `unset=false,true; ready=true,false`; only null checked: `unset=true,false; ready=true,false`; runtime errors: label `=error`; build refusal: no stdout | refuses both keywords (Level 1) | `unset=false,true; ready=true,false` |
+| L1L6 `regex_invalid_literal` | Runtime validation: `pattern=true`; compile-time validation: no stdout, build refusal; no validation: `false; accepted` (or `true; accepted`); other error: `pattern=false` | refuses Regex (Level 1) | `pattern=true` |
+| L1L7 `datetime_invalid_patterns` | Runtime validation: `date=true; time=true`; compile-time validation: no stdout, build refusal; accepted setter: `date=accepted` / `time=accepted`; other error: label `=false` | refuses DateTime (Level 1) | `date=true; time=true` |
+| L1L8 `smart_datetime_object` | Object coercion: `d=true; t=true; dt=true`; runtime error: `error` (possibly after prior lines); different semantics: corresponding `false`; compile-time refusal: no stdout | refuses DateTime and all three formatters (Level 1) | `d=true; t=true; dt=true` |
+| L1L9 `datetime_default_zone` | Forced zone reaches DateTime: `offset=0; july=0; hour=0; 01/01/1970 00:00:00`; another zone: its offsets and local time | refuses DateTime (Level 1) | `offset=0; july=0; hour=0; 01/01/1970 00:00:00` |
+| L1L9 `datetime_now_relations` | `after=true; ordered=true; quick=true; total=5000050000`; a `false` is the answer to look at, or a rare wall-clock step, which a re-run settles | refuses DateTime (Level 1) | `after=true; ordered=true; quick=true; total=5000050000` |
+| L1L9 `datetime_timeparse_today` | Start of today in UTC for both parses: `midnight=true; afternoon=true; noon=true`; epoch-only parser: `midnight=false; afternoon=false`; another zone's day start: all three `false` | refuses DateTime (Level 1) | `midnight=true; afternoon=true; noon=true` |
+| L1L10 `environment_test_variables` | `set=b4x; unset=fallback; empty=`; another `unset` value: the name was not removed, or the default unused | refuses GetEnvironmentVariable (Level 1) | `set=b4x; unset=fallback; empty=` |
+| L1L10 `environment_name_case` | Case-insensitive names: `lower=true; mixed=true`; case-sensitive: both `false` | refuses GetEnvironmentVariable (Level 1) | `lower=true; mixed=true` |
+| L1L10 `system_property_fixed` | `zone=UTC; language=en; country=US`, the formatting locale's (falling back to the base properties), as the recorder chooses the machine-locale run, which prints the machine's | refuses GetSystemProperty (Level 1) | `zone=UTC; language=en; country=US` (it-IT run: `it`, `IT`) |
 
 `ferro check` exits 3 for every probe. Temporary diagnostic
 samples checked 56 member/property/formatter cases across every signature group, including Matcher2,

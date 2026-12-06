@@ -141,9 +141,13 @@ in recording run 24, `Case`, `Continue`, `Else`, `End`, `Exit`, `Next`,
 `Private`, `Public`, `Return` and `Select` (`keyword_name_case` and the
 others). `End` and `Next` are refused at the `Dim`, and `Dim Select` opens a
 `Select` block; the other seven are refused only where the program reads
-them, so whether a `Dim` alone of them builds is open
-(`keyword_name_*_dim_only`, [open questions](../open-questions.md)).
-FerroBASIC refuses all fourteen at the declaration.
+them. In recording run 25, a `Dim` alone of `Private` or `Public` is
+refused too (`keyword_name_private_dim_only`, `_public_dim_only`), and one
+of `Case`, `Continue`, `Else`, `Exit` or `Return` builds
+(`keyword_name_case_dim_only` and the others).
+FerroBASIC refuses all fourteen at the declaration, the five that build
+alone included until the change that implements them
+([open questions](../open-questions.md)).
 
 ## Types
 
@@ -419,13 +423,20 @@ From lowest to highest precedence.
   nothing declares there, it declares a module variable `Object` that every
   Sub sees (recorded: `process_globals_for_each_untyped_undeclared`), and
   which a read before the loop already sees, as `Null` (recording run 24:
-  `process_globals_for_each_untyped_read_before`; with a `Type`'s or a
-  built-in type's name it is *(open)*, so an error). An assignment before the loop declares a
+  `process_globals_for_each_untyped_read_before`; with a `Type`'s name,
+  recorded in run 25 as building but not implemented yet, an error; with
+  `Long`, refused at the read: "long is not a valid identifier.",
+  recording run 25:
+  `process_globals_for_each_untyped_named_like_builtin_type_read_before`).
+  An assignment before the loop declares a
   `String` there, which the loop's `Object` does not match (recording run
   24: `process_globals_for_each_untyped_assign_before`, refused); over a
   `Type`'s name it builds, declaring an Object variable while leaving the
   Type usable (run 21: `process_globals_for_each_untyped_named_like_type`).
-  A built-in's name is still *(open)*, so an error (a Sub's name
+  Over `Long` it is refused, "long is not a valid identifier." (recording
+  run 25: `process_globals_for_each_untyped_named_like_builtin_type`), and
+  over another built-in type's name it is *(open)*, so an error. A
+  built-in's name is still *(open)*, so an error (a Sub's name
   follows the rules for loops named like a Sub). In `Class_Globals` a loop uses a variable declared with `Dim`.
 - **`Do While c … Loop`** / **`Do Until c … Loop`**: tests before each iteration.
   `Loop While`, `Loop Until` and a bare `Do … Loop` are syntax errors.
@@ -446,9 +457,14 @@ From lowest to highest precedence.
   there is one, e.g. `java.lang.RuntimeException: Object should first be
   initialized (List).`. It is observable output; messages produced by the JDK
   itself (null dereferences, casts, indices, parsing and reflection) are
-  *(open)*: probes `exception_message_null_pointer`,
-  `exception_message_class_cast` and `exception_message_illegal_argument`
-  await recording run 25; see [open questions](../open-questions.md).
+  recorded in run 25 through predicates on `LastException.Message`: the
+  number-parsing texts are the JDK's, as FerroBASIC's are
+  (`exception_message_number_format`); B4J's null-dereference, cast,
+  reflection and `SubString2` texts differ from FerroBASIC's
+  (`exception_message_null_pointer`, `exception_message_class_cast`,
+  `exception_message_illegal_argument`, `exception_message_index`), and
+  are imported with the change that matches or documents each; see
+  [open questions](../open-questions.md).
 - **Uncaught runtime errors**: the program stops. A diagnostic goes to stderr,
   with the error type and the source line, and the exit code is non-zero
   *(open: B4J's exact output and exit code)*. Only the error type and the fact

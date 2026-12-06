@@ -91,15 +91,20 @@ answer.
       the other seven only at the read `Log(X + 1)` ("Missing parameter."
       for `Case`, `Continue`, `Else`, `Exit` and `Return`, "Syntax error."
       for `Private` and `Public`). FerroBASIC refuses all ten at the `Dim`.
-- [ ] Whether a local variable named `Case`, `Continue`, `Else`, `Exit`,
-      `Return`, `Private` or `Public` builds when it is declared but never
-      read: run 24's refusals come after their `Dim`. Pending probes
-      `level0/keyword_name_case_dim_only`, `_continue_dim_only`,
-      `_else_dim_only`, `_exit_dim_only`, `_return_dim_only`,
-      `_private_dim_only` and `_public_dim_only` print `declared` if the
-      `Dim` alone builds. FerroBASIC meanwhile refuses all seven. Other
-      positions (parameters, Sub names, module variables) stay open, to
-      probe only if a declaration builds.
+- [x] A local variable named `Private` or `Public` does not build even
+      when it is declared but never read: B4J's generated Java fails
+      ("javac: cannot find symbol", recording run 25, negative tests
+      `level0/keyword_name_private_dim_only` and `_public_dim_only`).
+      FerroBASIC refuses both.
+- [ ] Whether a local variable named `Case`, `Continue`, `Else`, `Exit` or
+      `Return` builds when it is declared but never read: run 24's refusals
+      come after their `Dim`. Recording run 25 says it does: `declared`
+      (`level0/keyword_name_case_dim_only`, `_continue_dim_only`,
+      `_else_dim_only`, `_exit_dim_only`, `_return_dim_only`). The
+      recordings are imported with the change that makes FerroBASIC build
+      them, which still refuses all five meanwhile. Other positions
+      (parameters, Sub names, module variables) stay open, to probe only if
+      a declaration builds.
 - [x] A counted loop cannot use `Each`, with an explicit type or after
       `Dim Each As Int`. B4J reports a syntax error at `=` in
       `For Each = 1 To 2` after `Dim Each As Int = 9`, and an undeclared
@@ -168,13 +173,12 @@ answer.
       `level0/map_values_add_in_for_each`,
       `level0/map_values_remove_in_for_each`): Java's iterator checks the
       map's `modCount`. FerroBASIC does the same.
-- [ ] What Java's `modCount` rule predicts beyond those six: a key added at
-      the last item, after which no item follows, and `Clear` during the
-      loop. Pending probes `level0/map_keys_add_at_last_in_for_each` (prints
-      `complete` if the loop ends over the items it had) and
-      `level0/map_keys_clear_in_for_each` (`cme=true` if `Clear` counts as a
-      modification). FerroBASIC meanwhile follows the rule: `complete`, and
-      `cme=true`.
+- [x] Java's `modCount` rule holds beyond those six: a key added at the
+      last item, after which no item follows, ends the loop over the items
+      it had (`complete`), and `Clear` during the loop counts as a change
+      (`cme=true`) (recording run 25:
+      `level0/map_keys_add_at_last_in_for_each`,
+      `level0/map_keys_clear_in_for_each`). FerroBASIC does the same.
 - [x] Output and exit code of a B4J non-UI program that stops on an uncaught
       error: what it logged so far, then exit code 1, with the error on stderr
       (recording: `level0/uncaught_error`).
@@ -199,8 +203,12 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-There are currently 120 pending probes (18 Level 0, 93 Level 1 and 9 Level 2)
-and no provisional corpus results. The probes await recording run 25.
+After recording run 25 ([report](research/recording-run-25.md)), 102
+tests are pending and none has a provisional result: 11 Level 0 probes
+recorded in run 25, each imported with the change that makes FerroBASIC
+pass it; 89 recorded Level 1 and 2 tests FerroBASIC does not build yet
+(81 Level 1, 8 Level 2); and 2 Level 1 probes for the next run
+(`level1/class_me_identity`, `level1/class_me_identity_object`).
 
 - [x] `For` evaluates the step, then the limit, then the start (recording:
       `level0/for_evaluation_order`). That the start is assigned after the
@@ -323,6 +331,16 @@ and no provisional corpus results. The probes await recording run 25.
     same meanwhile. The texts "null", "a", "[1, 2]", "true" and
     "java.lang.Object@<hash>" are already recorded or researched, so the
     probe asks only the unrecorded cases.
+
+  Recording run 25 answers the five probes. `exception_message_number_format`
+  prints what FerroBASIC prints and passes. The other four differ from
+  FerroBASIC: the JDK's text for the class cast (`loader=true`), the null
+  dereference (`detail=true`, `because=true`) and reflection's
+  IllegalArgumentException (`detail=true`, `field=true`), and, unlike JDK
+  19's `checkBoundsBeginEnd`, a `SubString2` text with none of `begin 3,`,
+  `, end 99,` or `, length 12` (the array, `List.Get` and `CharAt` texts
+  match). Their recordings are imported with the change that classifies
+  them as below.
 
   Planned deviation (the next free ID; the old D8 is retired), only if
   run 25 confirms a difference: original behaviour is the JDK's detail
@@ -658,26 +676,30 @@ evidence, while unchecked parts remain open:
       together. Pending probe
       `level0/process_globals_for_each_untyped_named_like_type_read_before`
       prints `before=[null]`, then `6`, if the read sees the variable.
-      FerroBASIC meanwhile refuses it ("`Point` is a type, not a value").
-- [ ] Whether an untyped `For Each` in `Process_Globals` over a built-in
-      type's name (`Long`, `Int`, `Map` and the others) declares a module
-      variable `Object`, as run 21 records over a `Type`'s name. Pending
-      probe `level0/process_globals_for_each_untyped_named_like_builtin_type`
-      prints `6` if so. FerroBASIC meanwhile builds it, as over a
-      `Type`'s name, and prints `6`; 0.1.1 did too.
-- [ ] The same loop after a read of the built-in type's name there.
-      Pending probe
-      `level0/process_globals_for_each_untyped_named_like_builtin_type_read_before`
-      prints `before=[null]`, then `6`, if the read sees the variable.
-      FerroBASIC meanwhile refuses it ("`Long` is a type, not a value"), as
-      it does for a `Type`'s name.
+      Recording run 25 says it does (`before=[null]`, `6`); the recording
+      is imported with the change that makes FerroBASIC build it, which
+      still refuses it meanwhile ("`Point` is a type, not a value").
+- [x] An untyped `For Each` in `Process_Globals` over `Long` does not
+      build, unlike one over a `Type`'s name: "long is not a valid
+      identifier." (recording run 25, negative test
+      `level0/process_globals_for_each_untyped_named_like_builtin_type`).
+      Nor does a read of `Long` before such a loop, refused at the read with
+      the same words (negative test
+      `level0/process_globals_for_each_untyped_named_like_builtin_type_read_before`).
+      FerroBASIC refuses both; until 0.1.2 it built the first and printed
+      `6`. It gives B4J's words for `Long` at the loop.
+- [ ] The same loop over the other built-in types' names (`Int`, `Map`
+      and the others) is not recorded. FerroBASIC refuses it as not known
+      yet.
 - [ ] Whether an assignment in `Process_Globals` to a name nothing else
       declares declares a module `String` there, as it does in a Sub
       (`level0/undeclared_variable_type`). The refusal of
       `level0/process_globals_for_each_untyped_assign_before` suggests it.
       Pending probe `level0/process_globals_undeclared_assign` prints
-      `after=9` and `type=java.lang.String` if so. FerroBASIC meanwhile
-      refuses it ("`u` is not declared: declare it with `Dim u As <type>`").
+      `after=9` and `type=java.lang.String` if so. Recording run 25 says it
+      does; the recording is imported with the change that makes FerroBASIC
+      build it, which still refuses it meanwhile ("`u` is not declared:
+      declare it with `Dim u As <type>`").
 - [x] In `Process_Globals`, a module variable read or assigned before its
       `Dim … As Object` there builds, one variable, and the read gives
       `Null` (recording run 19:
@@ -855,436 +877,280 @@ evidence, while unchecked parts remain open:
 
 ## Level 1
 
-Language questions of [spec/level1.md](spec/level1.md#questions-for-probes)
-await recording run 25. The harnesses count tests of several modules
-([layout](compatibility-testing.md#test-file-layout)) as pending until
-FerroBASIC builds several modules.
+Language questions of [spec/level1.md](spec/level1.md#questions-for-probes).
+Recording run 25 ([report](research/recording-run-25.md)) settles all but
+one. FerroBASIC builds none of these programs yet: the harnesses count a
+recorded test of several modules
+([layout](compatibility-testing.md#test-file-layout)), or a recorded
+single-file test it refuses
+([later level](compatibility-testing.md#recorded-tests-of-a-later-level)),
+as pending until task F of
+[#146](https://github.com/FeliceMente/ferrobasic/issues/146) implements it.
+B4J's refusals are negative tests, which FerroBASIC refuses too.
 
-- [ ] **Q1 — Order of `Process_Globals`.** Main and the code module
-  Module2 each log a label in `Process_Globals`, `AppStart` logs one, then
-  calls a Sub of Module2: probe `level1/process_globals_order`. Main's
-  first prints `main globals`, `module2 globals`, `appstart`; Module2's
-  first puts `module2 globals` before `main globals`; a module set up on
-  first use prints it after `appstart`. The unused-module case has its
-  own probe below. FerroBASIC does not build the program meanwhile.
+- [x] **Q1 — Order of `Process_Globals`.** Recording run 25,
+  `level1/process_globals_order`: Main's `Process_Globals` runs first, then
+  Module2's, then `AppStart`: `main globals`, `module2 globals`, `appstart`,
+  `module2 hello`.
 
-- [ ] **Q1 — Unused code module.**
-  Probe `level1/process_globals_unused`. Eager execution prints `module2
-  globals` before `appstart`; skipping the unused module prints only
-  `appstart`. The harnesses count the folder as pending.
-- [ ] **Q2 — Module2 reads Main during startup.**
-  Probe `level1/module_globals_read_main`. Prints `5` if Main has assigned its
-  initializer or `0` for the default. The value precedes `appstart` with eager
-  startup or follows it if Module2 starts on first use. The call prints
-  `module2 used`. B4J could refuse the reference. The harnesses count the
-  folder as pending.
-- [ ] **Q2 — Main reads Module2 during startup.**
-  Probe `level1/main_globals_read_module`. Prints `5` if Module2 has assigned
-  its initializer, or `0` if Main sees only the default; B4J could also refuse
-  the reference. The harnesses count the folder as pending.
-- [ ] **Q3 — Code module without Process_Globals.**
-  Probe `level1/module_missing_process_globals`. Prints `hello` if B4J accepts
-  the module without Process_Globals; a build refusal gives the diagnostic. The
-  harnesses count the folder as pending.
-- [ ] **Q4 — Unqualified call to another module.**
-  Probe `level1/module_unprefixed_call`. Prints `module2 f` if B4J finds the
-  other module's Sub; otherwise the build gives the diagnostic. The harnesses
-  count the folder as pending.
-- [ ] **Q5 — Read another module's private variable.**
-  Probe `level1/module_private_field`. Prints `7` if B4J allows access; a build
-  refusal shows the diagnostic. The harnesses count the folder as pending.
-- [ ] **Q5 — Call another module's private Sub.**
-  Probe `level1/module_private_sub`. Prints `private sub` if B4J allows the
-  call; a build refusal shows the diagnostic. The harnesses count the folder as
-  pending.
-- [ ] **Q5 — Read another module's Dim variable.**
-  Probe `level1/module_dim_public`. Prints `8` if Module2's Dim declares a
-  public variable; otherwise the build gives the access diagnostic. The
-  harnesses count the folder as pending.
-- [ ] **Q6 — Same Sub name in Main and Module2.**
-  Probe `level1/module_same_sub_name`. Prints `main f`, then `module2 f` if the
-  names resolve in separate modules; a build refusal or two copies of one label
-  shows a different result. The harnesses count the folder as pending.
-- [ ] **Q6 — Case of the module and Sub name.**
-  Probe `level1/module_name_case`. Prints `module2 f` if `module2.f` resolves
-  to `Module2.F`; a build refusal shows which name fails. The harnesses count
-  the folder as pending.
-- [ ] **Q7 — Local named like a module.**
-  Probe `level1/module_name_local`. Prints `7` if the local wins; output naming
-  Module2 would show that the module wins, and a build refusal shows a
-  collision. The harnesses count the folder as pending.
-- [ ] **Q7 — Parameter named like a module.**
-  Probe `level1/module_name_parameter`. Prints `8` if the parameter wins;
-  output naming Module2 would show that the module wins, and a build refusal
-  shows a collision. The harnesses count the folder as pending.
-- [ ] **Q7 — Sub named like a module.**
-  Probe `level1/module_name_sub`. Prints `9` if the bare expression calls the
-  Sub; output naming Module2 would show that the module wins, and a build
-  refusal shows a collision. The harnesses count the folder as pending.
-- [ ] **Q8 — Cross-module type spelled Pt.**
-  Probe `level1/module_type_unqualified`. If the declaration builds, prints the
-  record with X set to `7` and its JVM class name (for example
-  `b4j.example.module2$_pt`); otherwise the diagnostic identifies the rejected
-  spelling. The harnesses count the folder as pending.
-- [ ] **Q8 — Cross-module type spelled Module2.Pt.**
-  Probe `level1/module_type_qualified`. If the declaration builds, prints the
-  record with X set to `7` and its JVM class name (for example
-  `b4j.example.module2$_pt`); otherwise the diagnostic identifies the rejected
-  spelling. The harnesses count the folder as pending.
-- [ ] **Q9 — Class without Initialize.**
-  Probe `level1/class_missing_initialize`. A successful declaration prints
-  `declared`. Reading the default Int field prints `0` or, on error, `caught`
-  and a null-pointer predicate. A build refusal gives the diagnostic. The
-  harnesses count the folder as pending.
-- [ ] **Q9 — Class without Class_Globals.**
-  Probe `level1/class_missing_class_globals`. Prints `initialize` if B4J
-  accepts the class and runs its initializer; otherwise records the refusal.
-  The harnesses count the folder as pending.
-- [ ] **Q9 — Process_Globals in a class.**
-  Probe `level1/class_process_globals`. If allowed and run, prints `pg` as well
-  as `appstart` and `initialize`; if allowed and ignored, prints only
-  `appstart` and `initialize`. The build can also refuse the extra Sub. The
-  harnesses count the folder as pending.
-- [ ] **Q10 — Class_Globals Dim named like a Sub.**
-  Probe `level1/class_globals_sub_name`. Prints `7` if the field is read, `9`
-  if the Sub is called, or a compile diagnostic if the name collides. The
-  harnesses count the folder as pending.
-- [ ] **Q10 — Log from Class_Globals.**
-  Probe `level1/class_globals_statement`. Prints `cg` and `initialize` if the
-  statement runs, in the order they execute; only `initialize` if it is
-  ignored. The build can also refuse the statement. The harnesses count the
-  folder as pending.
-- [ ] **Q10 — For with a Dim counter in Class_Globals.**
-  Probe `level1/class_globals_for`. Prints `6` if the loop runs before the
-  initializer body, `0` if it has not run by then, or a build diagnostic if the
-  loop is refused. The harnesses count the folder as pending.
-- [ ] **Q11 — Read and write a property.**
-  Probe `level1/class_property_read_write`. Prints `a` if the assignment calls
-  setText and the read calls getText; a refusal or a different value would show
-  that the syntax does not use both accessors. The harnesses count the folder
-  as pending.
-- [ ] **Q11 — Assign to a getter-only property.**
-  Probe `level1/class_property_readonly_write`. Prints `assigned` if B4J
-  accepts the assignment, otherwise the compiler reports the refusal. The
-  harnesses count the folder as pending.
-- [ ] **Q11 — Property with an uppercase Get prefix.**
-  Probe `level1/class_property_uppercase_get`. Prints `getter` if B4J
-  recognizes GetText as a property accessor; otherwise the build gives the
-  diagnostic. The harnesses count the folder as pending.
-- [ ] **Q11 — Property named like a field.**
-  Probe `level1/class_property_field_collision`. Prints `field` or `getter` if
-  B4J resolves the name to the corresponding member; a build refusal shows the
-  collision diagnostic. The harnesses count the folder as pending.
-- [ ] **Q12 — IsInitialized before Initialize.**
-  Probe `level1/class_before_initialize_flag`. Prints `false` if the instance
-  has no initialized context or `true` if it already does. An error prints
-  `caught` and a null-pointer predicate. A build refusal gives the diagnostic.
-  The harnesses count the folder as pending.
-- [ ] **Q12 — Read a field before Initialize.**
-  Probe `level1/class_before_initialize_field`. Prints `x` for the declared
-  value, `null` for a null value, a blank line for an empty string, or a
-  caught-error label and a null-pointer predicate. A refusal gives the compile
-  diagnostic. The harnesses count the folder as pending.
-- [ ] **Q12 — Call a Sub before Initialize.**
-  Probe `level1/class_before_initialize_sub`. Prints `hello` if the method runs
-  or `caught` and a null-pointer predicate if it raises; a refusal gives the
-  compile diagnostic. The harnesses count the folder as pending.
-- [ ] **Q13 — Initialize the same instance twice.**
-  Probe `level1/class_initialize_twice`. Prints `1` if Class_Globals runs again
-  or `5` if the existing value is retained; `caught` distinguishes a rejected
-  second call at run time. The harnesses count the folder as pending.
-- [ ] **Q14 — Me as a value in Main.**
-  Probe `level1/me_in_main`. If accepted, prints the value B4J supplies for
-  Main, such as a module name or `null`; otherwise the build gives the
-  diagnostic. FerroBASIC rejects this program.
-- [ ] **Q14 — Me as a value in Module2.**
-  Probe `level1/me_in_code_module`. If accepted, prints the value B4J supplies
-  for Module2, such as a module name or `null`; otherwise the build gives the
-  diagnostic. The harnesses count the folder as pending.
-- [ ] **Q14 — Me as a CallSub target in Module2.**
-  Probe `level1/me_callsub_code_module`. Prints `module2 f` if the call
-  dispatches to Module2, `main f` if it dispatches to Main, `no result` if it
-  returns Null, or `caught` if it raises. B4J may refuse Me here. The harnesses
-  count the folder as pending.
-- [ ] **Q15 — Log an instance.**
-  Probe `level1/class_log_instance`. The `before` and `after` labels identify
-  the two initialization states. The output shows which field names and values
-  are printed, their case and order, and any line breaks. A raised error prints
-  `caught` and a null-pointer predicate. The harnesses count the folder as
-  pending.
-- [ ] **Q15 — Convert an instance to a String.**
-  Probe `level1/class_string_instance`. The `before` and `after` labels
-  identify the two initialization states. The output shows which field names
-  and values the conversion prints, their case and order, and any line breaks.
-  A raised error prints `caught` and a null-pointer predicate. The harnesses
-  count the folder as pending.
-- [ ] **Q15 — GetType of an instance.**
-  Probe `level1/class_get_type`. The `before` and `after` labels identify the
-  two initialization states. The output shows the B4J class name, for example
-  `b4j.example.person`, or a null or default type name before Initialize. A
-  raised error prints `caught` and a null-pointer predicate. The harnesses
-  count the folder as pending.
-- [ ] **Q16 — Equality of two aliases.**
-  Probe `level1/class_equal_alias`. Prints `true` if aliases compare equal,
-  `false` if they do not; a build refusal gives the diagnostic. The harnesses
-  count the folder as pending.
-- [ ] **Q16 — Equality of distinct instances.**
-  Probe `level1/class_equal_distinct`. Prints `false` for identity or `true` if
-  separately initialized empty instances compare equal; a build refusal gives
-  the diagnostic. The harnesses count the folder as pending.
-- [ ] **Q16 — Compare an uninitialised instance with Null.**
-  Probe `level1/class_equal_null`. Prints `true` if the reference compares
-  equal to Null, or `false` if it is already distinct from Null; a build
-  refusal gives the diagnostic. The harnesses count the folder as pending.
+- [x] **Q1 — Unused code module.** Recording run 25,
+  `level1/process_globals_unused`: a code module starts before `AppStart` even
+  when nothing uses it: `module2 globals`, `appstart`.
+- [x] **Q2 — Module2 reads Main during startup.** Recording run 25,
+  `level1/module_globals_read_main`: Module2's `Process_Globals` sees Main's
+  initializer, before `AppStart`: `5`, `appstart`, `module2 used`.
+- [x] **Q2 — Main reads Module2 during startup.** Recording run 25,
+  `level1/main_globals_read_module`: Main's `Process_Globals`, which runs
+  first, sees Module2's variable at its default: `0`.
+- [x] **Q3 — Code module without Process_Globals.** Recording run 25,
+  `level1/module_missing_process_globals`: refused, "Sub process_globals is
+  missing." (a negative test).
+- [x] **Q4 — Unqualified call to another module.** Recording run 25,
+  `level1/module_unprefixed_call`: refused, "Undeclared variable 'f' is used
+  before it was assigned any value." (a negative test).
+- [x] **Q5 — Read another module's private variable.** Recording run 25,
+  `level1/module_private_field`: refused, "Unknown member: p" (a negative
+  test).
+- [x] **Q5 — Call another module's private Sub.** Recording run 25,
+  `level1/module_private_sub`: refused, "Unknown member: g" (a negative test).
+- [x] **Q5 — Read another module's Dim variable.** Recording run 25,
+  `level1/module_dim_public`: a `Dim` of `Process_Globals` declares a public
+  variable: `8`.
+- [x] **Q6 — Same Sub name in Main and Module2.** Recording run 25,
+  `level1/module_same_sub_name`: each module has its own `F`: `main f`,
+  `module2 f`.
+- [x] **Q6 — Case of the module and Sub name.** Recording run 25,
+  `level1/module_name_case`: `module2.f` reaches `Module2.F`: `module2 f`.
+- [x] **Q7 — Local named like a module.** Recording run 25,
+  `level1/module_name_local`: refused, "Current declaration does not match
+  previous one." (a negative test).
+- [x] **Q7 — Parameter named like a module.** Recording run 25,
+  `level1/module_name_parameter`: the parameter wins: `8`.
+- [x] **Q7 — Sub named like a module.** Recording run 25,
+  `level1/module_name_sub`: the module wins over the Sub, and a module's name
+  as a value is Null: `null` (as `level1/module_component_log`).
+- [x] **Q8 — Cross-module type spelled Pt.** Recording run 25,
+  `level1/module_type_unqualified`: the bare name builds:
+  `[IsInitialized=true, X=7]`, `b4j.example.module2$_pt`.
+- [x] **Q8 — Cross-module type spelled Module2.Pt.** Recording run 25,
+  `level1/module_type_qualified`: refused, "Unknown type: module2" (a negative
+  test).
+- [x] **Q9 — Class without Initialize.** Recording run 25,
+  `level1/class_missing_initialize`: builds, and the field reads its default:
+  `declared`, `0`.
+- [x] **Q9 — Class without Class_Globals.** Recording run 25,
+  `level1/class_missing_class_globals`: refused, "Sub class_globals is
+  missing." (a negative test).
+- [x] **Q9 — Process_Globals in a class.** Recording run 25,
+  `level1/class_process_globals`: builds, and the class's `Process_Globals`
+  does not run: `appstart`, `initialize`.
+- [x] **Q10 — Class_Globals Dim named like a Sub.** Recording run 25,
+  `level1/class_globals_sub_name`: refused, "Variable name cannot be the same
+  as a sub name (value)." (a negative test).
+- [x] **Q10 — Log from Class_Globals.** Recording run 25,
+  `level1/class_globals_statement`: the statement runs, before `Initialize`'s
+  body: `cg`, `initialize`.
+- [x] **Q10 — For with a Dim counter in Class_Globals.** Recording run 25,
+  `level1/class_globals_for`: the loop runs before `Initialize`'s body: `6`.
+- [x] **Q11 — Read and write a property.** Recording run 25,
+  `level1/class_property_read_write`: the assignment calls `setText` and the
+  read `getText`: `a`.
+- [x] **Q11 — Assign to a getter-only property.** Recording run 25,
+  `level1/class_property_readonly_write`: refused, "Property: _text is
+  readonly." (a negative test).
+- [x] **Q11 — Property with an uppercase Get prefix.** Recording run 25,
+  `level1/class_property_uppercase_get`: refused, "Unknown member: text": only
+  the lower-case `get`/`set` prefixes make a property (a negative test).
+- [x] **Q11 — Property named like a field.** Recording run 25,
+  `level1/class_property_field_collision`: the field wins over the getter:
+  `field`.
+- [x] **Q12 — IsInitialized before Initialize.** Recording run 25,
+  `level1/class_before_initialize_flag`: `false`.
+- [x] **Q12 — Read a field before Initialize.** Recording run 25,
+  `level1/class_before_initialize_field`: a String field reads empty, not its
+  declared value: a blank line.
+- [x] **Q12 — Call a Sub before Initialize.** Recording run 25,
+  `level1/class_before_initialize_sub`: the Sub runs: `hello`.
+- [x] **Q13 — Initialize the same instance twice.** Recording run 25,
+  `level1/class_initialize_twice`: `Class_Globals` runs again: `1`.
+- [x] **Q14 — Me as a value in Main.** Recording run 25, `level1/me_in_main`:
+  `Me` is the module's Java class: `class b4j.example.main`.
+- [x] **Q14 — Me as a value in Module2.** Recording run 25,
+  `level1/me_in_code_module`: `Me` is the module's Java class: `class
+  b4j.example.module2`.
+- [x] **Q14 — Me as a CallSub target in Module2.** Recording run 25,
+  `level1/me_callsub_code_module`: the call dispatches to Module2: `module2
+  f`.
+- [x] **Q15 — Log an instance.** Recording run 25,
+  `level1/class_log_instance`: before `Initialize`, `[zebra=0, apple=,
+  middle=false`, a line break, `, hidden=0, main=null]`; after it the same
+  with `7`, `x`, `true` and `9`. Fields print lower-cased, in declaration
+  order, private ones included, followed by `main`.
+- [x] **Q15 — Convert an instance to a String.** Recording run 25,
+  `level1/class_string_instance`: the same text as `Log`
+  (`level1/class_log_instance`), before and after `Initialize`.
+- [x] **Q15 — GetType of an instance.** Recording run 25,
+  `level1/class_get_type`: `b4j.example.person`, before and after
+  `Initialize`.
+- [x] **Q16 — Equality of two aliases.** Recording run 25,
+  `level1/class_equal_alias`: `true`.
+- [x] **Q16 — Equality of distinct instances.** Recording run 25,
+  `level1/class_equal_distinct`: `false`: `=` compares identity.
+- [x] **Q16 — Compare an uninitialised instance with Null.** Recording run 25,
+  `level1/class_equal_null`: an uninitialised instance is not Null: `false`.
 - [ ] **Q16 — Compare Me with an alias of the instance.**
-  Probe `level1/class_me_identity`. Prints `true` if Me compares equal to the
-  instance, or `false` if it does not; a build refusal gives the diagnostic.
-  The harnesses count the folder as pending.
-- [ ] **Q16 — Read a class field through Me.**
-  Probe `level1/class_me_field`. Prints `7` if Me exposes the field; a build
-  refusal gives the diagnostic. The harnesses count the folder as pending.
-- [ ] **Q17 — Call a method on another module's instance.**
-  Probe `level1/module_instance_call`. Prints `hello` if both qualified calls
-  are accepted; a refusal identifies the unsupported access. The harnesses
-  count the folder as pending.
-- [ ] **Q17 — Read a field of another module's instance.**
-  Probe `level1/module_instance_field`. Prints `7` if the field is reached via
-  Module2.P; a refusal identifies the unsupported access. The harnesses count
-  the folder as pending.
-- [ ] **Q18 — Timer event initialized inside a class.**
-  Probe `level1/class_timer_target`. Prints `person tick` if the event goes to
-  the class instance or `main tick` if it goes to Main. Either handler
-  disables the timer and stops the message loop. A longer watchdog timer
-  prints `no tick` and stops the loop if neither handler has run. A scheduler
-  stall can hide a late tick. The harnesses count the folder as pending.
+  Probe `level1/class_me_identity`: B4J 10.70 refused `Log(Me = Other)` with
+  "Missing parameter." in recording run 25, which does not answer the
+  question, so the test stays pending. Probe
+  `level1/class_me_identity_object`, for the next run, holds `Me` in an
+  Object first: `true` if Me compares equal to the instance, or `false` if
+  it does not; a build refusal gives the diagnostic. The harnesses count
+  both folders as pending.
+- [x] **Q16 — Read a class field through Me.** Recording run 25,
+  `level1/class_me_field`: refused, "Unknown type: Object": `Me` is an Object
+  (a negative test).
+- [x] **Q17 — Call a method on another module's instance.** Recording run 25,
+  `level1/module_instance_call`: both qualified calls build: `hello`.
+- [x] **Q17 — Read a field of another module's instance.** Recording run 25,
+  `level1/module_instance_field`: `Module2.P` reaches the field: `7`.
+- [x] **Q18 — Timer event initialized inside a class.** Recording run 25,
+  `level1/class_timer_target`: the event goes to the instance: `person tick`.
 
-### Events, resumable subs and dynamic calls
-
-- [ ] **Q19 — Timer without a Tick Sub.**
-  Probe `level1/timer_missing_tick`. B4J may refuse the build or end at the
-  first Timer1 tick with an error. If the loop survives to the watchdog, it
-  prints `end`. The watchdog expects the timer's first post before its own
-  second tick; a scheduler stall can hide the timer outcome. FerroBASIC rejects
-  this program.
-- [ ] **Q20 — Timer Tick Sub with an extra argument.**
-  Probe `level1/timer_bad_tick_signature`. B4J may refuse the build or end at
-  the first Timer1 tick with an error. If the loop survives to the watchdog, it
-  prints `end`. If B4J calls the handler, it also prints `tick:` with the
-  supplied argument. The watchdog expects the timer's first post before its own
-  second tick; a scheduler stall can hide the timer outcome. FerroBASIC rejects
-  this program.
-- [ ] **Q21 — Callback with an #Event declaration.**
-  Probe `level1/event_declared_callback`. Prints `done: 7` then `after` if
-  CallSub2 reaches the receiver; only `after` if it returns without dispatch. A
-  refusal or an early error would show a different outcome. The harnesses count
-  the folder as pending.
-- [ ] **Q21 — Callback without an #Event declaration.**
-  Probe `level1/event_undeclared_callback`. Prints `done: 7` then `after` if
-  CallSub2 reaches the receiver; only `after` if it returns without dispatch. A
-  refusal or an early error would show a different outcome. The harnesses count
-  the folder as pending.
-- [ ] **Q21 — #Event declaration without a handler.**
-  Probe `level1/event_declaration_no_handler`. Prints `initialized` if the
-  declaration builds without any receiver; a build refusal gives the
-  diagnostic. The harnesses count the folder as pending.
-- [ ] **Q22 — Sender in a Timer Tick.**
-  Probe `level1/sender_timer_tick`. Prints `true` if Sender is Timer1 or
-  `false` if it is another value. A build refusal gives the diagnostic.
-  FerroBASIC rejects this program.
-- [ ] **Q22 — Sender after a nested CallSub.**
-  Probe `level1/sender_after_callsub`. Prints `nested` if G runs and `true` if
-  Sender was cleared or `false` if it still has a value. A build refusal gives
-  the diagnostic. FerroBASIC rejects this program.
-- [ ] **Q22 — Sender in a Sub directly called from a Tick.**
-  Probe `level1/sender_in_direct_sub`. Prints `true` if the helper sees Timer1
-  as Sender or `false` if it does not. A build refusal gives the diagnostic.
-  FerroBASIC rejects this program.
-- [ ] **Q22 — Sender in AppStart.**
-  Probe `level1/sender_in_appstart`. Prints `true` for a null Sender or `false`
-  for a value; a build refusal gives the diagnostic. FerroBASIC rejects this
-  program.
-- [ ] **Q23 — Sender after Sleep in a Tick.**
-  Probe `level1/sender_after_sleep`. Prints `true` if Sender is cleared or
-  `false` if a value persists; a build refusal gives the diagnostic. FerroBASIC
-  rejects this program.
-- [ ] **Q24 — StopMessageLoop between two posts.**
-  Probe `level1/message_loop_stop_between_posts`. Prints `A`, `after` if the
-  stop is queued between A and B; `A`, `B`, `after` if B also runs; or only
-  `after` if the loop returns before A. B stops the loop if it runs. FerroBASIC
-  rejects this program.
-- [ ] **Q24 — StopMessageLoop before any post.**
-  Probe `level1/message_loop_stop_before_posts`. Prints `after` alone if the
-  stop is queued first; `fallback` then `after` if the early stop is
-  ineffective and the fallback must stop the loop. FerroBASIC rejects this
-  program.
-- [ ] **Q25 — An unhandled event error with Application_Error.**
-  Probe `level1/event_error_with_handler`. Prints `handled` then `next` if the
-  handler runs and suppresses the error. Prints `next` if the loop proceeds
-  without the handler; an early exit leaves it out and the recorder reports the
-  program ending. FerroBASIC rejects this program.
-- [ ] **Q25 — An unhandled event error without Application_Error.**
-  Probe `level1/event_error_without_handler`. Prints `next` if the loop
-  proceeds without the handler; an early exit leaves it out and the recorder
-  reports the program ending. FerroBASIC rejects this program.
-- [ ] **Q26 — Resumable Sub declared As Int.**
-  Probe `level1/resumable_as_int`. If accepted, the call logs the value
-  returned to AppStart and the resumed Sub stops the loop; a build refusal
-  gives the diagnostic. FerroBASIC rejects this program.
-- [ ] **Q26 — Wait For a resumable Sub that returns before pausing.**
-  Probe `level1/resumable_immediate_complete`. Prints `3` if the first waiter
-  receives the queued completion. The FIFO fallback prints `no completion` if
-  the wait has not resumed. A build refusal or early error gives a different
-  outcome. FerroBASIC rejects this program.
-- [ ] **Q26 — Completed before and after the completion post.**
-  Probe `level1/resumable_completed_flag`. Prints two booleans. `false`, `true`
-  means Completed changed when the loop processed the return; `true`, `true`
-  means it was already set when F returned to AppStart. FerroBASIC rejects this
-  program.
-- [ ] **Q26 — Second Wait For on a completed resumable Sub.**
-  Probe `level1/resumable_second_wait`. Prints `first: 3` if the first wait
-  resumes, and `true` if the second wait raises an already-completed error.
-  `false` means it raised a different error, `second:` means it delivered
-  again, and `finished` alone after the first result means the second wait did
-  not resume. FerroBASIC rejects this program.
-- [ ] **Q27 — Error after a pause with Try around StartMessageLoop.**
-  Probe `level1/resumable_error_after_pause`. Prints `caught` then `after` if
-  AppStart catches the resumed error; only `after` if the loop swallows it and
-  honors the queued stop. An early process exit leaves both markers out.
-  FerroBASIC rejects this program.
-- [ ] **Q28 — Try block that suspends at Sleep.**
-  Probe `level1/resumable_try_sleep`. Prints `caught` if the Try survives the
-  pause and catches Mod by zero. The build can refuse the Try, or the resumed
-  error can escape without the marker. FerroBASIC rejects this program.
-- [ ] **Q29 — String argument delivered to Wait For.**
-  Probe `level1/wait_for_string_argument`. `wait: 5` shows conversion to Int.
-  `caught` prints predicates for class-cast, bad argument and bad number
-  errors. `after` marks the end of dispatch. FerroBASIC rejects this program.
-- [ ] **Q29 — Double argument delivered to Wait For.**
-  Probe `level1/wait_for_double_argument`. `wait: 5` or `wait: 6` shows how it
-  converts to Int. `caught` prints predicates for class-cast, bad argument and
-  bad number errors. `after` marks the end of dispatch. FerroBASIC rejects
-  this program.
-- [ ] **Q29 — Event name case and Wait For precedence.**
-  Probe `level1/wait_for_event_case`. `wait: 5` shows the differently cased
-  call resumed the wait and took precedence over the regular Sub; `regular: 5`
-  shows the ordinary Sub got the event; `caught` prints predicates for class-
-  cast, bad argument and bad number errors. `after` marks the end of dispatch.
-  FerroBASIC rejects this program.
-- [ ] **Q30 — Use a module name in CallSub.**
-  Probe `level1/module_component_callsub`. Prints `module2 f` then `7` if
-  dispatch succeeds, or `null` if it finds no target. B4J can also refuse the
-  build or raise before dispatch. The harnesses count the folder as pending.
-- [ ] **Q30 — Use a module name in SubExists.**
-  Probe `level1/module_component_subexists`. Prints `true`, `false` if the
-  module's table is searched, or two false values if the component does not
-  resolve. B4J can also refuse the build or raise before dispatch. The
-  harnesses count the folder as pending.
-- [ ] **Q30 — Use a module name in CallSubDelayed.**
-  Probe `level1/module_component_delayed`. Prints `module2 f` then `finish` if
-  the queued call dispatches, or only `finish` if it does nothing. B4J can also
-  refuse the build or raise before dispatch. The harnesses count the folder as
-  pending.
-- [ ] **Q30 — Print a module name as a value.**
-  Probe `level1/module_component_log`. If accepted, the output shows whether
-  B4J supplies a class name, a module name or Null. B4J can also refuse the
-  build or raise before dispatch. The harnesses count the folder as pending.
-- [ ] **Q31 — Call a missing Sub on an initialized instance.**
-  Probe `level1/callsub_missing_initialized`. Prints `caught` and `true` if
-  missing dispatch raises the expected error, `caught` and `false` for a
-  different error, or `true` alone if it returns Null. A build refusal gives
-  the diagnostic. The harnesses count the folder as pending.
-- [ ] **Q31 — Call a missing Sub on an uninitialized instance.**
-  Probe `level1/callsub_missing_uninitialized`. Prints `true` if the call
-  returns Null; `caught` and two predicates distinguish a missing Sub from a
-  null-pointer error. A build refusal gives the diagnostic. The harnesses count
-  the folder as pending.
-- [ ] **Q31 — Call a private Sub on an initialized instance.**
-  Probe `level1/callsub_private_instance`. Prints `private` and `false` if
-  CallSub reaches the Sub, `true` alone if it returns Null, or `caught` with a
-  missing-Sub predicate. A build refusal gives the diagnostic. The harnesses
-  count the folder as pending.
-- [ ] **Q31 — Call a missing Sub on a code module.**
-  Probe `level1/callsub_missing_module`. Prints `true` if the call returns Null
-  or `caught` with a missing-Sub predicate if it raises. A build refusal gives
-  the diagnostic. The harnesses count the folder as pending.
-- [ ] **Q32 — Error from CallSub nested in AppStart.**
-  Probe `level1/callsub_error_appstart`. Prints `caught` then `after` if
-  AppStart catches it, only `after` if the call returns without propagating it,
-  or neither if B4J exits early. FerroBASIC rejects this program.
-- [ ] **Q32 — Error from CallSub nested in a delayed event.**
-  Probe `level1/callsub_error_in_event`. Prints `caught` then `after` if the
-  delayed Sub catches the nested error, only `after` if the call returns
-  without propagating it, or neither if B4J exits early. FerroBASIC rejects
-  this program.
-- [ ] **Q33 — CallSubDelayed on an uninitialized instance.**
-  Probe `level1/callsub_delayed_uninitialized`. Prints `caught` and `true` for
-  a null-pointer error, `caught` and `false` for another error, or `posted` if
-  it returns normally. The harnesses count the folder as pending.
-- [ ] **Q34 — Mixed Wait For filters with A registering first.**
-  Probe `level1/wait_for_unfiltered_first`. A registration prints its
-  `registered` label or its `caught` label and a null-pointer predicate. A
-  resumed wait prints `A:` or `B:` with `1` from the class or `2` from Main,
-  in delivery order. `finished` marks the end of dispatch. The harnesses count
-  the folder as pending.
-- [ ] **Q34 — Mixed Wait For filters with B registering first.**
-  Probe `level1/wait_for_filtered_first`. A registration prints its
-  `registered` label or its `caught` label and a null-pointer predicate. A
-  resumed wait prints `A:` or `B:` with `1` from the class or `2` from Main,
-  in delivery order. `finished` marks the end of dispatch. The harnesses count
-  the folder as pending.
-- [ ] **Q35 — SubExists with a plain Object.**
-  Probe `level1/subexists_plain_object`. A bare Dim creates a Java Object
-  (recording: `level0/object_dim_default`). Prints `true` if F is found or
-  `false` if it is absent. A raised error prints `caught` and predicates for
-  class-cast and class-not-found errors. A build refusal gives the diagnostic.
-  FerroBASIC rejects this program.
-- [ ] **Q35 — CallSub with a plain Object.**
-  Probe `level1/callsub_plain_object`. A bare Dim creates a Java Object
-  (recording `level0/object_dim_default`). Prints `true` if the result is Null
-  or `false` for a value. Main logs `called` if dispatched there. A raised
-  error prints `caught` and predicates for class-cast and class-not-found
-  errors. A build refusal gives the diagnostic. FerroBASIC rejects this
-  program.
-- [ ] **Q35 — SubExists with an initialized List.**
-  Probe `level1/subexists_list`. Prints `true` if F is found or `false` if it
-  is absent. A raised error prints `caught` and predicates for class-cast and
-  class-not-found errors. A build refusal gives the diagnostic. FerroBASIC
-  rejects this program.
-- [ ] **Q35 — CallSub with an initialized List.**
-  Probe `level1/callsub_list`. Prints `true` if the result is Null or `false`
-  for a value. Main logs `called` if dispatched there. A raised error prints
-  `caught` and predicates for class-cast and class-not-found errors. A build
-  refusal gives the diagnostic. FerroBASIC rejects this program.
-- [ ] **Q35 — SubExists with a String naming no module.**
-  Probe `level1/subexists_unknown_module`. Prints `true` if F is found or
-  `false` if it is absent. A raised error prints `caught` and predicates for
-  class-cast and class-not-found errors. A build refusal gives the diagnostic.
-  FerroBASIC rejects this program.
-- [ ] **Q35 — CallSub with a String naming no module.**
-  Probe `level1/callsub_unknown_module`. Prints `true` if the result is Null
-  or `false` for a value. Main logs `called` if dispatched there. A raised
-  error prints `caught` and predicates for class-cast and class-not-found
-  errors. A build refusal gives the diagnostic. FerroBASIC rejects this
-  program.
-- [ ] **Q35 — SubExists with an Object holding an initialized instance.**
-  Probe `level1/subexists_boxed_instance`. Prints `true` if Person’s `F` is
-  found or `false` if it is absent. A raised error prints `caught` and
-  predicates for class-cast and class-not-found errors. A build refusal gives
-  the diagnostic. The harnesses count the folder as pending.
-- [ ] **Q35 — CallSub with an Object holding an initialized instance.**
-  Probe `level1/callsub_boxed_instance`. Prints `true` if the result is Null
-  or `false` for a value. Person logs `instance f` if dispatched there.
-  `called` identifies fallback to Main. A raised error prints `caught` and
-  predicates for class-cast and class-not-found errors. A build refusal gives
-  the diagnostic. The harnesses count the folder as pending.
+- [x] **Q19 — Timer without a Tick Sub.** Recording run 25,
+  `level1/timer_missing_tick`: builds, and ends at the first tick on an
+  uncaught `java.lang.RuntimeException` ("Sub timer1_tick was not found."),
+  with no stdout.
+- [x] **Q20 — Timer Tick Sub with an extra argument.** Recording run 25,
+  `level1/timer_bad_tick_signature`: builds, and ends at the first tick on an
+  uncaught `java.lang.RuntimeException` ("Sub timer1_tick signature does not
+  match expected signature."), with no stdout.
+- [x] **Q21 — Callback with an #Event declaration.** Recording run 25,
+  `level1/event_declared_callback`: CallSub2 reaches the receiver: `done: 7`,
+  `after`.
+- [x] **Q21 — Callback without an #Event declaration.** Recording run 25,
+  `level1/event_undeclared_callback`: CallSub2 reaches the receiver without
+  `#Event` too: `done: 7`, `after`.
+- [x] **Q21 — #Event declaration without a handler.** Recording run 25,
+  `level1/event_declaration_no_handler`: builds: `initialized`.
+- [x] **Q22 — Sender in a Timer Tick.** Recording run 25,
+  `level1/sender_timer_tick`: `Sender` is Timer1: `true`.
+- [x] **Q22 — Sender after a nested CallSub.** Recording run 25,
+  `level1/sender_after_callsub`: `nested`, then `true`: `Sender` is Null after
+  the nested CallSub.
+- [x] **Q22 — Sender in a Sub directly called from a Tick.** Recording run 25,
+  `level1/sender_in_direct_sub`: a Sub called directly from the Tick sees
+  Timer1: `true`.
+- [x] **Q22 — Sender in AppStart.** Recording run 25,
+  `level1/sender_in_appstart`: `Sender` is Null: `true`.
+- [x] **Q23 — Sender after Sleep in a Tick.** Recording run 25,
+  `level1/sender_after_sleep`: `Sender` is Null after `Sleep`: `true`.
+- [x] **Q24 — StopMessageLoop between two posts.** Recording run 25,
+  `level1/message_loop_stop_between_posts`: the stop is queued between the
+  posts: `A`, `after`.
+- [x] **Q24 — StopMessageLoop before any post.** Recording run 25,
+  `level1/message_loop_stop_before_posts`: the stop is queued first: `after`.
+- [x] **Q25 — An unhandled event error with Application_Error.** Recording run
+  25, `level1/event_error_with_handler`: the handler runs and the loop goes
+  on: `handled`, `next`.
+- [x] **Q25 — An unhandled event error without Application_Error.** Recording
+  run 25, `level1/event_error_without_handler`: the program ends on an
+  uncaught `java.lang.RuntimeException` wrapping the `ArithmeticException`,
+  with no stdout (`next` never prints).
+- [x] **Q26 — Resumable Sub declared As Int.** Recording run 25,
+  `level1/resumable_as_int`: refused, "Resumable subs return type must be
+  ResumableSub (or none)." (a negative test).
+- [x] **Q26 — Wait For a resumable Sub that returns before pausing.**
+  Recording run 25, `level1/resumable_immediate_complete`: the waiter receives
+  the queued completion: `3`.
+- [x] **Q26 — Completed before and after the completion post.** Recording run
+  25, `level1/resumable_completed_flag`: `Completed` changes when the loop
+  processes the return: `false`, `true`.
+- [x] **Q26 — Second Wait For on a completed resumable Sub.** Recording run
+  25, `level1/resumable_second_wait`: `first: 3`, then `true`, `finished`: the
+  second wait raises the already-completed error.
+- [x] **Q27 — Error after a pause with Try around StartMessageLoop.**
+  Recording run 25, `level1/resumable_error_after_pause`: AppStart catches the
+  resumed error: `caught`, `after`.
+- [x] **Q28 — Try block that suspends at Sleep.** Recording run 25,
+  `level1/resumable_try_sleep`: the `Try` survives the pause: `caught`.
+- [x] **Q29 — String argument delivered to Wait For.** Recording run 25,
+  `level1/wait_for_string_argument`: no conversion: `caught` with the
+  class-cast predicate `true` (the others `false`), then `after`.
+- [x] **Q29 — Double argument delivered to Wait For.** Recording run 25,
+  `level1/wait_for_double_argument`: no conversion: `caught` with the
+  class-cast predicate `true` (the others `false`), then `after`.
+- [x] **Q29 — Event name case and Wait For precedence.** Recording run 25,
+  `level1/wait_for_event_case`: the differently cased call resumes the wait,
+  which takes precedence over the regular Sub: `wait: 5`, `after`.
+- [x] **Q30 — Use a module name in CallSub.** Recording run 25,
+  `level1/module_component_callsub`: dispatch succeeds: `module2 f`, `7`.
+- [x] **Q30 — Use a module name in SubExists.** Recording run 25,
+  `level1/module_component_subexists`: the module's Subs are searched: `true`,
+  `false`.
+- [x] **Q30 — Use a module name in CallSubDelayed.** Recording run 25,
+  `level1/module_component_delayed`: the queued call dispatches: `module2 f`,
+  `finish`.
+- [x] **Q30 — Print a module name as a value.** Recording run 25,
+  `level1/module_component_log`: `null`.
+- [x] **Q31 — Call a missing Sub on an initialized instance.** Recording run
+  25, `level1/callsub_missing_initialized`: raises the missing-Sub error:
+  `caught`, `true`.
+- [x] **Q31 — Call a missing Sub on an uninitialized instance.** Recording run
+  25, `level1/callsub_missing_uninitialized`: returns Null: `true`.
+- [x] **Q31 — Call a private Sub on an initialized instance.** Recording run
+  25, `level1/callsub_private_instance`: reaches the private Sub: `private`,
+  `false`.
+- [x] **Q31 — Call a missing Sub on a code module.** Recording run 25,
+  `level1/callsub_missing_module`: returns Null: `true`.
+- [x] **Q32 — Error from CallSub nested in AppStart.** Recording run 25,
+  `level1/callsub_error_appstart`: AppStart catches it: `caught`, `after`.
+- [x] **Q32 — Error from CallSub nested in a delayed event.** Recording run
+  25, `level1/callsub_error_in_event`: the delayed Sub catches it: `caught`,
+  `after`.
+- [x] **Q33 — CallSubDelayed on an uninitialized instance.** Recording run 25,
+  `level1/callsub_delayed_uninitialized`: a null-pointer error: `caught`,
+  `true`.
+- [x] **Q34 — Mixed Wait For filters with A registering first.** Recording run
+  25, `level1/wait_for_unfiltered_first`: `A registered`, then `B caught` with
+  the null-pointer predicate `true`, then `A: 1`, `finished`: B's filtered
+  `Wait For (x)`, registered after A's unfiltered one, raises a
+  NullPointerException, and A gets the class's event.
+- [x] **Q34 — Mixed Wait For filters with B registering first.** Recording run
+  25, `level1/wait_for_filtered_first`: `B registered`, `A registered`, `B:
+  1`, `A: 2`, `finished`: each wait gets its own event.
+- [x] **Q35 — SubExists with a plain Object.** Recording run 25,
+  `level1/subexists_plain_object`: raises a class-cast error: `caught`,
+  `true`, `false`.
+- [x] **Q35 — CallSub with a plain Object.** Recording run 25,
+  `level1/callsub_plain_object`: raises a class-cast error: `caught`, `true`,
+  `false`.
+- [x] **Q35 — SubExists with an initialized List.** Recording run 25,
+  `level1/subexists_list`: raises a class-cast error: `caught`, `true`,
+  `false`.
+- [x] **Q35 — CallSub with an initialized List.** Recording run 25,
+  `level1/callsub_list`: raises a class-cast error: `caught`, `true`, `false`.
+- [x] **Q35 — SubExists with a String naming no module.** Recording run 25,
+  `level1/subexists_unknown_module`: raises a class-not-found error: `caught`,
+  `false`, `true`.
+- [x] **Q35 — CallSub with a String naming no module.** Recording run 25,
+  `level1/callsub_unknown_module`: raises a class-not-found error: `caught`,
+  `false`, `true`.
+- [x] **Q35 — SubExists with an Object holding an initialized instance.**
+  Recording run 25, `level1/subexists_boxed_instance`: finds Person's `F`:
+  `true`.
+- [x] **Q35 — CallSub with an Object holding an initialized instance.**
+  Recording run 25, `level1/callsub_boxed_instance`: dispatches to the
+  instance: `instance f`, `false`.
 
 ## Level 1 library
 
 Sources, signatures and candidate output for each question are in
 [research/level1-library.md](research/level1-library.md). L1L1 to L1L10
-have single-module probes, which await recording run 25; FerroBASIC
-currently refuses all 14 (`ferro_rejects = true`), and no new acceptance
-is introduced here. The probes of L1L9 and L1L10 keep to the
+have single-module probes, all recorded in run 25; FerroBASIC still
+refuses all 14 (`ferro_rejects = true`), which count as pending until
+task F implements them
+([later level](compatibility-testing.md#recorded-tests-of-a-later-level)).
+The probes of L1L9 and L1L10 keep to the
 [test contract](compatibility-testing.md#machine-dependent-values) of owner decision
 [OD5](roadmap.md#m2-owner-decisions): UTC as the default zone, the clock
 only by relation, and only the two environment names the recorder
@@ -1292,56 +1158,72 @@ controls.
 Existing diagnostics are retained, including undeclared names for the new
 initialization keywords, rather than changed as part of research.
 
-- [ ] **L1L1 — BytesToString remainder sentinel.** Does nonzero StartOffset
+- [x] **L1L1 — BytesToString remainder sentinel.** Does nonzero StartOffset
   with Length=-1 use the whole array length (bounds exception) or remaining
   bytes? `level1/bytes_length_rest`: `bounds=true` versus `text=BC`;
   `bounds=false` identifies another exception. FerroBASIC refuses the call
   as a Level 1 conversion.
-- [ ] **L1L2 — Invalid byte decoding on OpenJDK 19.** The named-charset
+  Recording run 25: `bounds=true`: the length is the whole array's, so a
+  nonzero offset raises the bounds exception.
+- [x] **L1L2 — Invalid byte decoding on OpenJDK 19.** The named-charset
   String constructor leaves malformed input unspecified.
   `level1/bytes_invalid_sequences`: replacement gives `utf8=65533,40` and
   `ascii=65533`; dropping gives `utf8=40` and `ascii=`; exceptions print
   `utf8=error` / `ascii=error`, other policies their UTF-16 units.
   FerroBASIC refuses BytesToString as a Level 1 conversion.
-- [ ] **L1L3 — Array arguments to initialization keywords.** Does the
+  Recording run 25: `utf8=65533,40` and `ascii=65533`: malformed input becomes
+  U+FFFD.
+- [x] **L1L3 — Array arguments to initialization keywords.** Does the
   compiler pass a typed null array and an allocated empty array unchanged?
   `level1/initialized_array`: `null=false,true; empty=true,false` if so;
   `null=true,false` if all typed arrays count as initialized, the
   corresponding `=error` if conversion raises, or no stdout for compiler
   refusal. The settled empty default of a declaration is not reopened.
   FerroBASIC refuses Initialized and NotInitialized as Level 1 keywords.
-- [ ] **L1L4 — Wrapper arguments, direct and boxed.** Does an unset List
+  Recording run 25: `null=false,true; empty=true,false`: both arrays pass
+  unchanged.
+- [x] **L1L4 — Wrapper arguments, direct and boxed.** Does an unset List
   preserve its initialization state through both call paths?
   `level1/initialized_wrapped_object`: `direct=false,true` and
   `boxed=false,true` if preserved; `true,false` if lost, or the
   corresponding `=error` if unwrapping raises. A compiler refusal has
   no stdout. FerroBASIC refuses both keyword names.
-- [ ] **L1L5 — Generated record initialization field.** Do the keywords
+  Recording run 25: `direct=false,true` and `boxed=error`: the direct call
+  keeps the List's state, and the List boxed in an Object raises.
+- [x] **L1L5 — Generated record initialization field.** Do the keywords
   inspect a Type record passed as Object, before/after Initialize?
   `level1/initialized_record`: `unset=false,true; ready=true,false` for
   field reflection, `unset=true,false; ready=true,false` for null-only
   testing; the corresponding `=error` for runtime failure, or no stdout
   for compiler refusal. FerroBASIC refuses both keyword names.
-- [ ] **L1L6 — Invalid literal regex validation stage.**
+  Recording run 25: `unset=false,true; ready=true,false`: the keywords read
+  the record's initialization field.
+- [x] **L1L6 — Invalid literal regex validation stage.**
   `level1/regex_invalid_literal`: runtime PatternSyntaxException prints
   `pattern=true`; compile-time refusal has no stdout; unvalidated calls
   print a Boolean then `accepted`; another exception prints `pattern=false`.
   Runtime source cannot establish compiler validation. FerroBASIC refuses
   Regex as a Level 1 object.
-- [ ] **L1L7 — Invalid literal date/time pattern validation stage.**
+  Recording run 25: `pattern=true`: the pattern is checked at run time, with a
+  PatternSyntaxException.
+- [x] **L1L7 — Invalid literal date/time pattern validation stage.**
   `level1/datetime_invalid_patterns`: runtime setter validation prints
   `date=true; time=true`; compiler refusal has no stdout; accepted setters
   print `date=accepted` / `time=accepted`, other exceptions the corresponding
   `=false`. No clock or time zone is used. FerroBASIC refuses DateTime as
   a Level 1 object.
-- [ ] **L1L8 — Smart date/time Object operand binding.**
+  Recording run 25: `date=true; time=true`: the setters check the patterns at
+  run time.
+- [x] **L1L8 — Smart date/time Object operand binding.**
   `level1/smart_datetime_object`: numeric text in Object gives
   `d=true; t=true; dt=true` if the runtime helper performs coercion;
   a runtime error prints `error`, differing semantics the corresponding
   `false`, compiler refusal no stdout. Literal-only patterns make output
   independent of locale and zone. FerroBASIC refuses DateTime and all
   three formatters at Level 0.
-- [ ] **L1L9 — DateTime and the machine's clock and zone.** OD5 settles
+  Recording run 25: `d=true; t=true; dt=true`: the runtime helper converts the
+  Object's numeric text.
+- [x] **L1L9 — DateTime and the machine's clock and zone.** OD5 settles
   the [test contract](compatibility-testing.md#machine-dependent-values): the
   recorder forces `-Duser.timezone=UTC`, a test never prints a value
   derived from `Now`, and DST, other zones and the two-digit-year window
@@ -1365,10 +1247,15 @@ initialization keywords, rather than changed as part of research.
     `noon=true` if so; an epoch-only parser prints `false` for the first
     two, a day start in another zone `false` for all three.
 
-  Still open with no probe: the DST gaps and overlaps of a real zone,
-  which need a per-test zone that the contract does not provide.
   FerroBASIC refuses DateTime as a Level 1 object.
-- [ ] **L1L10 — The process environment and system properties.** OD5
+  Recording run 25: the forced zone reaches DateTime (`offset=0`, `july=0`,
+  `hour=0`, `01/01/1970 00:00:00`); `after=true`, `ordered=true`,
+  `quick=true`, `total=5000050000`, so no re-run is needed; and TimeParse's
+  date part is the start of today in UTC (`midnight=true`, `afternoon=true`,
+  `noon=true`).
+- [ ] DST gaps and overlaps of a real zone (L1L9): still open with no
+  probe, as they need a per-test zone that the contract does not provide.
+- [x] **L1L10 — The process environment and system properties.** OD5
   settles the [test contract](compatibility-testing.md#machine-dependent-values): the
   recorder sets `FERRO_TEST_ENV=b4x` and removes `FERRO_TEST_UNSET`, and
   tests read only those names and the properties the recorder fixes or the
@@ -1391,6 +1278,13 @@ initialization keywords, rather than changed as part of research.
 
   Ordinary property set/read and IsDevTool rules are source-backed;
   FerroBASIC refuses these members as Level 1 process environment.
+  Recording run 25: `set=b4x`, `unset=fallback`, `empty=`: the default
+  replaces a missing variable. On Windows names match whatever their case
+  (`lower=true`, `mixed=true`): the owner chose to emulate that on every host
+  when task F implements `GetEnvironmentVariable`, so that the test passes
+  everywhere. `zone=UTC`, `language=en`, `country=US` in the reference run;
+  the run in the machine's locale prints `it` and `IT`, as intended for the
+  locale's properties ([report](research/recording-run-25.md)).
 
 ## Porting
 
