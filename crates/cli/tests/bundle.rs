@@ -82,10 +82,11 @@ fn standalone_binaries_behave_like_ferro_run() {
     let mut checked = 0;
     let mut failures = Vec::new();
     for program in ferro_corpus::programs() {
-        // Tests of several modules wait for M2's track F.
+        // Tests of several modules wait for M2's track F, and so do recorded
+        // tests of a later level FerroBASIC still refuses (`ferro_rejects`).
         let Some(expected) = program
             .expected_output()
-            .filter(|_| program.modules.is_empty())
+            .filter(|_| program.modules.is_empty() && !program.rejected)
         else {
             continue;
         };

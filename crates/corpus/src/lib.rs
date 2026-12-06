@@ -79,7 +79,8 @@ pub struct Program {
     /// FerroBASIC refuses to compile it, on purpose: a `negative` test, or a
     /// pending or deviating one with `ferro_rejects = true` (a construct
     /// FerroBASIC rejects until a recording shows what it does, or by a
-    /// documented deviation).
+    /// documented deviation), or a recorded one of Level 1 or higher with
+    /// `ferro_rejects = true` (see [`recorded_later_level`](Self::recorded_later_level)).
     pub rejected: bool,
     /// For a `deviation`: its entry in `docs/deviations.md`, e.g. `D1`.
     pub deviation: Option<String>,
@@ -123,6 +124,15 @@ impl Program {
         } else {
             self.name.clone()
         }
+    }
+
+    /// A `recorded` test of Level 1 or higher that FerroBASIC refuses
+    /// (`ferro_rejects`) until its construct is implemented (track F): the
+    /// original toolchain built it, and its `.expected` output waits.
+    /// `ferro-difftest` counts it as pending while FerroBASIC refuses it with
+    /// a later-level diagnostic; the other harnesses treat it as refused.
+    pub fn recorded_later_level(&self) -> bool {
+        self.rejected && self.status == Status::Recorded
     }
 
     /// A name usable as a single path component: `level0-prices_map`.
@@ -336,8 +346,28 @@ fn from_meta(path: PathBuf, name: String, meta: &str) -> Result<Program, String>
         Some("true") => true,
         Some(other) => return Err(format!("ferro_rejects must be true or false, not {other}")),
     };
-    if ferro_rejects && !matches!(status, Status::PendingRecording | Status::Deviation) {
-        return Err("ferro_rejects is only for pending-recording and deviation tests".into());
+    let level = match value(meta, "level")? {
+        None => None,
+        Some(v) => Some(
+            v.parse::<u8>()
+                .map_err(|_| format!("level must be a number, not {v}"))?,
+        ),
+    };
+    // A test of a later level that the original toolchain built stays
+    // `recorded` with `ferro_rejects` until FerroBASIC implements its
+    // construct: the counterpart of the folder rule (`modules`). At Level 0,
+    // and for a `negative` test, the combination is still an error.
+    let allowed = match status {
+        Status::PendingRecording | Status::Deviation => true,
+        Status::Recorded => level.is_some_and(|l| l >= 1),
+        Status::Negative => false,
+    };
+    if ferro_rejects && !allowed {
+        return Err(
+            "ferro_rejects is only for pending-recording and deviation tests, \
+            and for recorded tests of Level 1 or higher"
+                .into(),
+        );
     }
     let deviation = string(meta, "deviation")?;
     if (status == Status::Deviation) != deviation.is_some() {
@@ -350,18 +380,15 @@ fn from_meta(path: PathBuf, name: String, meta: &str) -> Result<Program, String>
         Some(_) if uncaught_error.is_some() => {
             return Err("exit_code and uncaught_error exclude each other".into());
         }
-        Some(_) if rejected => return Err("a program FerroBASIC rejects has no exit code".into()),
+        // A recorded one (of a later level, see above) keeps the original's
+        // ending, for when FerroBASIC builds it.
+        Some(_) if rejected && status != Status::Recorded => {
+            return Err("a program FerroBASIC rejects has no exit code".into());
+        }
         Some(v) => match v.parse::<i32>() {
             Ok(code) if (0..=255).contains(&code) => code,
             _ => return Err(format!("exit_code must be a number from 0 to 255, not {v}")),
         },
-    };
-    let level = match value(meta, "level")? {
-        None => None,
-        Some(v) => Some(
-            v.parse::<u8>()
-                .map_err(|_| format!("level must be a number, not {v}"))?,
-        ),
     };
     let features = match value(meta, "features")? {
         None => Vec::new(),
@@ -381,7 +408,18 @@ fn from_meta(path: PathBuf, name: String, meta: &str) -> Result<Program, String>
         status,
         deviation,
     };
-    if program.rejected && program.expected_output().is_some() {
+    if program.recorded_later_level() {
+        // Nothing reads its recording until FerroBASIC builds it: check now
+        // that it is one, so a broken import fails when it is loaded.
+        let expected = program.path.with_extension("expected");
+        match fs::read(&expected) {
+            Ok(bytes) if std::str::from_utf8(&bytes).is_ok() => {}
+            Ok(_) => return Err("its .expected output is not UTF-8 text".into()),
+            // `ferro-difftest` fails it: "recorded, but has no .expected output".
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(format!("its .expected output cannot be read: {e}")),
+        }
+    } else if program.rejected && program.expected_output().is_some() {
         return Err("a program FerroBASIC rejects has no output to compare".into());
     }
     Ok(program)
@@ -506,6 +544,9 @@ mod tests {
             "status = \"negatve\"\n",
             "status = \"recorded\"\nstatus = \"negative\"\n",
             "status = \"recorded\"\nferro_rejects = true\n",
+            "status = \"recorded\"\nferro_rejects = true\nlevel = 0\n",
+            "status = \"negative\"\nferro_rejects = true\n",
+            "status = \"negative\"\nferro_rejects = true\nlevel = 1\n",
             "status = \"pending-recording\"\nferro_rejects = yes\n",
             "status = \"deviation\"\n",
             "status = \"pending-recording\"\ndeviation = \"D1\"\n",
@@ -589,6 +630,97 @@ mod tests {
         let root = root.to_path_buf();
         let err = std::panic::catch_unwind(move || programs_in(&root)).unwrap_err();
         err.downcast_ref::<String>().cloned().unwrap_or_default()
+    }
+
+    #[test]
+    fn a_recorded_test_of_a_later_level_may_be_rejected() {
+        let recorded = "status = \"recorded\"\nferro_rejects = true\nlevel = 1\nexit_code = 2\n";
+        let root = corpus(
+            "later",
+            &[
+                ("level1/t.bas", "Sub A\nEnd Sub\n"),
+                ("level1/t.meta.toml", recorded),
+                ("level1/t.expected", "x\n"),
+            ],
+        );
+        let programs = programs_in(&root);
+        let [t] = &programs[..] else {
+            panic!("{programs:?}")
+        };
+        assert!(t.rejected && t.recorded_later_level());
+        assert_eq!(t.exit_code, 2);
+        assert_eq!(t.expected_output().as_deref(), Some("x\n"));
+        let _ = fs::remove_dir_all(root.parent().unwrap().parent().unwrap());
+        // The recorder writes how the original's run ended, when it ended
+        // on an error: kept for when FerroBASIC builds the test.
+        let p = meta(
+            "status = \"recorded\"\nferro_rejects = true\nlevel = 2\n\
+             uncaught_error = \"java.lang.RuntimeException\"\n",
+        )
+        .unwrap();
+        assert!(p.recorded_later_level());
+        assert_eq!(p.exit_code, 1);
+        // Level 0 stays strict, also with an ending.
+        for bad in [
+            "status = \"recorded\"\nferro_rejects = true\nlevel = 0\nexit_code = 2\n",
+            "status = \"recorded\"\nferro_rejects = true\nlevel = 0\nuncaught_error = \"a.B\"\n",
+            "status = \"pending-recording\"\nferro_rejects = true\nlevel = 1\nexit_code = 2\n",
+            "status = \"negative\"\nlevel = 1\nexit_code = 2\n",
+        ] {
+            assert!(meta(bad).is_err(), "{bad:?}");
+        }
+
+        // Not at Level 0, with an output or without one.
+        for (tag, expected) in [("level0", true), ("level0-none", false)] {
+            let mut files = vec![
+                ("level0/t.bas", "Sub A\nEnd Sub\n"),
+                (
+                    "level0/t.meta.toml",
+                    "status = \"recorded\"\nferro_rejects = true\nlevel = 0\n",
+                ),
+            ];
+            if expected {
+                files.push(("level0/t.expected", "x\n"));
+            }
+            let root = corpus(tag, &files);
+            assert!(
+                panic_message(&root).contains("recorded tests of Level 1 or higher"),
+                "{tag}"
+            );
+            let _ = fs::remove_dir_all(root.parent().unwrap().parent().unwrap());
+        }
+        // Its recording must be a readable text file.
+        for (tag, path, bytes) in [
+            ("later-dir", "level1/t.expected/x", &b"x"[..]),
+            ("later-utf8", "level1/t.expected", &b"\xff\n"[..]),
+        ] {
+            let root = corpus(
+                tag,
+                &[
+                    ("level1/t.bas", "Sub A\nEnd Sub\n"),
+                    ("level1/t.meta.toml", recorded),
+                ],
+            );
+            let file = root.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, bytes).unwrap();
+            assert!(panic_message(&root).contains(".expected output"), "{tag}");
+            let _ = fs::remove_dir_all(root.parent().unwrap().parent().unwrap());
+        }
+        // A pending one still has no output to compare, at any level.
+        let root = corpus(
+            "later-pending",
+            &[
+                ("level1/t.bas", "Sub A\nEnd Sub\n"),
+                (
+                    "level1/t.meta.toml",
+                    "status = \"pending-recording\"\nferro_rejects = true\nlevel = 1\n",
+                ),
+                ("level1/t.expected", "x\n"),
+            ],
+        );
+        assert!(panic_message(&root).contains("has no output to compare"));
+        let _ = fs::remove_dir_all(root.parent().unwrap().parent().unwrap());
     }
 
     #[test]

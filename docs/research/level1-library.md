@@ -415,9 +415,9 @@ All 14 have `level = 1`, `status = "pending-recording"`,
 | --- | --- | --- |
 | L1L1 `bytes_length_rest` | Whole-array length: `bounds=true`; remainder: `text=BC`; other error: `bounds=false` | refuses BytesToString (Level 1) |
 | L1L2 `bytes_invalid_sequences` | Replacement: `utf8=65533,40; ascii=65533`; dropping: `utf8=40; ascii=`; exceptions: `utf8=error` / `ascii=error`; other policies print their UTF-16 units | refuses BytesToString (Level 1) |
-| L1L3 `initialized_array` | References preserved: `null=false,true; empty=true,false`; all typed arrays considered initialized: `null=true,false`; runtime conversion failure: corresponding `=error`; compiler refusal: no stdout | refuses both keyword names as undeclared |
-| L1L4 `initialized_wrapped_object` | State preserved: `direct=false,true; boxed=false,true`; lost state: corresponding `true,false`; eager unwrapping error: `direct=error` / `boxed=error`; build refusal: no stdout | refuses both keyword names as undeclared |
-| L1L5 `initialized_record` | Field observed: `unset=false,true; ready=true,false`; only null checked: `unset=true,false; ready=true,false`; runtime errors: label `=error`; build refusal: no stdout | refuses both keyword names as undeclared |
+| L1L3 `initialized_array` | References preserved: `null=false,true; empty=true,false`; all typed arrays considered initialized: `null=true,false`; runtime conversion failure: corresponding `=error`; compiler refusal: no stdout | refuses both keywords (Level 1) |
+| L1L4 `initialized_wrapped_object` | State preserved: `direct=false,true; boxed=false,true`; lost state: corresponding `true,false`; eager unwrapping error: `direct=error` / `boxed=error`; build refusal: no stdout | refuses both keywords (Level 1) |
+| L1L5 `initialized_record` | Field observed: `unset=false,true; ready=true,false`; only null checked: `unset=true,false; ready=true,false`; runtime errors: label `=error`; build refusal: no stdout | refuses both keywords (Level 1) |
 | L1L6 `regex_invalid_literal` | Runtime validation: `pattern=true`; compile-time validation: no stdout, build refusal; no validation: `false; accepted` (or `true; accepted`); other error: `pattern=false` | refuses Regex (Level 1) |
 | L1L7 `datetime_invalid_patterns` | Runtime validation: `date=true; time=true`; compile-time validation: no stdout, build refusal; accepted setter: `date=accepted` / `time=accepted`; other error: label `=false` | refuses DateTime (Level 1) |
 | L1L8 `smart_datetime_object` | Object coercion: `d=true; t=true; dt=true`; runtime error: `error` (possibly after prior lines); different semantics: corresponding `false`; compile-time refusal: no stdout | refuses DateTime and all three formatters (Level 1) |
@@ -433,8 +433,11 @@ samples checked 56 member/property/formatter cases across every signature group,
 Matcher members, CharsToString, property reads/writes and IsDevTool.
 Regex/DateTime accesses report the object's Level 1 diagnostic; byte/char
 conversions report Level 1 conversions; environment/property/IsDevTool calls
-report Level 1 process environment. A declared Matcher is an unknown type;
-Initialized/NotInitialized are undeclared names. These existing diagnostics
+report Level 1 process environment. A declared Matcher reports the Regex object (Level 1);
+Initialized/NotInitialized report Level 1 initialization checks (they
+were undeclared names until the rule for
+[recorded tests of a later level](../compatibility-testing.md#recorded-tests-of-a-later-level)
+needed a later-level diagnostic for them). These existing diagnostics
 are evidence of today's refusal, not proposed B4J diagnostics. No checker,
 recorder or interpreter code changes are part of this task.
 

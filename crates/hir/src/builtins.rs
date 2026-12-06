@@ -295,9 +295,40 @@ const LATER: &[(&str, &str)] = &[
     ("GetSystemProperty", "the process environment (Level 1)"),
     ("SetSystemProperty", "the process environment (Level 1)"),
     ("IsDevTool", "the process environment (Level 1)"),
+    ("Initialized", "initialization checks (Level 1)"),
+    ("NotInitialized", "initialization checks (Level 1)"),
     ("Density", "UI support (Level 4)"),
     ("DipToCurrent", "UI support (Level 4)"),
 ];
+
+/// Library types of later levels, with what each one needs.
+const LATER_TYPES: &[(&str, &str)] = &[
+    ("Timer", "timers and events (Level 1)"),
+    ("Matcher", "the Regex object (Level 1)"),
+    ("ResumableSub", "resumable subs (Level 2)"),
+];
+
+/// The names [`later_level_type`] knows.
+pub fn later_level_type_names() -> impl Iterator<Item = &'static str> {
+    LATER_TYPES.iter().map(|&(name, _)| name)
+}
+
+/// Library types of later levels, for a diagnostic that names their level
+/// instead of "unknown type". Any other unknown type stays an error.
+pub fn later_level_type(name: &str) -> Option<&'static str> {
+    LATER_TYPES
+        .iter()
+        .find(|(n, _)| n.eq_ignore_ascii_case(name))
+        .map(|&(_, what)| what)
+}
+
+/// The diagnostic for a type name that is neither built in nor a record.
+pub fn unknown_type(name: &str) -> String {
+    match later_level_type(name) {
+        Some(what) => format!("`{name}` is not supported at Level 0: it needs {what}"),
+        None => format!("unknown type `{name}`: library types are not supported at Level 0"),
+    }
+}
 
 /// Keywords and objects of later levels, for a precise diagnostic instead of
 /// "unknown name". The text says what is missing.

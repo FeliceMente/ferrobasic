@@ -164,7 +164,9 @@ differently from B4X:
 - `ferro_rejects = true`: FerroBASIC refuses to compile the program on
   purpose, either by a documented deviation or until a recording shows what
   B4X does (for a `pending-recording` test of an open question). Such a test
-  has no `.provisional` output.
+  has no `.provisional` output. A `recorded` test of Level 1 or higher keeps
+  it, with its `.expected` output, until its construct is implemented
+  ([recorded tests of a later level](#recorded-tests-of-a-later-level)).
 
 Every crate's harness reads the corpus through `crates/corpus` (all
 subdirectories of `tests/conformance`; a missing `.meta.toml`, an unknown
@@ -175,6 +177,37 @@ later stages only run the accepted ones.
 
 Git must not convert the line endings of these files: `.gitattributes`
 marks `tests/conformance/**` as binary-exact (`-text`).
+
+### Recorded tests of a later level
+
+The counterpart of the folder rule above, for single-file tests: a test of
+Level 1 or higher that FerroBASIC refuses (`ferro_rejects = true`) can be
+built by the original toolchain before FerroBASIC implements its construct
+(track F of [#146](https://github.com/FeliceMente/ferrobasic/issues/146)).
+Its recording is imported as the recorder writes it: `status = "recorded"`,
+with `ferro_rejects` kept, its `.expected` file and, when the recorded
+program ends on an error, its `exit_code` or `uncaught_error`.
+`crates/corpus` accepts that combination only at `level` 1 or higher; at
+Level 0 it stays an error, and so does `ferro_rejects` on a `negative`
+test at every level. Its `.expected` file must be readable UTF-8 text when
+the corpus loads, since nothing compares it yet. `ferro-difftest`, on both targets:
+
+- FerroBASIC refuses it with a diagnostic that names a later level (its
+  first diagnostic says "(Level N)" or "arrive at Level N", N from 1 up, as
+  for a keyword, object or library type the checker knows to be of a later
+  level; "unknown type `X`", which any unresolved type name gets, does not):
+  **pending**, "Level N: not supported yet (recorded)", N being the test's
+  level.
+- FerroBASIC refuses it with any other diagnostic: **fail**, with the
+  diagnostic. The original built the program, so a firm refusal is a bug.
+- FerroBASIC builds it: **fail**, "builds: remove ferro_rejects so its
+  recording is compared".
+
+The rule is temporary: when a construct is implemented, its tests build,
+fail, and lose their `ferro_rejects`, one at a time, and from then on their
+recording is compared. The other harnesses treat such a test as refused, as
+for any `ferro_rejects` test: the front end checks that it gets an error,
+and nothing runs or bundles it.
 
 ### Provisional outputs
 
@@ -302,6 +335,9 @@ cargo run -p ferro-difftest -- --verbose --by-feature --filter sort
   test's.
 - A `pending-recording` test is pending; it fails if FerroBASIC accepts what
   it marks `ferro_rejects`, or rejects what it does not.
+- A `recorded` test of Level 1 or higher with `ferro_rejects` is pending
+  while FerroBASIC refuses it for a later level, and fails otherwise
+  ([recorded tests of a later level](#recorded-tests-of-a-later-level)).
 - The report lists the failures with the first differing line, then counts
   each state by level, and by feature with `--by-feature`. The exit code is 0
   when nothing fails, 1 otherwise, 2 on a usage error.

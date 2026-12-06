@@ -500,12 +500,7 @@ impl Lowerer {
                     Some(ty) if is_array => Ty::Array(Box::new(ty), 1),
                     Some(ty) => ty,
                     None => {
-                        self.error(
-                            range(&arg),
-                            format!(
-                                "unknown type `{name}`: library types are not supported at Level 0"
-                            ),
-                        );
+                        self.error(range(&arg), builtins::unknown_type(&name));
                         return error_expr(at);
                     }
                 }

@@ -136,11 +136,61 @@ fn several_modules(program: &Program) -> Verdict {
     }
 }
 
+/// The verdict on a recorded test of Level 1 or higher that FerroBASIC
+/// refuses (`ferro_rejects`), with `first` its first diagnostic: the
+/// counterpart of [`several_modules`]. The original toolchain built it, so it
+/// is pending only while FerroBASIC refuses it for a construct of a later
+/// level; any other refusal is a bug.
+fn recorded_later_level(program: &Program, first: &str) -> Verdict {
+    // The recording itself: `expected_output` would fall back to a
+    // `.provisional` file. The corpus checked, when it loaded the test, that
+    // an `.expected` file is readable text.
+    if !program.path.with_extension("expected").is_file() {
+        return Verdict::new(State::Fail, "recorded, but has no .expected output");
+    }
+    if !names_a_later_level(first) {
+        return Verdict::new(
+            State::Fail,
+            format!("rejected, but the original toolchain built it:\n{first}"),
+        );
+    }
+    let level = program.level.unwrap_or_default();
+    Verdict::new(
+        State::Pending,
+        format!("Level {level}: not supported yet (recorded)"),
+    )
+}
+
+/// Whether a diagnostic refuses a construct because it belongs to a later
+/// level, rather than as an error in the program: it names that level, as
+/// "(Level 1)" or "arrive at Level 1" (any level from 1 to 9). The checker has
+/// no diagnostic kind, and `ferro bundle` passes on only its text, so the
+/// text decides. Its later-level diagnostics name the level: keywords,
+/// objects and library types it knows (`builtins::LATER` and `LATER_TYPES`
+/// in `crates/hir`), `Class_Globals`, `Me`, `Wait For`. Those that only say
+/// "at Level 0" do not: "unknown type `X`", which every unresolved type
+/// name gets (a typo included), "has no member `X` at Level 0", directives.
+/// Neither do firm errors such as "is not declared". A recorded test
+/// refused with one of those fails and is looked at.
+fn names_a_later_level(diagnostic: &str) -> bool {
+    ["(Level ", "arrive at Level "].iter().any(|prefix| {
+        diagnostic.match_indices(prefix).any(|(at, _)| {
+            matches!(
+                diagnostic[at + prefix.len()..].chars().next(),
+                Some('1'..='9')
+            )
+        })
+    })
+}
+
 fn verdict(program: &Program, run: Run) -> Verdict {
     let (stdout, error, exit_code) = match run {
         Run::Broken(why) => return Verdict::new(State::Fail, why),
         Run::Rejected(why) if !program.rejected => {
             return Verdict::new(State::Fail, format!("rejected, but must build:\n{why}"));
+        }
+        Run::Rejected(why) if program.recorded_later_level() => {
+            return recorded_later_level(program, &why);
         }
         Run::Rejected(_) => {
             return match program.status {
@@ -155,6 +205,12 @@ fn verdict(program: &Program, run: Run) -> Verdict {
             exit_code,
         } => (stdout, error, exit_code),
     };
+    if program.recorded_later_level() {
+        return Verdict::new(
+            State::Fail,
+            "builds: remove ferro_rejects so its recording is compared",
+        );
+    }
     if program.rejected {
         return Verdict::new(State::Fail, "builds, but must be rejected");
     }

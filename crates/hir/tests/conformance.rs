@@ -1,6 +1,7 @@
 //! The front end on every conformance test: a program FerroBASIC accepts
 //! must parse and type-check without diagnostics, and one it rejects (a
-//! negative test, or `ferro_rejects = true`) must get at least one error.
+//! negative test, or `ferro_rejects = true`, also on a recorded test of a
+//! later level) must get at least one error.
 
 #[test]
 fn conformance_corpus_type_checks() {

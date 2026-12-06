@@ -404,10 +404,34 @@ fn later_level_features_have_precise_messages() {
     assert!(has(&d, "Level 2"), "{d:?}");
     let d = errors(&program("Log(DateTime.Now)"));
     assert!(has(&d, "DateTime"), "{d:?}");
+    for name in ["Initialized", "NotInitialized"] {
+        let d = errors(&program(&format!("Dim l As List\nLog({name}(l))")));
+        let message = format!(
+            "`{name}` is not supported at Level 0: it needs initialization checks (Level 1)"
+        );
+        assert_eq!(d, [message], "{name}");
+    }
     let d = errors("Sub Class_Globals\nEnd Sub\nSub AppStart (Args() As String)\nEnd Sub\n");
     assert!(has(&d, "Level 1"), "{d:?}");
     let d = errors(&program("Dim b As Button"));
     assert!(has(&d, "unknown type `Button`"), "{d:?}");
+    // A library type of a later level names its level; any other unknown
+    // type stays an error.
+    let d = errors(&program("Dim t As Timer"));
+    assert_eq!(
+        d,
+        ["`Timer` is not supported at Level 0: it needs timers and events (Level 1)"]
+    );
+    let d = errors(&program("Dim rs As ResumableSub"));
+    assert_eq!(
+        d,
+        ["`ResumableSub` is not supported at Level 0: it needs resumable subs (Level 2)"]
+    );
+    let d = errors(&program("Dim n As Innt"));
+    assert_eq!(
+        d,
+        ["unknown type `Innt`: library types are not supported at Level 0"]
+    );
     let d = errors("Sub AppStart (Form1 As Form, Args() As String)\nEnd Sub\n");
     assert!(has(&d, "UI apps"), "{d:?}");
     let d = errors("#If JAVA\n#End If\nSub AppStart (Args() As String)\nEnd Sub\n");
