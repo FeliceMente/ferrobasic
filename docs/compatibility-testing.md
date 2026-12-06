@@ -199,10 +199,14 @@ unresolved type name gets, does not. Then:
   and **fails** with any other: the original built it.
 - Any other test FerroBASIC must build (not `negative`, no
   `ferro_rejects`) **fails** when refused, unless it is a test of several
-  modules refused with a diagnostic that names a later level: **pending**.
-- Otherwise a `deviation` test refused on purpose is a **deviation**, a
-  pending one that already has a recording **fails** ("set its status to
-  recorded"), and a pending one is **pending**, "rejected until recorded".
+  modules refused with a diagnostic that names a later level.
+- A `pending-recording` test that already has a recording **fails** ("set
+  its status to recorded").
+- A test of several modules that must build, refused with a diagnostic
+  that names a later level, is **pending**, "Level N: not supported yet",
+  whatever its status (a `deviation` one too): it never ran.
+- Otherwise a `deviation` test refused on purpose is a **deviation**, and a
+  pending one is **pending**, "rejected until recorded".
 
 Git must not convert the line endings of these files: `.gitattributes`
 marks `tests/conformance/**` as binary-exact (`-text`).

@@ -168,10 +168,15 @@ impl Program {
             _ if !self.rejected && !(in_folder && later) => {
                 Refusal::Wrong(format!("rejected, but must build:\n{first}"))
             }
+            Status::PendingRecording if self.path.with_extension("expected").exists() => {
+                Refusal::Wrong(
+                    "has a recording: set its status to \"recorded\" in its .meta.toml".into(),
+                )
+            }
+            // A test of several modules that must build, refused only for a
+            // construct of a later level: it never ran, whatever its status.
+            _ if !self.rejected => Refusal::Pending(format!("Level {level}: not supported yet")),
             Status::Deviation => Refusal::Deviation,
-            _ if self.path.with_extension("expected").exists() => Refusal::Wrong(
-                "has a recording: set its status to \"recorded\" in its .meta.toml".into(),
-            ),
             _ => Refusal::Pending("rejected until recorded".into()),
         }
     }

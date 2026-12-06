@@ -462,12 +462,19 @@ fn a_test_of_several_modules_is_built_as_a_project() {
         (v.state, v.detail.as_str()),
         (State::Pending, "Level 1: not supported yet (recorded)")
     );
-    let pending = code(program("several", Status::PendingRecording, false, None));
-    let v = judge(&pending, &Target::Interp, DEFAULT_TIMEOUT);
-    assert_eq!(
-        (v.state, v.detail.as_str()),
-        (State::Pending, "rejected until recorded")
-    );
+    // Nor does one that must build, whatever its status: it never ran.
+    for (name, status) in [
+        ("several", Status::PendingRecording),
+        ("several-dev", Status::Deviation),
+    ] {
+        let test = code(program(name, status, false, None));
+        let v = judge(&test, &Target::Interp, DEFAULT_TIMEOUT);
+        assert_eq!(
+            (v.state, v.detail.as_str()),
+            (State::Pending, "Level 1: not supported yet"),
+            "{name}"
+        );
+    }
     let class = with_module(
         program(
             "several-class",
