@@ -6,8 +6,8 @@ Sub Process_Globals
     ' Object does not match the earlier declaration, which suggests that u = 9
     ' declares a String. after=9 and type=java.lang.String if it declares a
     ' module String that AppStart sees; otherwise a build refusal, with no stdout.
-    ' See docs/open-questions.md.
-    ' FerroBASIC meanwhile refuses this program.
+    ' Recording run 25: it builds, and prints the first answer.
+    ' FerroBASIC prints the same.
     u = 9
 End Sub
 

@@ -610,6 +610,29 @@ impl Lowerer {
                             format!(
                                 "cannot assign to `{name}`: it is a built-in constant or keyword"
                             )
+                        } else if self.in_process_globals
+                            && !self.in_class_globals
+                            && self.plain_name(&name)
+                            && self.read_before_assigned.contains(&key(&name))
+                        {
+                            Refusal::open(
+                                format!("`{name}` is read before it is assigned"),
+                                "this assignment declares it in `Process_Globals` then",
+                                format!("declare it with `Dim {name} As <type>`"),
+                            )
+                            .message()
+                        } else if self.in_process_globals
+                            && !self.in_class_globals
+                            && self.plain_name(&name)
+                        {
+                            // Only an integer literal is recorded declaring
+                            // it (`declare_assigned_globals`).
+                            Refusal::open(
+                                format!("`{name}` is not declared"),
+                                "an assignment of this value declares it in `Process_Globals`",
+                                format!("declare it with `Dim {name} As <type>`"),
+                            )
+                            .message()
                         } else {
                             format!(
                                 "`{name}` is not declared: declare it with `Dim {name} As <type>`"

@@ -386,10 +386,11 @@ fn undeclared_names() {
     let d = errors(&program("Log(z)"));
     assert!(has(&d, "undeclared variable `z` is used before"), "{d:?}");
     // B4J's words for a read only where nothing assigns the name: in
-    // `Process_Globals` FerroBASIC refuses the assignment, and the read
-    // keeps "is not declared"; a call to an unknown name keeps it too.
+    // `Process_Globals` FerroBASIC refuses the assignment of a value no
+    // recording shows declaring it, and the read keeps "is not declared";
+    // a call to an unknown name keeps it too.
     let d = errors(
-        "Sub Process_Globals\n  z = 5\n  Log(z)\nEnd Sub\nSub AppStart (Args() As String)\nEnd Sub\n",
+        "Sub Process_Globals\n  z = \"x\"\n  Log(z)\nEnd Sub\nSub AppStart (Args() As String)\nEnd Sub\n",
     );
     assert!(has(&d, "`z` is not declared"), "{d:?}");
     assert!(!has(&d, "undeclared variable"), "{d:?}");
@@ -2134,16 +2135,25 @@ fn for_each_without_as_over_a_declared_variable() {
         "    Log(u)\n    For Each u In Array As Int(5)\n    Next\n",
         "    Log(u)\n",
     ));
-    // After an assignment of the name there, it is refused (recording run
-    // 24: `process_globals_for_each_untyped_assign_before`); not recorded
-    // after a read of a Type's name, nor with a `For … As` over it there.
-    // After a read of a built-in type's name, the loop is refused as one
-    // over that name (`process_globals_untyped_loop_named_like_builtin_type`).
-    let diags = errors(&app(
+    // After a read of a Type's name there too (recording run 25:
+    // `process_globals_for_each_untyped_named_like_type_read_before`).
+    ok(&app(
         "    Type Point (X As Int)\n    Log(Point)\n    For Each Point In Array As Int(5)\n    Next\n",
-        "",
+        "    Log(Point)\n",
     ));
-    assert!(has(&diags, "must be declared first"), "{diags:?}");
+    // After an assignment of the name there, which declares a String, it is
+    // refused (recording run 24:
+    // `process_globals_for_each_untyped_assign_before`). After a read of a
+    // built-in type's name, the loop is refused as one over that name
+    // (`process_globals_untyped_loop_named_like_builtin_type`); with a
+    // `For … As` over it there, it is not recorded.
+    assert_eq!(
+        errors(&app(
+            "    n = 9\n    For Each n In Array As Int(5)\n    Next\n",
+            ""
+        )),
+        [refused("String")]
+    );
     for name in ["Int", "string", "Map", "Exception"] {
         let diags = errors(&app(
             &format!("    Log({name})\n    For Each {name} In Array As Int(5)\n    Next\n"),
@@ -2154,13 +2164,12 @@ fn for_each_without_as_over_a_declared_variable() {
             "{name}: {diags:?}"
         );
     }
-    for before in ["    u = 5\n", "    For u As Int = 1 To 2\n    Next\n"] {
-        let diags = errors(&app(
-            &format!("{before}    For Each u In Array As Int(5)\n    Next\n"),
-            "",
-        ));
-        assert!(has(&diags, "must be declared first"), "{diags:?}");
-    }
+    // After a `For … As` over the name there, it is not recorded.
+    let diags = errors(&app(
+        "    For u As Int = 1 To 2\n    Next\n    For Each u In Array As Int(5)\n    Next\n",
+        "",
+    ));
+    assert!(has(&diags, "must be declared first"), "{diags:?}");
     // Over a Sub's name nothing declares, it is not recorded.
     let diags = errors(&format!(
         "{}\nSub Helper\nEnd Sub\n",
@@ -2319,4 +2328,53 @@ fn process_globals_untyped_loop_named_like_builtin_type() {
         assert!(has(&d, "has the name of a built-in type"), "{d:?}");
         assert!(!has(&d, "must be declared first"), "{d:?}");
     }
+}
+
+#[test]
+fn process_globals_assignment_declares_a_string() {
+    let globals = |line: &str| {
+        format!(
+            "Sub Process_Globals\n    {line}\nEnd Sub\nSub AppStart (Args() As String)\n    Log(u)\nEnd Sub\n"
+        )
+    };
+    // Recorded (run 25): an integer literal declares a module String.
+    let module = ok(&globals("u = 9"));
+    assert_eq!(module.globals[0].ty, Ty::String);
+    // Not recorded: any other value.
+    for line in ["u = \"x\"", "u = 1.5", "u = -9", "u = 4 + 5"] {
+        let d = errors(&globals(line));
+        assert!(
+            has(
+                &d,
+                "`u` is not declared: whether an assignment of this value declares it in \
+                 `Process_Globals` is not known yet"
+            ),
+            "{line}: {d:?}"
+        );
+    }
+    // Not recorded either: after a read of the name there
+    // (pending: `process_globals_undeclared_read_before_assign`). One after
+    // the assignment is the String it declares.
+    let d = errors(&globals("Log(u)\n    u = 9"));
+    assert!(
+        has(
+            &d,
+            "`u` is read before it is assigned: whether this assignment declares it in \
+             `Process_Globals` then is not known yet"
+        ),
+        "{d:?}"
+    );
+    ok(&globals("u = 9\n    Log(u)\n    u = 10"));
+    // A `Type`'s name is not declared by an assignment, in a Sub either.
+    let d = errors(&format!(
+        "Sub Process_Globals\n    Type Point (X As Int)\n    Point = 5\nEnd Sub\n{}",
+        "Sub AppStart (Args() As String)\nEnd Sub\n"
+    ));
+    assert!(
+        has(
+            &d,
+            "`Point` is not declared: declare it with `Dim Point As <type>`"
+        ),
+        "{d:?}"
+    );
 }
