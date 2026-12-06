@@ -54,8 +54,12 @@ pub fn check(
 }
 
 /// Lowers and interprets a module checked from `source`, whose header (a
-/// project's) names the package.
+/// project's) names the package, on `host`: the machine's own
+/// ([`ferro_interp::Host::from_process`]) for `ferro run` and standalone
+/// binaries, the recordings' settings ([`ferro_interp::Host::reference`])
+/// in the harnesses.
 pub fn run(
+    host: &ferro_interp::Host,
     source: &str,
     module: &ferro_hir::Module,
     args: &[String],
@@ -64,7 +68,36 @@ pub fn run(
 ) -> ferro_interp::Outcome {
     let mut program = ferro_mir::lower(module);
     program.package = ferro_project::package(source);
-    ferro_interp::run(&program, args, stdout, stderr)
+    ferro_interp::run_on(host, &program, args, stdout, stderr)
+}
+
+pub use ferro_interp::Host;
+
+/// Gives `command`, which runs `ferro` or a standalone binary on a
+/// conformance test, the settings of the recordings (owner decision OD5,
+/// `docs/compatibility-testing.md`, "Machine-dependent values"): UTC,
+/// `en-US`, `FERRO_TEST_ENV=b4x` and no `FERRO_TEST_UNSET`. Names are
+/// removed whatever their case, as the program matches them so.
+pub fn use_reference_settings(command: &mut std::process::Command) -> &mut std::process::Command {
+    use ferro_interp::host::{REFERENCE_ENV, REFERENCE_UNSET};
+    let names = REFERENCE_ENV
+        .iter()
+        .map(|(k, _)| *k)
+        .chain(REFERENCE_UNSET.iter().copied());
+    let names: Vec<&str> = names.collect();
+    for (key, _) in std::env::vars_os() {
+        let key = key.to_string_lossy();
+        if names.iter().any(|n| n.eq_ignore_ascii_case(&key)) {
+            command.env_remove(key.as_ref());
+        }
+    }
+    for name in REFERENCE_UNSET {
+        command.env_remove(name);
+    }
+    for (key, value) in REFERENCE_ENV {
+        command.env(key, value);
+    }
+    command
 }
 
 /// A process exit status from an `ExitApplication2` code: the low 8 bits,
