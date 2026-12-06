@@ -7,6 +7,8 @@ Sub AppStart (Args() As String)
     ' Tick?
     ' Prints true if the helper sees Timer1 as Sender or false if it does
     ' not. A build refusal gives the diagnostic.
+    ' Recording run 25 (B4J 10.70): a Sub called directly from the Tick
+    ' sees Timer1: true.
     ' FerroBASIC rejects this program.
     ' See docs/open-questions.md, Level 1.
     Timer1.Initialize("Timer1", 10)

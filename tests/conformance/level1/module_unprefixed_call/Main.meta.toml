@@ -1,11 +1,21 @@
 # Conformance test metadata. See docs/compatibility-testing.md.
-status = "pending-recording"
+status = "negative"   # pending-recording | recorded | deviation | negative
 level = 1
 features = ["modules", "sub-call"]
 
-# Recording run 25; filled in by tools/recorder.
-# [recording]
-# product = "B4J"
-# version = ""
-# platform = ""
-# date = ""
+# First refused by B4J 10.70 in recording run 25 (2026-12-06):
+# "Undeclared variable 'f' is used before it was assigned any value.", at `F`.
+# A Sub of another module cannot be called without its module's name (Q4).
+
+[recording]
+product = "B4J"
+version = "10.70"
+platform = "Windows 10 10.0"
+java = "19.0.2 (Oracle Corporation)"
+locale = "en-US"   # forced: the reference locale
+timezone = "UTC"   # forced: the reference time zone
+machine_locale = "it-IT"
+rejected = true   # the original toolchain refused to build it
+# Error: Undeclared variable 'f' is used before it was assigned any value.
+# On line 11 of Main.bas (the builder's line 16): F
+date = "2026-12-06"

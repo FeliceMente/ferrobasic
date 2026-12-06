@@ -6,6 +6,7 @@ Sub AppStart (Args() As String)
     ' initialization result?
     ' Preserved state prints direct=false,true then boxed=false,true; loss of wrapper state
     ' can print true,false or error for either case.
+    ' Recording run 25 (B4J 10.70): direct=false,true and boxed=error.
     ' FerroBASIC refuses this program today. See docs/open-questions.md, Level 1 library.
     Dim L As List
     Try

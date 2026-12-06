@@ -9,6 +9,8 @@ Sub AppStart (Args() As String)
     ' null-pointer predicate. A resumed wait prints A: or B: with 1 from the
     ' class or 2 from Main, in delivery order.
     ' finished marks the end of dispatch.
+    ' Recording run 25 (B4J 10.70): B registered, A registered, B: 1, A:
+    ' 2, finished: each wait gets its own event.
     ' FerroBASIC does not build several modules yet; the harnesses count
     ' this test as pending.
     ' See docs/open-questions.md, Level 1.

@@ -7,6 +7,8 @@ Sub AppStart (Args() As String)
     ' The output shows the B4J class name, for example b4j.example.person,
     ' or a null or default type name before Initialize. A raised error
     ' prints caught and a null-pointer predicate.
+    ' Recording run 25 (B4J 10.70): b4j.example.person, before and after
+    ' Initialize.
     ' FerroBASIC does not build several modules yet; the harnesses count
     ' this test as pending.
     ' See docs/open-questions.md, Level 1.

@@ -90,10 +90,11 @@ The tooling plan is in [architecture.md](architecture.md#tooling-repl-lsp-dap-vs
 - [x] Conformance gate: the conformance tests pass in the interpreter and as standalone
       binaries. [Recording run 24](research/recording-run-24.md) (2026-11-21)
       records the 39 Level 0 probes of
-      [#148](https://github.com/FeliceMente/ferrobasic/pull/148). Both
-      targets now report 465 tests: 339 passing, 6 documented deviations,
-      120 pending (18 Level 0, 93 Level 1 and 9 Level 2, for run 25),
-      no failures or provisional passes.
+      [#148](https://github.com/FeliceMente/ferrobasic/pull/148), and
+      [recording run 25](research/recording-run-25.md) (2026-12-06) the
+      120 probes after them. Both targets now report 470 tests: 358
+      passing, 6 documented deviations, 106 pending (14 Level 0, 84 Level 1
+      and 8 Level 2), no failures or provisional passes.
 
 The conformance gate and the M1 tooling items above are implemented.
 REPL history and line editing are implemented with bounded in-memory multiline
@@ -156,14 +157,21 @@ every refusal of something still open is a "not known yet" diagnostic.
       [questions for probes](spec/level1.md#questions-for-probes) as
       `pending-recording` tests (with `ferro_rejects` where FerroBASIC
       refuses them) and their entries in `docs/open-questions.md`.
-- [ ] **Recording run 25** on the owner's Windows machine (B4J 10.70), with
+- [x] **Recording run 25** on the owner's Windows machine (B4J 10.70), with
       the recorder of task B: the batch above and task C's probes,
-      imported as the steward skill says ("Recording runs"). Run 24 came
-      first, with today's recorder: it recorded the 39 Level 0 probes of
+      imported as the steward skill says ("Recording runs")
+      ([report](research/recording-run-25.md), 2026-12-06, 223 tests).
+      Run 24 came first, with the earlier recorder: it recorded the 39
+      Level 0 probes of
       [#148](https://github.com/FeliceMente/ferrobasic/pull/148)
-      ([report](research/recording-run-24.md)). The spec draft's *(open)* rules then
-      become recorded ones or refusals, and `spec/level1.md` stops being a
-      draft for what the run settles. Later batches and runs follow each
+      ([report](research/recording-run-24.md)). The spec's *(open)* rules
+      are now recorded ones or refusals, but for Q16's `Me = Other`
+      (probe `level1/class_me_identity_object`) and Q9's call to the
+      `Initialize` of a class that declares none (probe
+      `level1/class_missing_initialize_call`), and `spec/level1.md` is
+      no longer a draft for what the run settles. Eleven Level 0
+      recordings are imported with the changes that make FerroBASIC pass
+      them, in their own pull requests. Later batches and runs follow each
       item below, as Level 0's did.
       Recorded Level 1 and 2 tests that FerroBASIC refuses stay `recorded`
       with `ferro_rejects`, pending until their construct is implemented

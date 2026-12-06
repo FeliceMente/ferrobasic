@@ -7,6 +7,7 @@ Sub AppStart (Args() As String)
     ' Expected: set=b4x, then unset=fallback (the default replaces a missing variable),
     ' then empty= (an empty default). A value other than fallback for unset would mean the
     ' name was not removed, or that the default is not used.
+    ' Recording run 25 (B4J 10.70): set=b4x, unset=fallback, empty=.
     ' FerroBASIC refuses this program today. See docs/open-questions.md, Level 1 library.
     Log("set=" & GetEnvironmentVariable("FERRO_TEST_ENV", "fallback"))
     Log("unset=" & GetEnvironmentVariable("FERRO_TEST_UNSET", "fallback"))

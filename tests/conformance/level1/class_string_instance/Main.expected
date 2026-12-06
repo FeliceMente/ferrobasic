@@ -1,0 +1,6 @@
+before
+[zebra=0, apple=, middle=false
+, hidden=0, main=null]
+after
+[zebra=7, apple=x, middle=true
+, hidden=9, main=null]

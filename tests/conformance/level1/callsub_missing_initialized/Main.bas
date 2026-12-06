@@ -7,6 +7,8 @@ Sub AppStart (Args() As String)
     ' Prints caught and true if missing dispatch raises the expected error,
     ' caught and false for a different error, or true alone if it returns
     ' Null. A build refusal gives the diagnostic.
+    ' Recording run 25 (B4J 10.70): raises the missing-Sub error:
+    ' caught, true.
     ' FerroBASIC does not build several modules yet; the harnesses count
     ' this test as pending.
     ' See docs/open-questions.md, Level 1.

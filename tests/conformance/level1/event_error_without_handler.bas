@@ -6,6 +6,9 @@ Sub AppStart (Args() As String)
     ' Application_Error?
     ' Prints next if the loop proceeds without the handler; an early exit
     ' leaves it out and the recorder reports the program ending.
+    ' Recording run 25 (B4J 10.70): the program ends on an uncaught
+    ' java.lang.RuntimeException wrapping the ArithmeticException, with
+    ' no stdout (next never prints).
     ' FerroBASIC rejects this program.
     ' See docs/open-questions.md, Level 1.
     CallSubDelayed(Me, "Boom")

@@ -7,6 +7,8 @@ Sub AppStart (Args() As String)
     ' The output shows which field names and values the conversion prints,
     ' their case and order, and any line breaks. A raised error prints
     ' caught and a null-pointer predicate.
+    ' Recording run 25 (B4J 10.70): the same text as Log
+    ' (level1/class_log_instance), before and after Initialize.
     ' FerroBASIC does not build several modules yet; the harnesses count
     ' this test as pending.
     ' See docs/open-questions.md, Level 1.

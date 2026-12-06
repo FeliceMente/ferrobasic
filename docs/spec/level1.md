@@ -1,10 +1,13 @@
-# Language specification — Level 1 and Level 2 (draft)
+# Language specification — Level 1 and Level 2
 
-**Draft, November 2026.** Nothing here is implemented yet, and nothing here
-has been recorded. This page states what the public sources say about what
-Levels 1 and 2 add to [Level 0](level0.md), so that the M2 work
-([roadmap](../roadmap.md#m2-task-breakdown)) has a plan and the first probes
-have questions to answer. A recording always overrides it.
+**November 2026; recording run 25, December 2026.** Nothing here is
+implemented yet. This page states what the public sources say about what
+Levels 1 and 2 add to [Level 0](level0.md), and what B4J 10.70 printed for
+the probes of its questions in recording run 25
+([report](../research/recording-run-25.md)), so that the M2 work
+([roadmap](../roadmap.md#m2-task-breakdown)) has a plan. Only the rules
+still marked *(open)* are a draft. A recording always overrides the
+sources.
 
 - Level 1: several modules, code modules and classes (`Class_Globals`,
   `Initialize`, `Me`, `IsInitialized`), name-bound events, `Sender`,
@@ -48,6 +51,9 @@ Every rule says where it comes from, with the labels of
   [B4J tutorial for B4A developers](https://www.b4x.com/android/forum/threads/b4j-tutorial-for-basic4android-developers.34659/#post-203112)
   says B4J's classes "are identical to B4A classes", so those apply to B4J
   classes, and are marked "(B4A tutorial)".
+- **recorded**: B4J 10.70's output for the probe named, in recording
+  run 25 (2026-12-06). A refusal names B4J's message; its probe is a
+  negative test.
 - *(open)*: no source settles it, or the sources disagree. It is a
   question for a probe, listed in [Questions for probes](#questions-for-probes)
   by its number (Q1, Q2, …).
@@ -80,8 +86,10 @@ listed at the [end of the page](#jcore-references).
   The B4X Language booklet says the opposite, for every product: "it is
   impossible to handle events or use CallSub with code modules"
   (docs: Language §4.16.1). The forum answers are B4J-specific and later,
-  so FerroBASIC follows them, but which events a B4J code module handles
-  is *(open)* (Q14, Q30).
+  so FerroBASIC follows them. A code module's `Me`, used with `CallSub`,
+  reaches the module (recorded: `level1/me_callsub_code_module`, Q14), and
+  so does its name as a `Component` (recorded:
+  `level1/module_component_callsub`, Q30).
 - The main module of a B4J console program is a code module: the Level 0
   program (spec: [level0.md](level0.md#program-structure)).
 
@@ -89,20 +97,25 @@ listed at the [end of the page](#jcore-references).
 
 - Every code module may have a `Sub Process_Globals`. "This sub is called
   once when the process starts (this is true for all modules, not just the
-  main module)" (docs: Language §2.6.1). Whether a module other than the
-  main one must have one, as the main module must, is *(open)* (Q3).
-- When each module's `Process_Globals` runs, relative to the others and to
-  `AppStart`, is *(open)* (Q1). B4A's generated code runs the main module's
-  first, then each other module's, in a fixed sequence, before the first
-  event (generated (B4A): `main.initializeProcessGlobals`). Whether a
-  module's `Process_Globals` reading another module's variable sees it
-  initialised is *(open)* (Q2).
+  main module)" (docs: Language §2.6.1). Every code module must have one:
+  B4J refuses a module without it, "Sub process_globals is missing."
+  (recorded: `level1/module_missing_process_globals`, Q3).
+- Main's `Process_Globals` runs first, then each other code module's, then
+  `AppStart`: `main globals`, `module2 globals`, `appstart` (recorded:
+  `level1/process_globals_order`, Q1), as B4A's generated code does
+  (generated (B4A): `main.initializeProcessGlobals`). A module nothing uses
+  is set up all the same (recorded: `level1/process_globals_unused`). So a
+  module's `Process_Globals` sees Main's variables initialised (recorded:
+  `level1/module_globals_read_main`, `5`), and Main's sees another
+  module's at their defaults (recorded: `level1/main_globals_read_module`,
+  `0`) (Q2).
 - Process variables are the only variables other modules can reach. `Dim`
   and `Public` declare a public one; `Private` one that only its own module
   sees (docs: Language §2.6.1; forum:
   [Variables and subs visibility](https://www.b4x.com/android/forum/threads/variables-and-subs-visibility.18628/#post-106839),
-  B4A tutorial). Reading or assigning another module's private variable is
-  a compile error; its message is *(open)* (Q5).
+  B4A tutorial); `Dim` is public (recorded: `level1/module_dim_public`).
+  Reading another module's private variable is a compile error, "Unknown
+  member: p" (recorded: `level1/module_private_field`, Q5).
 
 ### Names across modules
 
@@ -111,29 +124,40 @@ listed at the [end of the page](#jcore-references).
   (docs: Language §2.6.1).
 - A Sub of a code module is called from another module with the module's
   name as a prefix, `MyModule.CalcInterest(1234, 5.2)`, "instead of"
-  `CalcInterest(1234, 5.2)` (docs: Language §4.6.3). What B4J does with the
-  unprefixed call, when no Sub of the calling module has that name, is
-  *(open)* (Q4); FerroBASIC refuses it meanwhile.
+  `CalcInterest(1234, 5.2)` (docs: Language §4.6.3). The unprefixed call,
+  when no Sub of the calling module has that name, is refused as an
+  undeclared variable: "Undeclared variable 'f' is used before it was
+  assigned any value." (recorded: `level1/module_unprefixed_call`, Q4).
 - Subs of code modules and classes are public by default; `Private Sub`
   hides one from other modules (forum:
   [Variables and subs visibility](https://www.b4x.com/android/forum/threads/variables-and-subs-visibility.18628/#post-106839),
   B4A tutorial). Calling another module's private Sub directly is a
-  compile error *(open: the message, Q5)*.
+  compile error, "Unknown member: g" (recorded:
+  `level1/module_private_sub`, Q5).
 - Two Subs of one module cannot share a name (docs: Language §4.6.4).
-  Whether two modules may each have a Sub `F` is *(open)* (Q6): the prefix
-  of §4.6.3 suggests that each module is its own namespace, but no source
-  says so.
-- Names are case-insensitive (docs: Language §2.2), module names included
-  *(open: Q6 checks `module2.F` against `Module2`)*.
-- What a module's name means as a value (`Log(Module2)`, passing it as an
-  argument) is *(open)* (Q30). It is passed as the `Component` of
-  `CallSub*`, `CallSubDelayed*` and `SubExists` (docs: Language §4.2,
-  `CallSub(Main, "RefreshData")`).
-- A local variable, a module variable or a parameter named like a module,
-  and a module named like a `Type`, a Sub or a keyword, are *(open)*;
-  FerroBASIC refuses them meanwhile (Q7).
-- A module's `Type`s are used from another module as
-  `MyModule.MyType`, or unprefixed: *(open)* (Q8).
+  Two modules may each have a Sub `F`: each module is its own namespace
+  (recorded: `level1/module_same_sub_name`, Q6).
+- Names are case-insensitive (docs: Language §2.2), module names included:
+  `module2.f` calls `Module2.F` (recorded: `level1/module_name_case`, Q6).
+- A module's name as a value is `Null`: `Log(Module2)` prints `null`
+  (recorded: `level1/module_component_log`, Q30). It is passed as the
+  `Component` of `CallSub*`, `CallSubDelayed*` and `SubExists` (docs:
+  Language §4.2, `CallSub(Main, "RefreshData")`), where it reaches the
+  module ([below](#callsub-callsubdelayed-and-subexists)).
+- Names that collide with a module (Q7): a local variable named like a
+  module is refused, "Current declaration does not match previous one."
+  (recorded: `level1/module_name_local`); a parameter named like one wins
+  inside its Sub (recorded: `level1/module_name_parameter`, `8`); and a
+  Sub named like one builds, but the bare name is still the module:
+  `Log(Module2)` prints `null`, not the Sub's value (recorded:
+  `level1/module_name_sub`). A module variable named like a module, and a
+  module named like a `Type`, a Sub or a keyword, are *(open)*; FerroBASIC
+  refuses them meanwhile.
+- A module's `Type`s are used from another module unprefixed: `Dim p As
+  Pt` builds, and its Java class is the declaring module's,
+  `b4j.example.module2$_pt` (recorded: `level1/module_type_unqualified`).
+  `Module2.Pt` is refused, "Unknown type: module2" (recorded:
+  `level1/module_type_qualified`) (Q8).
 
 ## Classes
 
@@ -142,8 +166,14 @@ listed at the [end of the page](#jcore-references).
 - A class module has `Sub Class_Globals` and `Sub Initialize` (docs:
   Language §4.16.2.1; forum:
   [Classes tutorial](https://www.b4x.com/android/forum/threads/classes-tutorial.18626/#post-106825),
-  B4A tutorial: "Classes must have the following two subs"). What B4J does
-  with a class missing either is *(open)* (Q9).
+  B4A tutorial: "Classes must have the following two subs"). B4J refuses a
+  class without `Class_Globals`, "Sub class_globals is missing." (recorded:
+  `level1/class_missing_class_globals`), but builds one without
+  `Initialize`: an instance declared and never initialized reads a field's
+  default (recorded: `level1/class_missing_initialize`, `declared`, `0`).
+  Whether a call to the missing `Initialize` builds, and runs
+  `Class_Globals`, is *(open)*: pending probe
+  `level1/class_missing_initialize_call` (Q9).
 - `Class_Globals` declares the instance variables. `Public`, `Private` and
   `Dim` follow the rules of `Process_Globals`: `Dim` is public, as `Public`
   is (docs: Language §2.6.1). Other modules read and write a public one as
@@ -158,12 +188,15 @@ listed at the [end of the page](#jcore-references).
   outside it (forum:
   [Variables and subs visibility](https://www.b4x.com/android/forum/threads/variables-and-subs-visibility.18628/#post-106839),
   B4A tutorial).
-- Whether a class may also have a `Process_Globals` is *(open)* (Q9).
-- `Class_Globals` follows Level 0's rules for `Process_Globals` where the
-  sources say so; the open points Level 0 left for it
-  ([level0.md](level0.md#program-structure): a `Dim` with a Sub's name, and
-  loops, which must use a variable declared with `Dim`) stay *(open)*
-  (Q10).
+- A class may also have a `Process_Globals`, which builds but does not run:
+  `appstart`, `initialize` (recorded: `level1/class_process_globals`, Q9).
+- `Class_Globals` follows Level 0's rules for `Process_Globals` (Q10): a
+  `Dim` with a Sub's name is refused, "Variable name cannot be the same as
+  a sub name (value)." (recorded: `level1/class_globals_sub_name`); a
+  statement runs, at `Initialize`, before its body (recorded:
+  `level1/class_globals_statement`, `cg`, `initialize`); and so does a
+  `For` over a variable declared with `Dim` (recorded:
+  `level1/class_globals_for`, `6`).
 
 ### Properties
 
@@ -175,8 +208,14 @@ return type and the set Sub's parameter type must be the same; inside the
 class the Subs are called directly; a property cannot have a global
 variable's name (forum:
 [Classes tutorial](https://www.b4x.com/android/forum/threads/classes-tutorial.18626/#post-106825),
-"Properties", B4A tutorial). What B4J does when the rules are broken is
-*(open)* (Q11).
+"Properties", B4A tutorial). Recorded (Q11): `getText` and `setText` make a
+property `Text` that reads and assigns (`level1/class_property_read_write`,
+`a`); assigning one with no `set` Sub is refused, "Property: _text is
+readonly." (`level1/class_property_readonly_write`); `GetText`, with a
+capital `G`, is no property: `p.Text` is refused, "Unknown member: text"
+(`level1/class_property_uppercase_get`); and a property named like a
+`Class_Globals` variable builds, the variable winning
+(`level1/class_property_field_collision`, `field`).
 
 ### Instances, `Initialize` and `IsInitialized`
 
@@ -189,13 +228,17 @@ variable's name (forum:
   to `innerInitialize(_ba)` followed by the body, and `innerInitialize`
   raises `class_globals` (generated (B4A)). So the `Class_Globals`
   variables hold their declared values only once `Initialize` has been
-  called, and what they hold before is *(open)* (Q12).
+  called. Before, they hold their type's default: a String declared `= "x"`
+  reads as an empty string (recorded: `level1/class_before_initialize_field`),
+  and `IsInitialized` is `False` (recorded:
+  `level1/class_before_initialize_flag`) (Q12).
 - `innerInitialize` creates the context only once, but runs
   `Class_Globals` at every call (generated (B4A)): calling `Initialize`
-  again on the same instance resets its variables. *(open for B4J, Q13.)*
+  again on the same instance resets its variables, in B4J too (recorded:
+  `level1/class_initialize_twice`, `1`, Q13).
 - "A class object must be initialized before you can call any other sub"
-  (docs: Language §4.16.2.1). What calling one on an uninitialised
-  instance does is *(open)* (Q12).
+  (docs: Language §4.16.2.1), but B4J runs one called on an uninitialised
+  instance (recorded: `level1/class_before_initialize_sub`, `hello`, Q12).
 - Instances are references: after `p2 = p`, "both variables now point to
   the same Person object", and `p2` needs no `Initialize` (docs: Language
   §4.16.2.1).
@@ -215,14 +258,20 @@ variable's name (forum:
   name is its Java field's without the leading `_` (so lower case, if the
   compiler lower-cases it as B4A does), with a line break after every third
   entry (source: [`BA.TypeToString`](#jcore-references), called by
-  `ImplB4AClass.toString`). The field order (Java's `getDeclaredFields`,
-  unspecified by the JDK) and the exact text are *(open)* (Q15).
+  `ImplB4AClass.toString`). B4J 10.70 prints the variables in declaration
+  order, private ones included, then `main`, with a line break after the
+  third: `[zebra=7, apple=x, middle=true`, then `, hidden=9, main=null]`,
+  and the defaults before `Initialize` (recorded: `level1/class_log_instance`,
+  `level1/class_string_instance`, Q15).
 - `GetType(p)` is the instance's Java class name (source:
-  [`Common.GetType`](#jcore-references)); B4A names a class's Java class
-  after the module in lower case, in the project's package (generated
-  (B4A)). B4J's name is *(open)* (Q15).
-- `=` and `<>` on two instances, and an instance against `Null`, are
-  *(open)* (Q16).
+  [`Common.GetType`](#jcore-references)): the module's name in lower case,
+  in the project's package, `b4j.example.person`, before `Initialize` too
+  (recorded: `level1/class_get_type`, Q15), as B4A names it (generated
+  (B4A)).
+- `=` on two instances compares identity: `True` for two aliases, `False`
+  for two instances (recorded: `level1/class_equal_alias`,
+  `level1/class_equal_distinct`); an uninitialised instance is not `Null`
+  (recorded: `level1/class_equal_null`, `false`) (Q16).
 - Polymorphism is duck typing: an `Object` holding any instance can be
   called with `CallSub*` by Sub name, and `SubExists` tests for a Sub
   (docs: Language §4.16.1.2). `x Is Person` tests a class (docs: the
@@ -241,11 +290,18 @@ variable's name (forum:
   (forum: [Non-UI applications](https://www.b4x.com/android/forum/threads/non-ui-applications.34657/#post-203099)),
   and the booklet's resumable-sub example calls
   `CallSubDelayed(Me, "SecondSub_Complete")` (docs: Language §4.7.4). The
-  sources disagree for code modules, so what `Me` is in the main module
-  and in another code module of B4J is *(open)* (Q14).
+  sources disagree for code modules. In B4J, `Me` in a code module is the
+  module's Java class: `Log(Me)` prints `class b4j.example.main` in Main
+  and `class b4j.example.module2` in Module2 (recorded: `level1/me_in_main`,
+  `level1/me_in_code_module`), and `CallSub(Me, "F")` calls the module's
+  own `F` (recorded: `level1/me_callsub_code_module`) (Q14).
 - Inside a class, `Me` is the instance: `Shapes.Add(Me)` adds this object
-  (docs: Language §4.16.1.3). Whether `Me.Name` reaches the class's own
-  variable or Sub is *(open)* (Q16).
+  (docs: Language §4.16.1.3). `Me` is typed `Object`: `Me.N` is refused,
+  "Unknown type: Object" (recorded: `level1/class_me_field`, Q16).
+  `Log(Me = Other)` is refused too, "Missing parameter." (recorded:
+  `level1/class_me_identity`); whether `Me` held in an `Object` compares
+  equal to the instance is *(open)* (Q16, probe
+  `level1/class_me_identity_object`).
 
 ## Events
 
@@ -267,21 +323,27 @@ variable's name (forum:
 - When there is no such Sub, `raiseEvent2` does nothing, unless the caller
   asks for an error: then it raises `Exception: Sub <name> was not found.`
   (source). `Timer` asks for one (source: `Timer.TickTack`); `CallSub*` on
-  a class instance asks for one (source: `Common.CallSub4`). Whether B4J's
-  compiler refuses a `Timer` with no `_Tick` Sub before that is *(open)*
-  (Q19).
+  a class instance asks for one (source: `Common.CallSub4`). B4J's compiler
+  does not check first: a `Timer` with no `_Tick` Sub builds, and the
+  program ends at the first tick on an uncaught `RuntimeException`
+  wrapping "Sub timer1_tick was not found." (recorded:
+  `level1/timer_missing_tick`, Q19).
 - When the Sub's parameters do not match, `raiseEvent2` raises
   `Exception: Sub <name> signature does not match expected signature.`
-  (source). Whether B4J's compiler checks an event Sub's signature first is
-  *(open)* (Q20).
+  (source). The compiler does not check the signature either: the program
+  ends at the first tick on that error, wrapped in an uncaught
+  `RuntimeException` (recorded: `level1/timer_bad_tick_signature`, Q20).
 - A class raises its own events by calling a Sub of the object that
   initialised it: it keeps the caller (passed as `Me`) and the event name,
   and calls `CallSub*(mCallback, mEventName & "_Ev", …)`, or
   `CallSubDelayed*` (docs: CustomViews §4.2.1 and §4.5;
   generated (B4A): `CallSubDelayed2(mParent, mEventName & "_NewText", …)`).
   `#Event:` and `#RaisesSynchronousEvents:` lines declare the events for
-  the IDE ("important for intellisense") (docs: CustomViews §4.2.1); that
-  they change nothing at run time is *(open)* (Q21).
+  the IDE ("important for intellisense") (docs: CustomViews §4.2.1). They
+  change nothing at run time: `CallSub2` reaches the receiver with or
+  without the line, and an `#Event` with no handler builds (recorded:
+  `level1/event_declared_callback`, `level1/event_undeclared_callback`,
+  `level1/event_declaration_no_handler`, Q21).
 
 ### Sender
 
@@ -298,9 +360,13 @@ variable's name (forum:
   [`Common.CallSub4`](#jcore-references)).
 - So, by the source, `Sender` read in an event Sub after a nested
   `CallSub` is `Null`, and in a Sub called directly from an event Sub it is
-  the event's sender. Both depend on how B4J compiles `Sender` and Sub
-  calls, so they are *(open)* until recorded (Q22), as is `Sender` outside
-  any event (Q22) and after a `Sleep` (Q23).
+  the event's sender. B4J does that: in a `Tick`, `Sender` is the `Timer`;
+  after a nested `CallSub` it is `Null`; in a Sub called directly from the
+  `Tick` it is the `Timer`; in `AppStart` it is `Null` (recorded:
+  `level1/sender_timer_tick`, `level1/sender_after_callsub`,
+  `level1/sender_in_direct_sub`, `level1/sender_in_appstart`, Q22); and
+  after a `Sleep` it is `Null` (recorded: `level1/sender_after_sleep`,
+  Q23).
 
 ### Timer
 
@@ -342,7 +408,10 @@ variable's name (forum:
   was posted before it still runs, what is posted after it does not (source:
   `StandardBA.stopMessageLoop`). Called with no loop running, the stop
   message waits in the queue for the next `StartMessageLoop`, which returns
-  at once (source); *(open)* until recorded (Q24).
+  at once (source). Recorded: `A`, `after` when the stop is posted between
+  two posts, and `after` alone when it is posted before any
+  (`level1/message_loop_stop_between_posts`,
+  `level1/message_loop_stop_before_posts`, Q24).
 - Without `ExitApplication` or `StopMessageLoop`, a program whose loop has
   nothing left to do "will just hang" (forum:
   [Non-UI applications](https://www.b4x.com/android/forum/threads/non-ui-applications.34657/#post-203099)).
@@ -359,8 +428,12 @@ variable's name (forum:
   `Application_Error (Error As Exception, StackTrace As String) As Boolean`,
   which is called first: returning `False` ignores the error, `True` lets it
   end the program (source: `BA.handleUncaughtException`; docs: Language
-  §3.4 shows the Sub in the UI template). Whether a console program's
-  `Application_Error` is called is *(open)* (Q25).
+  §3.4 shows the Sub in the UI template). A console program's
+  `Application_Error` is called: returning `False`, the loop goes on
+  (recorded: `level1/event_error_with_handler`, `handled`, `next`).
+  Without it, the program ends on an uncaught `RuntimeException` wrapping
+  the error, before the next posted Sub runs (recorded:
+  `level1/event_error_without_handler`, no stdout) (Q25).
 
 ## Resumable subs (Level 2)
 
@@ -392,8 +465,12 @@ variable's name (forum:
   name is lower-cased, and the parameters are taken from the event's
   arguments by position and cast to their declared types (generated (B4A):
   `Common.WaitFor("activity_permissionresult", …)`, then
-  `_permission = (String) result[0]`). What a mismatched argument type does
-  is *(open)* (Q29).
+  `_permission = (String) result[0]`). A mismatched argument type is not
+  converted: a `String` `"5"` or a `Double` for an `Int` parameter raises a
+  class-cast error (recorded: `level1/wait_for_string_argument`,
+  `level1/wait_for_double_argument`, Q29). The event name is matched
+  whatever its case, and the waiting Sub takes the event instead of the
+  regular Sub (recorded: `level1/wait_for_event_case`, `wait: 5`).
 - `Wait For (<sender>) <event>` waits only for the event raised by that
   sender, compared by identity (docs: Language §4.7.2; source:
   [`BA.checkAndRunWaitForEvent`](#jcore-references)).
@@ -401,7 +478,10 @@ variable's name (forum:
   the same sender filter or none, replaces it: the earlier one is never
   resumed (docs: Language §4.7.2; source: [`Common.WaitFor`](#jcore-references)).
   Waits with a sender filter are checked before those without (source).
-- Mixing the two kinds for one event in one module is *(open)* (Q34). In
+- Mixing the two kinds for one event in one module (Q34) behaves as the
+  source says (recorded: `level1/wait_for_unfiltered_first` raises the
+  `NullPointerException` when `B` registers after `A`;
+  `level1/wait_for_filtered_first` registers both, and `B: 1`, `A: 2`). In
   the source, a `Wait For (sender) E` registered while an unfiltered
   `Wait For E` already waits, with no matching filtered wait before it,
   compares the sender with the unfiltered entry's missing filter and raises
@@ -409,7 +489,8 @@ variable's name (forum:
   registers both (source: `Common.WaitFor` reads `wfe.senderFilter.get()`
   on an entry whose `senderFilter` is null; reproduced in review by
   calling this jCore commit directly). That is evidence for the probe, not
-  a rule to implement: until Q34 is recorded, FerroBASIC refuses a module
+  a rule to implement before it was recorded; until task F implements the
+  recording, FerroBASIC refuses a module
   that has both a filtered and an unfiltered `Wait For` of the same event,
   with a "not known yet" diagnostic, as
   [below](#what-ferrobasic-refuses-meanwhile).
@@ -427,10 +508,12 @@ variable's name (forum:
   them (docs: Language §4.7.10).
 - An error raised after a resumption is not caught by the caller, which has
   returned: the loop's runnable rethrows it wrapped in a `RuntimeException`
-  (source: `Common.Sleep`), and what then happens to the program, and to a
-  `Try` around `StartMessageLoop`, is *(open)* (Q27). A `Try` whose block
-  contains a `Sleep` is *(open)* (Q28): jCore's `ResumableSub` has a
-  `catchState` field for it (source: [`BA.ResumableSub`](#jcore-references)).
+  (source: `Common.Sleep`). A `Try` around `StartMessageLoop` catches it
+  (recorded: `level1/resumable_error_after_pause`, `caught`, `after`, Q27).
+  A `Try` whose block contains a `Sleep` catches an error raised after the
+  pause (recorded: `level1/resumable_try_sleep`, `caught`, Q28): jCore's
+  `ResumableSub` has a `catchState` field for it (source:
+  [`BA.ResumableSub`](#jcore-references)).
 - The order of resumptions due at nearly the same time (a `Sleep(0)`
   against a `CallSubDelayed` posted just after it, two timers) depends on
   the scheduler thread, so it is not deterministic in B4J (source: the
@@ -443,8 +526,9 @@ variable's name (forum:
 - A resumable sub cannot simply return a value, since its caller has
   continued (docs: Language §4.7.5; forum:
   [ResumableSub](https://www.b4x.com/android/forum/threads/b4x-resumable-subs-that-return-values-resumablesub.82670/#post-523409)).
-  What B4J does with a resumable sub declared with another return type is
-  *(open)* (Q26).
+  B4J refuses a resumable sub declared with another return type,
+  "Resumable subs return type must be ResumableSub (or none)." (recorded:
+  `level1/resumable_as_int`, Q26).
 - Declared `As ResumableSub`, it returns a `ResumableSub` object to its
   caller at its first pause; its `Return x` completes it. A caller waits for
   it with `Wait For (rs) Complete (Result As T)`, or in one line
@@ -456,11 +540,14 @@ variable's name (forum:
   and it raises `Complete` with the `ResumableSub` as sender (source:
   [`Common.ReturnFromResumableSub`](#jcore-references)). So a caller that
   calls `Wait For (rs) Complete` right after the call receives it even when
-  the Sub returned without pausing *(open until recorded, Q26)*.
+  the Sub returned without pausing (recorded:
+  `level1/resumable_immediate_complete`, `3`, Q26).
 - `rs.Completed` is `True` once it has completed (source:
-  `ResumableSubWrapper.getCompleted`). `Wait For (rs)` on a completed one
+  `ResumableSubWrapper.getCompleted`): `False` when the Sub has returned,
+  `True` once the loop has run the completion (recorded:
+  `level1/resumable_completed_flag`). `Wait For (rs)` on a completed one
   raises `RuntimeException: Resumable sub already completed` (source:
-  `Common.WaitFor`).
+  `Common.WaitFor`; recorded: `level1/resumable_second_wait`).
 
 ### CallSub, CallSubDelayed and SubExists
 
@@ -479,30 +566,43 @@ variable's name (forum:
   `String` that names no module) goes to `getComponentBA`, which casts it to
   `String` and looks up a module of that name, so it raises
   (`ClassCastException`, or a `ClassNotFoundException`, wrapped in a
-  `RuntimeException`) rather than returning `Null` (source); what B4J
-  prints is *(open)* (Q35), and FerroBASIC refuses such a `Component`
-  meanwhile ([below](#what-ferrobasic-refuses-meanwhile)). On an uninitialised
-  instance it calls nothing and returns `Null`, and `Null` or `""` as
+  `RuntimeException`) rather than returning `Null` (source). B4J does
+  that: a plain `Object` and a `List` raise the class-cast error, a
+  `String` naming no module the class-not-found error (recorded:
+  `level1/callsub_plain_object`, `level1/callsub_list`,
+  `level1/callsub_unknown_module`, Q35); an `Object` holding an instance
+  calls it (recorded: `level1/callsub_boxed_instance`). On an uninitialised
+  instance it calls nothing and returns `Null` (recorded:
+  `level1/callsub_missing_uninitialized`), and `Null` or `""` as
   `Component` means the calling module (source:
-  [`Common.getComponentBA`](#jcore-references)). What the compiler passes
-  for a module's name, and so what `CallSub` on a code module does, is
-  *(open)* (Q30, Q31).
+  [`Common.getComponentBA`](#jcore-references)). A module's name reaches
+  the module: `CallSub(Module2, "F")` calls it (recorded:
+  `level1/module_component_callsub`, Q30), and a missing Sub of a module
+  returns `Null` (recorded: `level1/callsub_missing_module`), where one of
+  an initialised instance raises "was not found" (recorded:
+  `level1/callsub_missing_initialized`, Q31).
 - `CallSub*` can call private Subs as well as public ones (forum:
   [Variables and subs visibility](https://www.b4x.com/android/forum/threads/variables-and-subs-visibility.18628/#post-106839),
-  B4A tutorial; source: the table holds every Sub). *(open for B4J, Q31.)*
+  B4A tutorial; source: the table holds every Sub), in B4J too (recorded:
+  `level1/callsub_private_instance`, Q31).
 - An error raised in the called Sub: `raiseEvent2` wraps it in a
   `RuntimeException`, and when no other event is running it prints it and
   ends the program with exit code 1 (source: `raiseEvent2`'s `nestLevel`).
-  Whether `AppStart` itself counts as a running event, so that a `Try`
-  around a `CallSub` in `AppStart` catches the error, is *(open)* (Q32).
+  `AppStart` counts as a running event: a `Try` around a `CallSub` in
+  `AppStart` catches the error, and so does one in a `CallSubDelayed` Sub
+  (recorded: `level1/callsub_error_appstart`,
+  `level1/callsub_error_in_event`, `caught`, `after`, Q32).
 - `CallSubDelayed(Component, Sub)`, `CallSubDelayed2` and
   `CallSubDelayed3` post the call to the message loop and return at once;
   "the sub will be called after the current code execution completes"
   (docs: jCore Javadoc; source:
   [`Common.CallSubDelayed4`](#jcore-references)). Posted calls run in the
   order they were posted (source: a FIFO queue). On an uninitialised
-  instance it fails at once, as `getComponentBA` gives no context (source);
-  the error is *(open)* (Q33).
+  instance it fails at once, as `getComponentBA` gives no context (source),
+  with a `NullPointerException` (recorded:
+  `level1/callsub_delayed_uninitialized`, Q33). On a module's name it
+  posts the call to the module (recorded:
+  `level1/module_component_delayed`, Q30).
 - "It is safer to use CallSubDelayed than CallSub" to signal the end of a
   resumable sub: `CallSub` "will fail if the second sub is never paused"
   (docs: Language §4.7.4).
@@ -515,16 +615,28 @@ variable's name (forum:
   every non-null object to `getComponentBA`, which casts it to `String`, so
   `SubExists(o, "F")` on a plain `Object` raises `ClassCastException`
   (source; reproduced in review by calling this jCore commit directly)
-  where the Javadoc says `False`. It is *(open)* (Q35), and so is a module
-  name (Q30); FerroBASIC refuses both meanwhile
-  ([below](#what-ferrobasic-refuses-meanwhile)).
+  where the Javadoc says `False`. B4J follows the source: a plain `Object`
+  and a `List` raise the class-cast error, a `String` naming no module the
+  class-not-found error, and an `Object` holding an instance finds its Sub
+  (recorded: `level1/subexists_plain_object`, `level1/subexists_list`,
+  `level1/subexists_unknown_module`, `level1/subexists_boxed_instance`,
+  Q35). A module's name searches the module's Subs (recorded:
+  `level1/module_component_subexists`, `true`, `false`, Q30).
 
 ## What FerroBASIC refuses meanwhile
 
-As at Level 0, every construct whose behaviour is *(open)* gets a precise
-"not known yet" diagnostic until a recording settles it, and a ❌ or 🟡 row
-in [language-support.md](../language-support.md). In particular, until
-their probes are recorded: a module's name used as a value, `Me` in a code
+FerroBASIC builds none of Level 1 or 2 yet: every construct is refused
+with a diagnostic naming its level, and the recorded tests count as
+pending until task F of
+[#146](https://github.com/FeliceMente/ferrobasic/issues/146) implements
+them ([later level](../compatibility-testing.md#recorded-tests-of-a-later-level)).
+Recording run 25 settles what follows; task F implements the recordings,
+and B4J's refusals stay refused. Before run 25 the plan was this, and it
+still holds for what stays *(open)*: every construct whose behaviour is
+*(open)* gets a precise "not known yet" diagnostic until a recording
+settles it, and a ❌ or 🟡 row in
+[language-support.md](../language-support.md). In particular, until
+their probes were recorded: a module's name used as a value, `Me` in a code
 module other than the main one, `Sender` outside an event Sub, a `Try`
 around a `Sleep` or `Wait For`, a resumable sub with a return type other
 than `ResumableSub`, an event Sub whose signature does not match the
@@ -553,8 +665,10 @@ and that needs a recording (`AGENTS.md`, "Before closing a task").
 
 Each question is meant to be answered by one small program's printed
 output (task D of [#146](https://github.com/FeliceMente/ferrobasic/issues/146)
-turns them into pending tests). "Module2" is a code module, "Person" a
-class, unless the question says otherwise. Programs that use the message
+turned them into probes). Recording run 25 answers all but Q16's
+`Me = Other` and Q9's call to a missing `Initialize`, which new probes ask
+again; each question ends with B4J 10.70's answers. "Module2" is a
+code module, "Person" a class, unless the question says otherwise. Programs that use the message
 loop end it with `StopMessageLoop` or `ExitApplication`, so every probe
 terminates.
 
@@ -564,36 +678,65 @@ terminates.
    `Process_Globals`, and `AppStart` logs one: in what order do the three
    lines print? Does Module2's run at all when nothing uses Module2?
    Probes `level1/process_globals_order`, `level1/process_globals_unused`.
+   Run 25: `process_globals_order`: Main's `Process_Globals` runs first,
+   then Module2's, then `AppStart`: `main globals`, `module2 globals`,
+   `appstart`, `module2 hello`; `process_globals_unused`: a code module
+   starts before `AppStart` even when nothing uses it: `module2 globals`,
+   `appstart`.
 2. **Cross-module initialisation.** Module2's `Process_Globals` logs
    `Main.X`, declared `Public X As Int = 5` in Main: does it print `5` or
    `0`? And the other way round?
    Probes `level1/module_globals_read_main`, `level1/main_globals_read_module`.
+   Run 25: `module_globals_read_main`: Module2's `Process_Globals` sees
+   Main's initializer, before `AppStart`: `5`, `appstart`, `module2 used`;
+   `main_globals_read_module`: Main's `Process_Globals`, which runs first,
+   sees Module2's variable at its default: `0`.
 3. **Missing `Process_Globals`.** Does B4J build a code module with no
    `Process_Globals`, and a call to its Sub print as usual?
    Probe `level1/module_missing_process_globals`.
+   Run 25: `module_missing_process_globals`: refused, "Sub process_globals
+   is missing." (a negative test).
 4. **Unprefixed call.** Main calls `F` where only Module2 has a Sub `F`:
    does B4J build it (and print `F`'s output) or refuse it, with which
    message?
    Probe `level1/module_unprefixed_call`.
+   Run 25: `module_unprefixed_call`: refused, "Undeclared variable 'f' is
+   used before it was assigned any value." (a negative test).
 5. **Private members.** Main reads `Module2.P`, declared `Private`, and
    calls `Module2.G`, a `Private Sub`: refused, with which messages? Does
    `Dim` in `Process_Globals` make a variable public (`Module2.D` read from
    Main prints its value)?
    Probes `level1/module_private_field`, `level1/module_private_sub`,
    `level1/module_dim_public`.
+   Run 25: `module_private_field`: refused, "Unknown member: p" (a negative
+   test); `module_private_sub`: refused, "Unknown member: g" (a negative
+   test); `module_dim_public`: a `Dim` of `Process_Globals` declares a
+   public variable: `8`.
 6. **Same names in two modules.** Main and Module2 each have a Sub `F`
    printing its module: does `F` in Main call Main's and `Module2.F`
    Module2's? Does `module2.f` (other case) call it too?
    Probes `level1/module_same_sub_name`, `level1/module_name_case`.
+   Run 25: `module_same_sub_name`: each module has its own `F`: `main f`,
+   `module2 f`; `module_name_case`: `module2.f` reaches `Module2.F`:
+   `module2 f`.
 7. **Names that collide with a module.** A local `Dim Module2 As Int`, a
    parameter named `Module2`, and a Sub named `Module2` in Main: does each
    build, and what does `Log(Module2)` print?
    Probes `level1/module_name_local`, `level1/module_name_parameter`,
    `level1/module_name_sub`.
+   Run 25: `module_name_local`: refused, "Current declaration does not match
+   previous one." (a negative test); `module_name_parameter`: the parameter
+   wins: `8`; `module_name_sub`: the module wins over the Sub, and a
+   module's name as a value is Null: `null` (as
+   `level1/module_component_log`).
 8. **Types across modules.** Module2 declares `Type Pt (X As Int)`: does
    Main's `Dim p As Pt` build, and `Dim p As Module2.Pt`? What does
    `Log(p)` print (its class name in the output)?
    Probes `level1/module_type_unqualified`, `level1/module_type_qualified`.
+   Run 25: `module_type_unqualified`: the bare name builds:
+   `[IsInitialized=true, X=7]`, `b4j.example.module2$_pt`;
+   `module_type_qualified`: refused, "Unknown type: module2" (a negative
+   test).
 
 ### Classes
 
@@ -602,12 +745,24 @@ terminates.
    and what does each print when used?
    Probes `level1/class_missing_initialize`,
    `level1/class_missing_class_globals`, `level1/class_process_globals`.
+   Run 25: `class_missing_initialize`: builds, and the field of an instance
+   never initialized reads its default: `declared`, `0` (whether a call to
+   the missing `Initialize` builds is pending:
+   `level1/class_missing_initialize_call`); `class_missing_class_globals`: refused, "Sub
+   class_globals is missing." (a negative test); `class_process_globals`:
+   builds, and the class's `Process_Globals` does not run: `appstart`,
+   `initialize`.
 10. **`Class_Globals` rules.** In `Class_Globals`: a `Dim` with a Sub's name;
     a statement such as `Log("cg")`; a `For` over a variable declared with
     `Dim`: which build, and when does the `Log` print relative to the
     `Initialize` body?
     Probes `level1/class_globals_sub_name`, `level1/class_globals_statement`,
     `level1/class_globals_for`.
+    Run 25: `class_globals_sub_name`: refused, "Variable name cannot be the
+    same as a sub name (value)." (a negative test);
+    `class_globals_statement`: the statement runs, before `Initialize`'s
+    body: `cg`, `initialize`; `class_globals_for`: the loop runs before
+    `Initialize`'s body: `6`.
 11. **Properties.** With `getText`/`setText`, does `c.Text = "a"` then
     `Log(c.Text)` print `a`? With only `getText`, is `c.Text = "a"`
     refused? With `GetText` (capital `G`), is `c.Text` refused? Is a
@@ -616,6 +771,13 @@ terminates.
     `level1/class_property_readonly_write`,
     `level1/class_property_uppercase_get`,
     `level1/class_property_field_collision`.
+    Run 25: `class_property_read_write`: the assignment calls `setText` and
+    the read `getText`: `a`; `class_property_readonly_write`: refused,
+    "Property: _text is readonly." (a negative test);
+    `class_property_uppercase_get`: refused, "Unknown member: text": only
+    the lower-case `get`/`set` prefixes make a property (a negative test);
+    `class_property_field_collision`: the field wins over the getter:
+    `field`.
 12. **Before `Initialize`.** On `Dim p As Person`, without `Initialize`:
     what do `p.IsInitialized`, `Log(p.Name)` (a public `Class_Globals`
     variable declared `= "x"`) and a call `p.Hello` (which logs) print, or
@@ -623,21 +785,37 @@ terminates.
     Probes `level1/class_before_initialize_flag`,
     `level1/class_before_initialize_field`,
     `level1/class_before_initialize_sub`.
+    Run 25: `class_before_initialize_flag`: `false`;
+    `class_before_initialize_field`: a String field reads empty, not its
+    declared value: a blank line; `class_before_initialize_sub`: the Sub
+    runs: `hello`.
 13. **`Initialize` twice.** `Class_Globals` has `Public N As Int = 1`; the
     program sets `p.N = 5`, calls `p.Initialize` again, and logs `p.N`: `1`
     (Class_Globals ran again) or `5`?
     Probe `level1/class_initialize_twice`.
+    Run 25: `class_initialize_twice`: `Class_Globals` runs again: `1`.
 14. **`Me` in code modules.** Does B4J build `Log(Me)` in Main's `AppStart`
     and in a Sub of Module2, and what do they print? Does
     `CallSub(Me, "F")` in Module2 call Module2's `F`?
     Probes `level1/me_in_main`, `level1/me_in_code_module`,
     `level1/me_callsub_code_module`.
+    Run 25: `me_in_main`: `Me` is the module's Java class: `class
+    b4j.example.main`; `me_in_code_module`: `Me` is the module's Java class:
+    `class b4j.example.module2`; `me_callsub_code_module`: the call
+    dispatches to Module2: `module2 f`.
 15. **Printing an instance.** A class with three public and one private
     `Class_Globals` variables: what do `Log(p)`, `Log("" & p)` and
     `Log(GetType(p))` print, before and after `Initialize` (field names,
     case, order, line breaks)?
     Probes `level1/class_log_instance`, `level1/class_string_instance`,
     `level1/class_get_type`.
+    Run 25: `class_log_instance`: before `Initialize`, `[zebra=0, apple=,
+    middle=false`, a line break, `, hidden=0, main=null]`; after it the same
+    with `7`, `x`, `true` and `9`. Fields print lower-cased, in declaration
+    order, private ones included, followed by `main`;
+    `class_string_instance`: the same text as `Log`
+    (`level1/class_log_instance`), before and after `Initialize`;
+    `class_get_type`: `b4j.example.person`, before and after `Initialize`.
 16. **Identity and `Me`.** `p2 = p`, then `Log(p2 = p)`, `Log(p = q)` for
     another instance, `Log(p = Null)` on an uninitialised `p`; inside the
     class, `Log(Me = Other)` where `Other` is the instance passed in, and
@@ -646,15 +824,25 @@ terminates.
     Probes `level1/class_equal_alias`, `level1/class_equal_distinct`,
     `level1/class_equal_null`, `level1/class_me_identity`,
     `level1/class_me_field`.
+    Run 25: `class_equal_alias`: `true`; `class_equal_distinct`: `false`:
+    `=` compares identity; `class_equal_null`: an uninitialised instance is
+    not Null: `false`; `class_me_identity`: refused, "Missing parameter."
+    (still open; probe `level1/class_me_identity_object` for the next run);
+    `class_me_field`: refused, "Unknown type: Object": `Me` is an Object (a
+    negative test).
 17. **Instances in other modules.** Module2's `Process_Globals` declares
     `Public P As Person`; Main initialises `Module2.P` and calls
     `Module2.P.Hello`: does it build and print? Does `Log(Module2.P.N)` read
     the instance's variable?
     Probes `level1/module_instance_call`, `level1/module_instance_field`.
+    Run 25: `module_instance_call`: both qualified calls build: `hello`;
+    `module_instance_field`: `Module2.P` reaches the field: `7`.
 18. **A class's events.** A class creates a `Timer` in `Initialize` with
     its own `Timer1_Tick` Sub, and Main also has a `Timer1_Tick`: which Sub
     runs (each logs its module)?
     Probe `level1/class_timer_target`.
+    Run 25: `class_timer_target`: the event goes to the instance: `person
+    tick`.
 
 ### Events
 
@@ -663,23 +851,39 @@ terminates.
     timer stops it), then logs `end`: does B4J refuse it, print `end`, or
     end with an error (which kind, which exit code)?
     Probe `level1/timer_missing_tick`.
+    Run 25: `timer_missing_tick`: builds, and ends at the first tick on an
+    uncaught `java.lang.RuntimeException` ("Sub timer1_tick was not
+    found."), with no stdout.
 20. **Event Sub signature.** `Sub Timer1_Tick (X As Int)`: refused, or an
     error at the first tick (which kind)?
     Probe `level1/timer_bad_tick_signature`.
+    Run 25: `timer_bad_tick_signature`: builds, and ends at the first tick
+    on an uncaught `java.lang.RuntimeException` ("Sub timer1_tick signature
+    does not match expected signature."), with no stdout.
 21. **`#Event` lines.** A class with `#Event: Done (V As Int)` that raises
     `Done` with `CallSub2`: does the output differ from the same class
     without the line? Is `#Event` with no matching Sub refused?
     Probes `level1/event_declared_callback`,
     `level1/event_undeclared_callback`, `level1/event_declaration_no_handler`.
+    Run 25: `event_declared_callback`: CallSub2 reaches the receiver: `done:
+    7`, `after`; `event_undeclared_callback`: CallSub2 reaches the receiver
+    without `#Event` too: `done: 7`, `after`;
+    `event_declaration_no_handler`: builds: `initialized`.
 22. **Sender.** In a `Timer1_Tick`, `Log(Sender = Timer1)`; then after a
     `CallSub(Me, "G")`, `Log(Sender = Null)`; in a Sub called directly from
     the tick, `Log(Sender = Timer1)`; and in `AppStart`, `Log(Sender = Null)`:
     what does each print, and which does B4J refuse?
     Probes `level1/sender_timer_tick`, `level1/sender_after_callsub`,
     `level1/sender_in_direct_sub`, `level1/sender_in_appstart`.
+    Run 25: `sender_timer_tick`: `Sender` is Timer1: `true`;
+    `sender_after_callsub`: `nested`, then `true`: `Sender` is Null after
+    the nested CallSub; `sender_in_direct_sub`: a Sub called directly from
+    the Tick sees Timer1: `true`; `sender_in_appstart`: `Sender` is Null:
+    `true`.
 23. **Sender after Sleep.** In a tick Sub, `Sleep(0)`, then
     `Log(Sender = Null)`: refused, `true`, or `false`?
     Probe `level1/sender_after_sleep`.
+    Run 25: `sender_after_sleep`: `Sender` is Null after `Sleep`: `true`.
 24. **Message loop order.** `CallSubDelayed(Me, "A")`, then
     `StopMessageLoop`, then `CallSubDelayed(Me, "B")`, then
     `StartMessageLoop` and `Log("after")`: is the output `A`, `after` (B
@@ -687,6 +891,9 @@ terminates.
     posted, does `StartMessageLoop` return at once?
     Probes `level1/message_loop_stop_between_posts`,
     `level1/message_loop_stop_before_posts`.
+    Run 25: `message_loop_stop_between_posts`: the stop is queued between
+    the posts: `A`, `after`; `message_loop_stop_before_posts`: the stop is
+    queued first: `after`.
 25. **Errors in events.** A `CallSubDelayed` Sub raises an error not
     caught; Main has `Application_Error` that logs `handled` and returns
     `False`: does the program print `handled` and continue (a later
@@ -694,6 +901,10 @@ terminates.
     code and which stdout?
     Probes `level1/event_error_with_handler`,
     `level1/event_error_without_handler`.
+    Run 25: `event_error_with_handler`: the handler runs and the loop goes
+    on: `handled`, `next`; `event_error_without_handler`: the program ends
+    on an uncaught `java.lang.RuntimeException` wrapping the
+    `ArithmeticException`, with no stdout (`next` never prints).
 
 ### Resumable subs
 
@@ -704,20 +915,36 @@ terminates.
     and a second `Wait For (rs)` on it print or raise?
     Probes `level1/resumable_as_int`, `level1/resumable_immediate_complete`,
     `level1/resumable_completed_flag`, `level1/resumable_second_wait`.
+    Run 25: `resumable_as_int`: refused, "Resumable subs return type must be
+    ResumableSub (or none)." (a negative test);
+    `resumable_immediate_complete`: the waiter receives the queued
+    completion: `3`; `resumable_completed_flag`: `Completed` changes when
+    the loop processes the return: `false`, `true`; `resumable_second_wait`:
+    `first: 3`, then `true`, `finished`: the second wait raises the
+    already-completed error.
 27. **Errors after a pause.** A Sub called before `StartMessageLoop` does
     `Sleep(0)`, then raises an error; `AppStart` has a `Try` around
     `StartMessageLoop` that logs `caught`: is `caught` printed, or does the
     program end with an error (which exit code)?
     Probe `level1/resumable_error_after_pause`.
+    Run 25: `resumable_error_after_pause`: AppStart catches the resumed
+    error: `caught`, `after`.
 28. **Try around Sleep.** `Try`, `Sleep(0)`, an error, `Catch`,
     `Log("caught")`, `End Try`: refused, or does it print `caught`?
     Probe `level1/resumable_try_sleep`.
+    Run 25: `resumable_try_sleep`: the `Try` survives the pause: `caught`.
 29. **Wait For parameters.** `Wait For E (V As Int)` resumed by
     `CallSub2(Me, "E", "5")` and by `CallSub2(Me, "E", 5.5)`: what is `V`,
     or which error kind? Does `CallSub2(Me, "e", 5)` (another case) resume
     it, and is the Sub `E` (if there is one) not called?
     Probes `level1/wait_for_string_argument`,
     `level1/wait_for_double_argument`, `level1/wait_for_event_case`.
+    Run 25: `wait_for_string_argument`: no conversion: `caught` with the
+    class-cast predicate `true` (the others `false`), then `after`;
+    `wait_for_double_argument`: no conversion: `caught` with the class-cast
+    predicate `true` (the others `false`), then `after`;
+    `wait_for_event_case`: the differently cased call resumes the wait,
+    which takes precedence over the regular Sub: `wait: 5`, `after`.
 
 ### CallSub and SubExists
 
@@ -728,6 +955,10 @@ terminates.
     Probes `level1/module_component_callsub`,
     `level1/module_component_subexists`, `level1/module_component_delayed`,
     `level1/module_component_log`.
+    Run 25: `module_component_callsub`: dispatch succeeds: `module2 f`, `7`;
+    `module_component_subexists`: the module's Subs are searched: `true`,
+    `false`; `module_component_delayed`: the queued call dispatches:
+    `module2 f`, `finish`; `module_component_log`: `null`.
 31. **Missing and private Subs.** `CallSub(p, "Missing")` on an initialised
     instance inside `Try` (logs `caught` and whether the message contains
     `was not found`); `CallSub(p, "Missing")` on an uninitialised one (logs
@@ -736,17 +967,26 @@ terminates.
     Probes `level1/callsub_missing_initialized`,
     `level1/callsub_missing_uninitialized`, `level1/callsub_private_instance`,
     `level1/callsub_missing_module`.
+    Run 25: `callsub_missing_initialized`: raises the missing-Sub error:
+    `caught`, `true`; `callsub_missing_uninitialized`: returns Null: `true`;
+    `callsub_private_instance`: reaches the private Sub: `private`, `false`;
+    `callsub_missing_module`: returns Null: `true`.
 32. **Errors in a called Sub.** `Try`, `CallSub(Me, "Boom")` where `Boom`
     divides by zero with `Mod`, `Catch`, `Log("caught")`, then
     `Log("after")`, in `AppStart`: are both lines printed, or does the
     program end with exit code 1? The same from a `CallSubDelayed` Sub,
     inside the loop.
     Probes `level1/callsub_error_appstart`, `level1/callsub_error_in_event`.
+    Run 25: `callsub_error_appstart`: AppStart catches it: `caught`,
+    `after`; `callsub_error_in_event`: the delayed Sub catches it: `caught`,
+    `after`.
 33. **CallSubDelayed on an uninitialised instance.** `Try`,
     `CallSubDelayed(p, "Hello")` with `p` not initialised, `Catch`,
     `Log(LastException.Message.Contains("NullPointerException"))`: what is
     printed?
     Probe `level1/callsub_delayed_uninitialized`.
+    Run 25: `callsub_delayed_uninitialized`: a null-pointer error: `caught`,
+    `true`.
 
 ### Found in review
 
@@ -762,6 +1002,12 @@ terminates.
     before `A`. Which call raises, and which waits resume, in what order?
     Probes `level1/wait_for_unfiltered_first`,
     `level1/wait_for_filtered_first`.
+    Run 25: `wait_for_unfiltered_first`: `A registered`, then `B caught`
+    with the null-pointer predicate `true`, then `A: 1`, `finished`: B's
+    filtered `Wait For (x)`, registered after A's unfiltered one, raises a
+    NullPointerException, and A gets the class's event;
+    `wait_for_filtered_first`: `B registered`, `A registered`, `B: 1`, `A:
+    2`, `finished`: each wait gets its own event.
 35. **CallSub and SubExists on objects that are not instances.**
     `Dim o As Object`, then, each inside `Try`/`Catch`:
     `Log(SubExists(o, "F"))`, `CallSub(o, "F")`, the same on a `List` and on
@@ -774,6 +1020,16 @@ terminates.
     `level1/subexists_list`, `level1/callsub_list`,
     `level1/subexists_unknown_module`, `level1/callsub_unknown_module`,
     `level1/subexists_boxed_instance`, `level1/callsub_boxed_instance`.
+    Run 25: `subexists_plain_object`: raises a class-cast error: `caught`,
+    `true`, `false`; `callsub_plain_object`: raises a class-cast error:
+    `caught`, `true`, `false`; `subexists_list`: raises a class-cast error:
+    `caught`, `true`, `false`; `callsub_list`: raises a class-cast error:
+    `caught`, `true`, `false`; `subexists_unknown_module`: raises a
+    class-not-found error: `caught`, `false`, `true`;
+    `callsub_unknown_module`: raises a class-not-found error: `caught`,
+    `false`, `true`; `subexists_boxed_instance`: finds Person's `F`: `true`;
+    `callsub_boxed_instance`: dispatches to the instance: `instance f`,
+    `false`.
 
 ## jCore references
 

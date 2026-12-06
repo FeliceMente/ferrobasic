@@ -6,6 +6,8 @@ Sub AppStart (Args() As String)
     ' docs/compatibility-testing.md, "Machine-dependent values"), reach DateTime?
     ' If it does: offset=0, july=0 (no DST in UTC), hour=0, then 01/01/1970 00:00:00
     ' from the default patterns. Another zone prints its offsets and local time instead.
+    ' Recording run 25 (B4J 10.70): offset=0, july=0, hour=0, 01/01/1970
+    ' 00:00:00.
     ' FerroBASIC refuses this program today. See docs/open-questions.md, Level 1 library.
     Log("offset=" & DateTime.TimeZoneOffset)
     ' 2026-07-01T00:00:00Z.

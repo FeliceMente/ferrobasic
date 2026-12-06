@@ -6,6 +6,8 @@ Sub AppStart (Args() As String)
     ' Prints true if F is found or false if it is absent. A raised error
     ' prints caught and predicates for class-cast and class-not-found
     ' errors. A build refusal gives the diagnostic.
+    ' Recording run 25 (B4J 10.70): raises a class-cast error: caught,
+    ' true, false.
     ' FerroBASIC rejects this program.
     ' See docs/open-questions.md, Level 1.
     Dim o As List

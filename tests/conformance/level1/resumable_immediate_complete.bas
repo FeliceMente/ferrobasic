@@ -7,6 +7,8 @@ Sub AppStart (Args() As String)
     ' Prints 3 if the first waiter receives the queued completion. The FIFO
     ' fallback prints no completion if the wait has not resumed. A build
     ' refusal or early error gives a different outcome.
+    ' Recording run 25 (B4J 10.70): the waiter receives the queued
+    ' completion: 3.
     ' FerroBASIC rejects this program.
     ' See docs/open-questions.md, Level 1.
     Observe

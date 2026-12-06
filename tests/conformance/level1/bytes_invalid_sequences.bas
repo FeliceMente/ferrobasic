@@ -5,6 +5,8 @@ Sub AppStart (Args() As String)
     ' L1L2: How does the recording JDK decode malformed UTF-8 and unmappable US-ASCII?
     ' Replacement prints utf8=65533,40 and ascii=65533; dropping prints utf8=40 and ascii=;
     ' errors print utf8=error or ascii=error. Other policies print their UTF-16 units.
+    ' Recording run 25 (B4J 10.70): utf8=65533,40 and ascii=65533,
+    ' replacement.
     ' FerroBASIC refuses this program today. See docs/open-questions.md, Level 1 library.
     Dim U() As Byte = Array As Byte(-61, 40)
     Dim A() As Byte = Array As Byte(-1)

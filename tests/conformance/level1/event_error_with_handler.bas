@@ -7,6 +7,8 @@ Sub AppStart (Args() As String)
     ' Prints handled then next if the handler runs and suppresses the error.
     ' Prints next if the loop proceeds without the handler; an early exit
     ' leaves it out and the recorder reports the program ending.
+    ' Recording run 25 (B4J 10.70): the handler runs and the loop goes
+    ' on: handled, next.
     ' FerroBASIC rejects this program.
     ' See docs/open-questions.md, Level 1.
     CallSubDelayed(Me, "Boom")

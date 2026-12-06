@@ -175,8 +175,10 @@ Checked bit for bit against OpenJDK 21.0.12 (fixtures in
   `LinkedHashMap`'s iterator, which checks its `modCount` on each `next()`:
   replacing a value does not change it. FerroBASIC counts the same
   changes (`OrderedMap::mod_count`); `Clear` counts in Java's `HashMap`
-  too (**source**: [`HashMap.clear`](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/util/HashMap.java)), to confirm with
-  `map_keys_clear_in_for_each`.
+  too (**source**: [`HashMap.clear`](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/util/HashMap.java);
+  **recorded**, run 25: `map_keys_clear_in_for_each`), and an addition at
+  the last item ends the loop, as no item follows (**recorded**, run 25:
+  `map_keys_add_at_last_in_for_each`).
 
 ### List (source)
 
@@ -242,8 +244,11 @@ tests):
   `SubString2` goes through `checkBoundsBeginEnd` ("begin 3, end 99,
   length 12") (**source**: [String](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/String.java),
   [StringLatin1](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/StringLatin1.java));
-  probe `level0/exception_message_index` records both through
-  `LastException.Message`. Case mapping is the open question on
+  probe `level0/exception_message_index` records them through
+  `LastException.Message`: the array, `List.Get` and `CharAt` texts are
+  the JDK's, but B4J's `SubString2` text has none of `begin 3,`,
+  `, end 99,` or `, length 12` (recording run 25, imported with the change
+  that classifies it). Case mapping is the open question on
   locales. FerroBASIC uses Unicode default casing (`"Straße".ToUpperCase`
   is `STRASSE`).
 - `EqualsIgnoreCase`, `SortCaseInsensitive` and `SortTypeCaseInsensitive`
@@ -410,8 +415,8 @@ Checked on OpenJDK 21 (the `math_builtins`, `bit_functions`,
   [forInputString](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/java/lang/NumberFormatException.java),
   while `Double.parseDouble` of an empty String reports `empty String`
   (**source**: [readJavaFormatString](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/java.base/share/classes/jdk/internal/math/FloatingDecimal.java));
-  probe `level0/exception_message_number_format` records both through
-  `LastException.Message`. Direct String-to-Long still uses Double parsing
+  `level0/exception_message_number_format` records both through
+  `LastException.Message` (**recorded**, run 25). Direct String-to-Long still uses Double parsing
   and narrowing.
 - [`BA.ObjectToBoolean` and `ObjectToChar`](https://github.com/AnywhereSoftware/B4J/blob/e26e645a611dd24c2034fbbeaf11ba26b70dee8b/jCore/src/anywheresoftware/b4a/BA.java#L451-L462)
   preserve Boolean / Character values; otherwise Boolean parses
@@ -599,8 +604,16 @@ cast does and the forum reported (**recorded**: `double_to_int_assign`).
   `process_globals_for_each_untyped_undeclared`); over a Type's name it
   also declares an Object variable whose final value is visible to
   AppStart (**recorded**, run 21:
-  `process_globals_for_each_untyped_named_like_type`, prints 6). A read or an
-  assignment there before a `Dim … As Object` builds too, the read giving
+  `process_globals_for_each_untyped_named_like_type`, prints 6), but not
+  over `Long`: "long is not a valid identifier." (**recorded**, run 25:
+  `process_globals_for_each_untyped_named_like_builtin_type`, negative
+  test), nor after a read of `Long` there, refused at the read with the
+  same words (**recorded**, run 25:
+  `process_globals_for_each_untyped_named_like_builtin_type_read_before`,
+  negative test). The other built-in types' names are **open** (pending:
+  `process_globals_for_each_untyped_named_like_builtin_type_int`,
+  `_string`, `_map`). A read or
+  an assignment there before a `Dim … As Object` builds too, the read giving
   `Null` (**recorded**: `process_globals_read_before_dim_object`,
   `process_globals_assign_before_dim_object`). It builds over a parameter `Object`
   and over a module variable `Object` that a loop of `Process_Globals`
@@ -891,8 +904,16 @@ Implemented as recorded with B4J 10.70 (run 12,
   select' is missing." at `End Sub`); the other seven get past the `Dim` and
   are refused at the read `Log(X + 1)` ("Missing parameter.", or "Syntax
   error." for `Private` and `Public`).
-- **open**: whether a `Dim` alone of those seven builds, and the remaining
-  keywords and positions ([open-questions.md](../open-questions.md#language)).
+- A `Dim` alone of `Private` or `Public`, never read, does not build
+  either: B4J's generated Java fails ("javac: cannot find symbol")
+  (**recorded**, run 25: `keyword_name_private_dim_only`,
+  `keyword_name_public_dim_only`, negative tests).
+- A `Dim` alone of `Case`, `Continue`, `Else`, `Exit` or `Return` builds
+  (**recorded**, run 25: `keyword_name_case_dim_only` and the others print
+  `declared`); FerroBASIC refuses them until the change that implements
+  it.
+- **open**: the remaining keywords and positions
+  ([open-questions.md](../open-questions.md#language)).
 
 ### Types (docs)
 

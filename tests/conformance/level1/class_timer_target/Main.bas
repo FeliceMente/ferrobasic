@@ -10,6 +10,8 @@ Sub AppStart (Args() As String)
     ' the message loop. The watchdog prints no tick and stops the loop
     ' if neither handler runs before its longer interval expires. A
     ' scheduler stall can hide a late tick.
+    ' Recording run 25 (B4J 10.70): the event goes to the instance:
+    ' person tick.
     ' FerroBASIC does not build several modules yet; the harnesses count
     ' this test as pending.
     ' See docs/open-questions.md, Level 1.
