@@ -6,8 +6,8 @@ Sub Process_Globals
     ' read before such a loop over an ordinary name sees it as Null
     ' (process_globals_for_each_untyped_read_before). before=[null], then 6,
     ' if the read sees the variable too; otherwise a build refusal.
-    ' See docs/open-questions.md.
-    ' FerroBASIC meanwhile refuses this program.
+    ' Recording run 25: it builds, and prints the first answer.
+    ' FerroBASIC prints the same.
     Type Point (X As Int)
     Log("before=[" & Point & "]")
     For Each Point In Array As Int(5, 6)

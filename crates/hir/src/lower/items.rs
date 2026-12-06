@@ -559,8 +559,11 @@ impl Lowerer {
     /// there, which declares a `String` (recording run 24:
     /// `process_globals_for_each_untyped_assign_before`), and, not recorded,
     /// over the name of a Sub, a built-in or `Bit`, after a read of a
-    /// `Type`'s or a built-in type's name, and with a `For … As` over it
-    /// there. Over a built-in type's name it is refused here.
+    /// built-in type's name, and with a `For … As` over it there. Over a
+    /// built-in type's name it is refused here. After a read of a `Type`'s
+    /// name it declares the variable, which the read sees as `Null`
+    /// (recording run 25:
+    /// `process_globals_for_each_untyped_named_like_type_read_before`).
     fn declare_untyped_loop_globals(&mut self, sub: &SyntaxNode) {
         // Names assigned before a loop, or a type's name read before one.
         let mut before = HashSet::new();
@@ -572,22 +575,44 @@ impl Lowerer {
         let mut builtin_reads = HashMap::new();
         let mut blocked = HashSet::new();
         let mut typed_counters = HashSet::new();
+        let mut assigns = Vec::new();
+        let mut read = HashSet::new();
+        let mut looped = HashSet::new();
+        let mut assigned = HashSet::new();
         for found in in_source_order(sub, true) {
+            match &found {
+                Found::Use(node) => {
+                    read.insert(key(&name_of(node)));
+                }
+                Found::Loop { name, .. } => {
+                    looped.insert(key(&name_of(name)));
+                }
+                _ => {}
+            }
             match found {
                 Found::Assign(node) => {
-                    before.insert(key(&name_of(&node)));
-                    blocked.insert(key(&name_of(&node)));
-                }
-                Found::Use(node)
-                    if self.records.contains_key(&key(&name_of(&node)))
-                        || builtin_type(&name_of(&node)).is_some() =>
-                {
                     let k = key(&name_of(&node));
-                    if builtin_type(&name_of(&node)).is_some() {
-                        builtin_reads.entry(k.clone()).or_insert(node);
-                    } else {
-                        blocked.insert(k.clone());
+                    if read.contains(&k) && !before.contains(&k) {
+                        self.read_before_assigned.insert(k.clone());
                     }
+                    // Only the first assignment of a name may declare it.
+                    // After a loop over the name, what it declares is not
+                    // recorded: it declares nothing.
+                    if !assigned.insert(k.clone()) {
+                        self.later_assignments.insert(range(&node));
+                    } else if !looped.contains(&k) {
+                        assigns.push(node);
+                    }
+                    before.insert(k.clone());
+                    blocked.insert(k);
+                }
+                // A read of a `Type`'s name before the loop sees the
+                // variable it declares, as `Null` (recording run 25:
+                // `process_globals_for_each_untyped_named_like_type_read_before`);
+                // one of a built-in type's name is not recorded.
+                Found::Use(node) if builtin_type(&name_of(&node)).is_some() => {
+                    let k = key(&name_of(&node));
+                    builtin_reads.entry(k.clone()).or_insert(node);
                     before.insert(k);
                 }
                 Found::Loop {
@@ -648,6 +673,32 @@ impl Lowerer {
             {
                 self.declare_global(text, Ty::Object, range(&name), Origin::UntypedForEach);
             }
+        }
+        self.declare_assigned_globals(&assigns);
+    }
+
+    /// An assignment of an integer literal in `Process_Globals` to a name
+    /// nothing else there declares declares a module `String`, as in a Sub
+    /// (recording run 25: `process_globals_undeclared_assign`, `after=9`,
+    /// `type=java.lang.String`). Another value is not recorded: the
+    /// assignment is refused as not known yet when it is lowered, as is one
+    /// after a read of the name there, a later assignment after a first one
+    /// that declares nothing, and one to a built-in name (`builtin_name`:
+    /// `Long`, `Bit`, `IIf`, `Array` …), which no recording settles. `assigns` holds the first
+    /// assignment of each name.
+    fn declare_assigned_globals(&mut self, assigns: &[SyntaxNode]) {
+        for target in assigns {
+            let text = name_of(target);
+            if self.globals.contains_key(&key(&text))
+                || self.read_before_assigned.contains(&key(&text))
+                || !self.plain_name(&text)
+                || builtin_name(&text)
+                || target.kind() != NAME_REF
+                || !assigned_integer_literal(target)
+            {
+                continue;
+            }
+            self.declare_global(text, Ty::String, range(target), Origin::Assignment);
         }
     }
 
@@ -851,4 +902,15 @@ impl Lowerer {
             })
             .collect()
     }
+}
+
+/// Whether the assignment whose target is `target` assigns an integer
+/// literal, such as `u = 9`.
+fn assigned_integer_literal(target: &SyntaxNode) -> bool {
+    let Some(stmt) = target.parent().filter(|s| s.kind() == ASSIGN_STMT) else {
+        return false;
+    };
+    exprs(&stmt).get(1).is_some_and(|value| {
+        value.kind() == LITERAL && tokens(value).next().is_some_and(|t| t.kind() == INT)
+    })
 }

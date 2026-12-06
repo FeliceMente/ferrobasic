@@ -232,23 +232,23 @@ file: its expected stdout, derived by hand from the sources in
 
 [Run 25](research/recording-run-25.md) (2026-12-06) recorded 223 tests:
 the 97 negative and 6 deviation tests, and 120 probes (18 Level 0, 93
-Level 1, 9 Level 2). Both conformance targets report **475 tests, 364
-passing, 9 documented deviations, 0 failures, 102 pending and 0 passes
+Level 1, 9 Level 2). Both conformance targets report **476 tests, 366
+passing, 9 documented deviations, 0 failures, 101 pending and 0 passes
 against provisional output**. Passes include negative tests rejected as
 expected. By level:
 
 | Level | pass | fail | deviation | pending |
 | --- | ---: | ---: | ---: | ---: |
-| 0 | 352 | 0 | 9 | 10 |
+| 0 | 354 | 0 | 9 | 9 |
 | 1 | 11 | 0 | 0 | 84 |
 | 2 | 1 | 0 | 0 | 8 |
 
 Of the 120 probes, 17 were refused: 16 are negative tests, and
 `level1/class_me_identity` stays pending, with new probe
-`level1/class_me_identity_object` for the next run. 2 Level 0
-pending tests are recorded, and each is imported with the change that
-makes FerroBASIC pass it, or with the deviation that documents it. Nine
-more probes wait for the next run: `level1/class_missing_initialize_call`,
+`level1/class_me_identity_object` for the next run. Every recorded
+Level 0 test is imported, with the change that makes FerroBASIC pass it
+or the deviation that documents it. Ten more probes wait for the next run: `level1/class_missing_initialize_call`,
+`level0/process_globals_undeclared_read_before_assign`,
 `level0/exception_message_substring`, three over the names of
 built-in types (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
 `_string` and `_map`) and four over the `Dim` shapes of a local named

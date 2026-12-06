@@ -77,6 +77,12 @@ struct Lowerer {
     /// Reads of `Process_Globals` already refused with an error for the
     /// loop after them (`refuse_loop_named_like_builtin_type`).
     refused_reads: HashSet<TextRange>,
+    /// The names `Process_Globals` reads before its first assignment of
+    /// them, which then declares nothing (`declare_assigned_globals`).
+    read_before_assigned: HashSet<String>,
+    /// The assignments of `Process_Globals` after the first of their name,
+    /// which declare nothing (`declare_assigned_globals`).
+    later_assignments: HashSet<TextRange>,
     /// What declared each module variable first.
     global_origins: HashMap<String, Origin>,
     /// The loops of the Sub being lowered (`Process_Globals` included) over
@@ -587,4 +593,16 @@ fn error_expr(range: TextRange) -> Expr {
         ty: Ty::Error,
         range,
     }
+}
+
+/// Whether `text` is a built-in name that is not in the built-in table:
+/// a built-in type, `Bit`, `IIf`, `Array` or a name of a later level. No
+/// recording shows an assignment in `Process_Globals` declaring a variable
+/// of such a name, which would then hide the built-in.
+fn builtin_name(text: &str) -> bool {
+    builtin_type(text).is_some()
+        || ["Bit", "IIf", "Array"]
+            .iter()
+            .any(|n| text.eq_ignore_ascii_case(n))
+        || builtins::later_level(text).is_some()
 }
