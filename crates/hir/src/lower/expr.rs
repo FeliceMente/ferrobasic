@@ -332,7 +332,19 @@ impl Lowerer {
     }
 
     fn args(&mut self, args: &[SyntaxNode], params: &[Ty], what: &str, at: TextRange) -> Vec<Expr> {
-        if args.len() != params.len() {
+        let optional = builtins::optional_parameters(what)
+            .filter(|(first, _)| (*first..params.len()).contains(&args.len()));
+        if let Some((_, names)) = optional {
+            let missing = &names[args.len() - (params.len() - names.len())..];
+            let missing: Vec<String> = missing.iter().map(|n| format!("`{n}`")).collect();
+            self.error(
+                at,
+                format!(
+                    "`{what}` without {}: leaving out an optional argument is not supported yet",
+                    missing.join(", ")
+                ),
+            );
+        } else if args.len() != params.len() {
             self.error(
                 at,
                 format!(
@@ -358,8 +370,20 @@ impl Lowerer {
         args: &[SyntaxNode],
         at: TextRange,
     ) -> Expr {
-        let params: Vec<Ty> = sig.params.iter().map(|p| p.ty()).collect();
-        let args = self.args(args, &params, sig.name, at);
+        // An `Any` argument keeps its own type (`Ty::Error` is converted
+        // to nothing); only a value that is not one is refused.
+        let params: Vec<Ty> = sig
+            .params
+            .iter()
+            .map(|p| if *p == P::Any { Ty::Error } else { p.ty() })
+            .collect();
+        let mut args = self.args(args, &params, sig.name, at);
+        for (arg, p) in args.iter_mut().zip(sig.params) {
+            if *p == P::Any && matches!(arg.ty, Ty::Void | Ty::Iterable) {
+                let refused = std::mem::replace(arg, error_expr(at));
+                *arg = self.coerce(refused, &Ty::Object);
+            }
+        }
         Expr {
             kind: ExprKind::Builtin {
                 builtin: sig.id,
@@ -821,8 +845,24 @@ impl Lowerer {
             );
             return error_expr(at);
         }
-        let left = self.coerce(left, &domain);
-        let right = self.coerce(right, &domain);
+        // A wrapper compared as an Object is not converted to one, which
+        // would raise when it is uninitialised: the comparison sees it as
+        // `Null` then, as before that conversion raised (open:
+        // `level0/uninitialized_list_compare_null`).
+        let wrapper = |ty: &Ty| {
+            kind == CmpKind::Object
+                && matches!(ty, Ty::List | Ty::Map | Ty::StringBuilder | Ty::Exception)
+        };
+        let left = if wrapper(&left.ty) {
+            left
+        } else {
+            self.coerce(left, &domain)
+        };
+        let right = if wrapper(&right.ty) {
+            right
+        } else {
+            self.coerce(right, &domain)
+        };
         Expr {
             kind: ExprKind::Compare(op, kind, Box::new(left), Box::new(right)),
             ty: Boolean,

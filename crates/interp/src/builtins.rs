@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use ferro_mir::{Builtin, RecordId, Ty};
 
+use crate::charsets;
 use crate::convert::checked_store;
 use crate::machine::{Machine, Signal, as_array, int_of};
 use crate::number::{JavaRandom, number_format, parse_java_double};
@@ -33,6 +34,52 @@ fn bool_arg(v: &Value) -> Result<bool, Exc> {
     match v {
         Value::Bool(b) => Ok(*b),
         _ => Err(Exc::internal("expected a Boolean")),
+    }
+}
+
+/// The items of an array argument; a null array raises
+/// `NullPointerException`, as its `length` does.
+fn array_items(v: &Value) -> Result<Vec<Value>, Exc> {
+    match v {
+        Value::Array(a) => Ok(a.items.borrow().clone()),
+        Value::Null => Err(Exc::bare(NULL_POINTER)),
+        _ => Err(Exc::internal("expected an array")),
+    }
+}
+
+/// `String.checkBoundsOffCount` (`Preconditions.checkFromIndexSize`), with
+/// JDK 19's message.
+fn check_from_index_size(
+    offset: i32,
+    count: i32,
+    length: usize,
+) -> Result<std::ops::Range<usize>, Exc> {
+    let len = length as i64;
+    let (o, c) = (offset as i64, count as i64);
+    if o < 0 || c < 0 || o > len - c {
+        return Err(Exc::new(
+            STRING_INDEX_OUT_OF_BOUNDS,
+            format!("Range [{offset}, {offset} + {count}) out of bounds for length {length}"),
+        ));
+    }
+    Ok(o as usize..(o + c) as usize)
+}
+
+/// jCore's `Common.NotInitialized`: true for `Null`; for a wrapper
+/// (`List`, `Map`, `StringBuilder`, `Exception`), whether it wraps
+/// nothing; for a `Type` record, its `IsInitialized` field negated
+/// (recorded: `level1/initialized_record`); any other object is
+/// initialized, having no `IsInitialized` member (arrays, recorded:
+/// `level1/initialized_array`; Strings, numbers, Lists held in an Object).
+fn not_initialized(v: &Value) -> bool {
+    match v {
+        Value::Null => true,
+        Value::List(w) => w.borrow().is_none(),
+        Value::Map(w) => w.borrow().is_none(),
+        Value::Sb(w) => w.borrow().is_none(),
+        Value::Exc(e) => e.is_none(),
+        Value::Record(r) => !r.initialized.get(),
+        _ => false,
     }
 }
 
@@ -413,6 +460,43 @@ impl Machine<'_, '_> {
                 Some(name) => Ok(Value::str(&name)),
                 None => Err(Exc::bare(NULL_POINTER).into()),
             },
+            // `new String(Data, StartOffset, Length == -1 ? Data.length :
+            // Length, CharSet)`: the whole array's length, whatever the
+            // offset (recorded: `level1/bytes_length_rest`); the charset is
+            // looked up before the bounds are checked.
+            BytesToString => {
+                let data = array_items(a(0)?)?;
+                let (offset, length) = (n(1)?, n(2)?);
+                let length = if length == -1 {
+                    data.len() as i32
+                } else {
+                    length
+                };
+                let charset = charsets::lookup(&to_rust(str_arg(a(3)?)?))?;
+                let range = check_from_index_size(offset, length, data.len())?;
+                let bytes: Vec<i8> = data[range]
+                    .iter()
+                    .map(|v| match v {
+                        Value::Byte(b) => *b,
+                        _ => 0,
+                    })
+                    .collect();
+                Ok(text(charsets::decode(charset, &bytes)))
+            }
+            // `new String(Chars, StartOffset, Length)`: UTF-16 units copied.
+            CharsToString => {
+                let data = array_items(a(0)?)?;
+                let range = check_from_index_size(n(1)?, n(2)?, data.len())?;
+                let mut out = Vec::new();
+                try_grow_text(&mut out, range.len())?;
+                out.extend(data[range].iter().map(|v| match v {
+                    Value::Char(c) => *c,
+                    _ => 0,
+                }));
+                Ok(text(out))
+            }
+            Initialized => Ok(Value::Bool(!not_initialized(a(0)?))),
+            NotInitialized => Ok(Value::Bool(not_initialized(a(0)?))),
 
             BitAnd => Ok(Value::Int(n(0)? & n(1)?)),
             BitOr => Ok(Value::Int(n(0)? | n(1)?)),

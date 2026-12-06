@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use ferro_syntax::{NodeOrToken, SyntaxKind, SyntaxKind::*, SyntaxNode, SyntaxToken, TextRange};
 
 use crate::Diagnostic;
-use crate::builtins::{self, Owner, Signature};
+use crate::builtins::{self, Owner, P, Signature};
 use crate::hir::*;
 use crate::ty::{RecordId, Ty, builtin_type, can_convert};
 

@@ -16,6 +16,7 @@ use ferro_mir::{Program, TextRange, Ty};
 
 mod builtins;
 mod case_mapping;
+mod charsets;
 mod convert;
 mod java_words;
 mod machine;

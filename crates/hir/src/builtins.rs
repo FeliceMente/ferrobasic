@@ -40,6 +40,12 @@ pub enum P {
     Exc,
     Iter,
     Bytes,
+    Chars,
+    /// Any value, passed as it is: a wrapper (`List`, `Map`, …) keeps its
+    /// own state instead of being converted to `Object`, as B4J's compiler
+    /// passes it to `Initialized` and `NotInitialized` (recorded:
+    /// `level1/initialized_wrapped_object`).
+    Any,
     Void,
 }
 
@@ -60,6 +66,8 @@ impl P {
             P::Exc => Ty::Exception,
             P::Iter => Ty::Iterable,
             P::Bytes => Ty::Array(Box::new(Ty::Byte), 1),
+            P::Chars => Ty::Array(Box::new(Ty::Char), 1),
+            P::Any => Ty::Object,
             P::Void => Ty::Void,
         }
     }
@@ -142,6 +150,11 @@ builtins! {
     ExitApplication = Global "ExitApplication"() -> Void;
     ExitApplication2 = Global "ExitApplication2"(Int) -> Void;
     GetType = Global "GetType"(Obj) -> Str;
+    // Conversions and initialization checks (Level 1).
+    BytesToString = Global "BytesToString"(Bytes, Int, Int, Str) -> Str;
+    CharsToString = Global "CharsToString"(Chars, Int, Int) -> Str;
+    Initialized = Global "Initialized"(Any) -> Bool;
+    NotInitialized = Global "NotInitialized"(Any) -> Bool;
     // Bit.
     BitAnd = Bit "And"(Int, Int) -> Int;
     BitOr = Bit "Or"(Int, Int) -> Int;
@@ -242,6 +255,19 @@ pub fn lookup(owner: Owner, name: &str) -> Option<&'static Signature> {
         .find(|s| s.owner == owner && s.name.eq_ignore_ascii_case(name))
 }
 
+/// The trailing parameters of a keyword that B4J lets a call leave out
+/// (`@DefaultValue` in jCore), with the first one's index: FerroBASIC does
+/// not support optional arguments yet, so a call must give them, and one
+/// that does not gets a diagnostic that says so.
+pub fn optional_parameters(name: &str) -> Option<(usize, &'static [&'static str])> {
+    const OPTIONAL: &[(&str, usize, &[&str])] =
+        &[("BytesToString", 1, &["StartOffset", "Length", "CharSet"])];
+    OPTIONAL
+        .iter()
+        .find(|(n, _, _)| n.eq_ignore_ascii_case(name))
+        .map(|&(_, first, names)| (first, names))
+}
+
 /// The names [`later_level`] knows.
 pub fn later_level_names() -> impl Iterator<Item = &'static str> {
     LATER.iter().map(|&(name, _)| name)
@@ -281,22 +307,12 @@ const LATER: &[(&str, &str)] = &[
     ("Regex", "the Regex object (Level 1)"),
     ("Timer", "timers and events (Level 1)"),
     (
-        "BytesToString",
-        "byte and char arrays conversions (Level 1)",
-    ),
-    (
-        "CharsToString",
-        "byte and char arrays conversions (Level 1)",
-    ),
-    (
         "GetEnvironmentVariable",
         "the process environment (Level 1)",
     ),
     ("GetSystemProperty", "the process environment (Level 1)"),
     ("SetSystemProperty", "the process environment (Level 1)"),
     ("IsDevTool", "the process environment (Level 1)"),
-    ("Initialized", "initialization checks (Level 1)"),
-    ("NotInitialized", "initialization checks (Level 1)"),
     ("Density", "UI support (Level 4)"),
     ("DipToCurrent", "UI support (Level 4)"),
 ];

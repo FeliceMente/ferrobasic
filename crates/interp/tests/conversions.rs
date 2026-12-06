@@ -1,0 +1,135 @@
+//! `BytesToString`, `CharsToString`, `Initialized` and `NotInitialized`
+//! (`docs/research/level1-library.md`).
+
+mod common;
+
+use common::{app_start, run};
+
+fn output(body: &str) -> String {
+    let (stdout, outcome) = run(&app_start(body));
+    assert_eq!(outcome.error, None, "{stdout}");
+    stdout
+}
+
+#[test]
+fn bytes_to_string_decodes_a_range() {
+    let out = output(
+        r#"Dim B() As Byte = "aé€".GetBytes("UTF8")
+Log(BytesToString(B, 0, B.Length, "UTF-8"))
+Log(BytesToString(B, 1, 2, "utf8"))
+Log(BytesToString(B, 0, -1, "UTF-8"))
+Log(BytesToString(B, 1, 0, "UTF-8") & "|")"#,
+    );
+    assert_eq!(out, "aé€\né\naé€\n|\n");
+}
+
+#[test]
+fn unknown_charsets_stop() {
+    let (stdout, outcome) = run(&app_start(
+        r#"Dim B() As Byte = Array As Byte(65)
+Try
+    Log(BytesToString(B, 0, 1, "windows-1252"))
+Catch
+    Log("caught")
+End Try"#,
+    ));
+    assert_eq!(stdout, "");
+    assert_eq!(outcome.error.unwrap().kind, "ferro.NotSupportedError");
+}
+
+#[test]
+fn errors_follow_the_jdk() {
+    let out = output(
+        r#"Dim Nothing() As Byte
+Dim B() As Byte = Array As Byte(65)
+Dim O As Object = Null
+Nothing = O
+Try
+    Log(BytesToString(Nothing, 0, 1, "UTF-8"))
+Catch
+    Log(LastException.Message)
+End Try
+Try
+    Log(BytesToString(B, 0, 1, "bad name!"))
+Catch
+    Log(LastException.Message)
+End Try
+' The charset is looked up before the range is checked.
+Try
+    Log(BytesToString(B, 5, 1, "bad name!"))
+Catch
+    Log(LastException.Message)
+End Try
+Try
+    Log(BytesToString(B, -1, 1, "UTF-8"))
+Catch
+    Log(LastException.Message)
+End Try"#,
+    );
+    assert_eq!(
+        out,
+        "java.lang.NullPointerException\n\
+         java.io.UnsupportedEncodingException: bad name!\n\
+         java.io.UnsupportedEncodingException: bad name!\n\
+         java.lang.StringIndexOutOfBoundsException: Range [-1, -1 + 1) out of bounds for length 1\n"
+    );
+}
+
+#[test]
+fn chars_to_string_copies_units() {
+    let out = output(
+        r#"Dim C() As Char = Array As Char("a", "b", "c")
+Log(CharsToString(C, 1, 2))
+Log(CharsToString(C, 3, 0) & "|")
+Try
+    Log(CharsToString(C, 2, 2))
+Catch
+    Log(LastException.Message)
+End Try"#,
+    );
+    assert_eq!(
+        out,
+        "bc\n|\njava.lang.StringIndexOutOfBoundsException: Range [2, 2 + 2) out of bounds for length 3\n"
+    );
+}
+
+#[test]
+fn initialization_checks() {
+    let out = output(
+        r#"Dim L As List
+Dim M As Map
+Dim SB As StringBuilder
+Log(Initialized(L) & " " & Initialized(M) & " " & Initialized(SB))
+L.Initialize
+M.Initialize
+SB.Initialize
+Log(Initialized(L) & " " & Initialized(M) & " " & Initialized(SB))
+Dim O As Object = L
+Log(Initialized(O) & " " & NotInitialized(Null))
+Log(Initialized("") & " " & Initialized(0) & " " & Initialized(Array As Int()))"#,
+    );
+    assert_eq!(
+        out,
+        "false false false\ntrue true true\ntrue true\ntrue true true\n"
+    );
+}
+
+/// An uninitialised wrapper converted to `Object` raises, as
+/// `AbsObjectWrapper.getObject` does (recorded:
+/// `level1/initialized_wrapped_object`, `boxed=error`).
+#[test]
+fn an_uninitialised_wrapper_does_not_become_an_object() {
+    let out = output(
+        r#"Dim L As List
+Try
+    Dim O As Object = L
+    Log(O)
+Catch
+    Log(LastException.Message)
+End Try"#,
+    );
+    assert_eq!(
+        out,
+        "java.lang.RuntimeException: Object should first be initialized (List).\n"
+    );
+}

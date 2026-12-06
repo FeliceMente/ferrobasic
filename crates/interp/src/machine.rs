@@ -11,7 +11,9 @@ use ferro_mir::{
     Rvalue, StatementKind, Terminator, TextRange, Ty,
 };
 
-use crate::convert::{checked_store, class_cast, coerce, convert, default_value, to_string_from};
+use crate::convert::{
+    checked_store, class_cast, coerce, convert, default_value, to_string_from, unwrap,
+};
 use crate::number::{JavaRandom, number_format, parse_java_double};
 use crate::strings::{compare_to, to_rust};
 use crate::value::*;
@@ -317,7 +319,7 @@ impl<'p, 'w> Machine<'p, 'w> {
     /// handler sees the innermost cause; an uncaught error stops the program
     /// as it is.
     fn raise(&mut self, e: Exc, range: TextRange) -> Result<(), Stop> {
-        let catchable = e.kind != STACK_OVERFLOW && e.kind != OUT_OF_MEMORY;
+        let catchable = !matches!(e.kind, STACK_OVERFLOW | OUT_OF_MEMORY | NOT_SUPPORTED);
         while let Some(frame) = self.frames.last_mut() {
             let function = self.program.function(frame.func);
             if catchable && let Some(h) = function.blocks.get(frame.block).and_then(|b| b.handler) {
@@ -835,7 +837,13 @@ pub fn compare(
             let (a, b) = (num(l)?, num(r)?);
             Ok(ordered(op, a.total_cmp(&b)))
         }
+        // A wrapper operand is compared as the Object it holds, `Null` when
+        // it is uninitialised (the checker leaves it unconverted).
         CmpKind::Object => match op {
+            CmpOp::Eq | CmpOp::Ne if is_wrapper(l) || is_wrapper(r) => {
+                let equal = java_equals(&unwrap(l.clone()), &unwrap(r.clone()))?;
+                Ok(equal == (op == CmpOp::Eq))
+            }
             CmpOp::Eq => java_equals(l, r),
             CmpOp::Ne => Ok(!java_equals(l, r)?),
             _ => match (l, r) {
@@ -867,6 +875,16 @@ pub fn compare(
             }
         }
     }
+}
+
+/// A `List`, `Map`, `StringBuilder` or `Exception` variable's wrapper,
+/// which the checker leaves unconverted in an `Object` comparison: it is
+/// compared as the `Object` it holds, as it was when converted.
+fn is_wrapper(v: &Value) -> bool {
+    matches!(
+        v,
+        Value::List(_) | Value::Map(_) | Value::Sb(_) | Value::Exc(_)
+    )
 }
 
 /// `Common.SmartStringFormatter` for the formats that reach the MIR:
