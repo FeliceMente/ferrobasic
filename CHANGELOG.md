@@ -11,8 +11,18 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
 
 - An untyped `For Each` in `Process_Globals` over `Long` is refused with
   B4J's words, "`Long` is not a valid identifier", at the loop or at a
-  read of `Long` before it; FerroBASIC built it before. One over another built-in type's name (`Int`, `Map`, …) is
-  refused as not known yet.
+  read of `Long` before it; FerroBASIC built it before. One over another
+  built-in type's name (`Int`, `Map`, …) is refused as not known yet.
+- A class cast's `LastException.Message` gives the JDK's text, with where
+  each class is loaded: "… (X and Y are in module java.base of loader
+  'bootstrap')".
+
+### Known deviations
+
+- D9: `LastException.Message` of a null dereference and of reflection's
+  IllegalArgumentException has no JDK detail text, and `SubString2` past
+  the end gives JDK 19's `checkBoundsBeginEnd` text, which B4J's is not
+  (recorded in run 25).
 
 ### Recorded from B4J
 
@@ -24,9 +34,9 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   17 probes B4J refused are negative tests but one, whose question a
   new probe asks again. Level 0 recordings that need FerroBASIC changes
   land with them.
-- 470 conformance tests: 358 pass in the interpreter and as standalone
-  binaries, 6 are documented deviations and 106 are pending (14 Level 0,
-  84 Level 1, 8 Level 2).
+- 471 conformance tests: 359 pass in the interpreter and as standalone
+  binaries, 9 are documented deviations (D1, D3–D7, D9) and 103 are
+  pending (11 Level 0, 84 Level 1, 8 Level 2).
 
 ### Testing and tools
 

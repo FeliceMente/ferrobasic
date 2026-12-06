@@ -461,12 +461,12 @@ From lowest to highest precedence.
   itself (null dereferences, casts, indices, parsing and reflection) are
   recorded in run 25 through predicates on `LastException.Message`: the
   number-parsing texts are the JDK's, as FerroBASIC's are
-  (`exception_message_number_format`); B4J's null-dereference, cast,
-  reflection and `SubString2` texts differ from FerroBASIC's
-  (`exception_message_null_pointer`, `exception_message_class_cast`,
-  `exception_message_illegal_argument`, `exception_message_index`), and
-  are imported with the change that matches or documents each; see
-  [open questions](../open-questions.md).
+  (`exception_message_number_format`), and so is a class cast's, with
+  where each class is loaded (`exception_message_class_cast`). B4J's
+  null-dereference, reflection and `SubString2` texts differ from
+  FerroBASIC's, a known difference (deviation D9:
+  `exception_message_null_pointer`, `exception_message_illegal_argument`,
+  `exception_message_index`); see [open questions](../open-questions.md).
 - **Uncaught runtime errors**: the program stops. A diagnostic goes to stderr,
   with the error type and the source line, and the exit code is non-zero
   *(open: B4J's exact output and exit code)*. Only the error type and the fact

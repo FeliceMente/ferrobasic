@@ -92,8 +92,8 @@ The tooling plan is in [architecture.md](architecture.md#tooling-repl-lsp-dap-vs
       records the 39 Level 0 probes of
       [#148](https://github.com/FeliceMente/ferrobasic/pull/148), and
       [recording run 25](research/recording-run-25.md) (2026-12-06) the
-      120 probes after them. Both targets now report 470 tests: 358
-      passing, 6 documented deviations, 106 pending (14 Level 0, 84 Level 1
+      120 probes after them. Both targets now report 471 tests: 359
+      passing, 9 documented deviations, 103 pending (11 Level 0, 84 Level 1
       and 8 Level 2), no failures or provisional passes.
 
 The conformance gate and the M1 tooling items above are implemented.
@@ -169,7 +169,7 @@ every refusal of something still open is a "not known yet" diagnostic.
       (probe `level1/class_me_identity_object`) and Q9's call to the
       `Initialize` of a class that declares none (probe
       `level1/class_missing_initialize_call`), and `spec/level1.md` is
-      no longer a draft for what the run settles. Eleven Level 0
+      no longer a draft for what the run settles. Seven Level 0
       recordings are imported with the changes that make FerroBASIC pass
       them, in their own pull requests. Later batches and runs follow each
       item below, as Level 0's did.
