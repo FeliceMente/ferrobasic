@@ -6,6 +6,7 @@ Sub AppStart (Args() As String)
     ' instance?
     ' Prints hello if both qualified calls are accepted; a refusal
     ' identifies the unsupported access.
+    ' Recording run 25 (B4J 10.70): both qualified calls build: hello.
     ' FerroBASIC does not build several modules yet; the harnesses count
     ' this test as pending.
     ' See docs/open-questions.md, Level 1.

@@ -6,6 +6,7 @@ Sub AppStart (Args() As String)
     ' Q23 of docs/spec/level1.md: Sender after Sleep in a Tick?
     ' Prints true if Sender is cleared or false if a value persists; a build
     ' refusal gives the diagnostic.
+    ' Recording run 25 (B4J 10.70): Sender is Null after Sleep: true.
     ' FerroBASIC rejects this program.
     ' See docs/open-questions.md, Level 1.
     Timer1.Initialize("Timer1", 10)

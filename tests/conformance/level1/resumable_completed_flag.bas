@@ -8,6 +8,8 @@ Sub AppStart (Args() As String)
     ' Prints two booleans. false, true means Completed changed when the loop
     ' processed the return; true, true means it was already set when F
     ' returned to AppStart.
+    ' Recording run 25 (B4J 10.70): Completed changes when the loop
+    ' processes the return: false, true.
     ' FerroBASIC rejects this program.
     ' See docs/open-questions.md, Level 1.
     Result = F

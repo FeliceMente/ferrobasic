@@ -10,6 +10,8 @@ Sub AppStart (Args() As String)
     ' 45296000 ticks after one), then noon=true (the time of day alone is right). An
     ' epoch-only parser prints false for the first two; a day start in another zone too,
     ' with noon=false.
+    ' Recording run 25 (B4J 10.70): midnight=true, afternoon=true,
+    ' noon=true.
     ' FerroBASIC refuses this program today. See docs/open-questions.md, Level 1 library.
     Dim Before As Long = DateTime.Now
     Dim Midnight As Long = DateTime.TimeParse("00:00:00")

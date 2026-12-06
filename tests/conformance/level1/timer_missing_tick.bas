@@ -10,6 +10,9 @@ Sub AppStart (Args() As String)
     ' error. If the loop survives to the watchdog, it prints end. The
     ' watchdog expects the timer's first post before its own second tick; a
     ' scheduler stall can hide the timer outcome.
+    ' Recording run 25 (B4J 10.70): builds, and ends at the first tick
+    ' on an uncaught java.lang.RuntimeException ("Sub timer1_tick was
+    ' not found."), with no stdout.
     ' FerroBASIC rejects this program.
     ' See docs/open-questions.md, Level 1.
     Timer1.Initialize("Timer1", 10)

@@ -7,6 +7,8 @@ Sub AppStart (Args() As String)
     ' Object?
     ' Reflection prints unset=false,true then ready=true,false; null-only testing prints
     ' unset=true,false; errors print the corresponding label=error.
+    ' Recording run 25 (B4J 10.70): unset=false,true and
+    ' ready=true,false.
     ' FerroBASIC refuses this program today. See docs/open-questions.md, Level 1 library.
     Dim R As Item
     Try

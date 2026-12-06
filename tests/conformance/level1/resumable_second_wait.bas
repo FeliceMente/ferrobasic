@@ -8,6 +8,8 @@ Sub AppStart (Args() As String)
     ' raises an already-completed error. false means it raised a different
     ' error, second: means it delivered again, and finished alone after the
     ' first result means the second wait did not resume.
+    ' Recording run 25 (B4J 10.70): first: 3, then true, finished: the
+    ' second wait raises the already-completed error.
     ' FerroBASIC rejects this program.
     ' See docs/open-questions.md, Level 1.
     Observe

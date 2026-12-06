@@ -9,6 +9,10 @@ Sub AppStart (Args() As String)
     ' null-pointer predicate. A resumed wait prints A: or B: with 1 from the
     ' class or 2 from Main, in delivery order.
     ' finished marks the end of dispatch.
+    ' Recording run 25 (B4J 10.70): A registered, then B caught with the
+    ' null-pointer predicate true, then A: 1, finished: B's filtered
+    ' Wait For (x), registered after A's unfiltered one, raises a
+    ' NullPointerException, and A gets the class's event.
     ' FerroBASIC does not build several modules yet; the harnesses count
     ' this test as pending.
     ' See docs/open-questions.md, Level 1.

@@ -6,6 +6,7 @@ Sub AppStart (Args() As String)
     ' Prints caught if the Try survives the pause and catches Mod by zero.
     ' The build can refuse the Try, or the resumed error can escape without
     ' the marker.
+    ' Recording run 25 (B4J 10.70): the Try survives the pause: caught.
     ' FerroBASIC rejects this program.
     ' See docs/open-questions.md, Level 1.
     ResumeAndCatch

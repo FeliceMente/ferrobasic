@@ -2,7 +2,8 @@ Sub Process_Globals
 End Sub
 
 Sub AppStart (Args() As String)
-    ' Recording run 25: which JDK texts do number-parse failures carry in
+    ' Recorded in run 25, as FerroBASIC prints it: which JDK texts do
+    ' number-parse failures carry in
     ' LastException.Message? An empty String to a Long goes through
     ' Long.parseLong: JDK 19 gives kind=true, input=true ("For input
     ' string: \"\""), as FerroBASIC does meanwhile. An empty String to a

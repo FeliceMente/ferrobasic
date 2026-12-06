@@ -9,6 +9,8 @@ Sub AppStart (Args() As String)
     ' A false line is the answer to look at. Now reads the wall clock, so a clock step
     ' during the run (backward between two readings, or forward by over an hour) can
     ' also print false; a re-run settles it (docs/compatibility-testing.md).
+    ' Recording run 25 (B4J 10.70): after=true, ordered=true,
+    ' quick=true, total=5000050000.
     ' FerroBASIC refuses this program today. See docs/open-questions.md, Level 1 library.
     Dim First As Long = DateTime.Now
     Dim Second As Long = DateTime.Now

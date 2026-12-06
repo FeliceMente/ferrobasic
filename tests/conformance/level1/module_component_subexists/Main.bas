@@ -6,6 +6,8 @@ Sub AppStart (Args() As String)
     ' Prints true, false if the module's table is searched, or two false
     ' values if the component does not resolve. B4J can also refuse the
     ' build or raise before dispatch.
+    ' Recording run 25 (B4J 10.70): the module's Subs are searched:
+    ' true, false.
     ' FerroBASIC does not build several modules yet; the harnesses count
     ' this test as pending.
     ' See docs/open-questions.md, Level 1.

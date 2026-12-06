@@ -7,6 +7,7 @@ Sub AppStart (Args() As String)
     ' Runtime coercion prints d=true then t=true then dt=true; rejecting Object at compile
     ' time gives no stdout; a runtime error prints error; differing formatter semantics prints
     ' false.
+    ' Recording run 25 (B4J 10.70): d=true, t=true and dt=true.
     ' FerroBASIC refuses this program today. See docs/open-questions.md, Level 1 library.
     DateTime.DateFormat = "'D'"
     DateTime.TimeFormat = "'T'"

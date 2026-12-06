@@ -7,6 +7,9 @@ Sub AppStart (Args() As String)
     ' precedence over the regular Sub; regular: 5 shows the ordinary Sub got
     ' the event; caught prints predicates for class-cast, bad argument and
     ' bad number errors. after marks the end of dispatch.
+    ' Recording run 25 (B4J 10.70): the differently cased call resumes
+    ' the wait, which takes precedence over the regular Sub: wait: 5,
+    ' after.
     ' FerroBASIC rejects this program.
     ' See docs/open-questions.md, Level 1.
     Observe

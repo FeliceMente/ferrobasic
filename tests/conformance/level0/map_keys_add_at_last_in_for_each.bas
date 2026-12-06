@@ -7,8 +7,8 @@ Sub AppStart (Args() As String)
     ' an addition (map_keys_add_in_for_each). Here no item follows: complete if
     ' the loop ends over the items it had, seen=d too if it visits the new key,
     ' or a caught error's kind tests (cme/nse/npe/bounds). size=4 afterwards.
-    ' See docs/open-questions.md.
-    ' FerroBASIC meanwhile prints, one line per item below:
+    ' Recording run 25: the loop ends over the items it had, with no error.
+    ' FerroBASIC prints the same, one line per item below:
     '   seen=a
     '   seen=b
     '   seen=c

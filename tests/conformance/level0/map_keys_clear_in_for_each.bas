@@ -7,8 +7,8 @@ Sub AppStart (Args() As String)
     ' an addition or a removal (map_keys_add_in_for_each). cme=true if Clear
     ' counts as one; complete after seen=a if the loop just ends; otherwise the
     ' seen= lines and kind tests (cme/nse/npe/bounds) show what it does. size=0.
-    ' See docs/open-questions.md.
-    ' FerroBASIC meanwhile prints, one line per item below:
+    ' Recording run 25: Clear counts as a change, cme=true.
+    ' FerroBASIC prints the same, one line per item below:
     '   seen=a
     '   cme=true
     '   nse=false

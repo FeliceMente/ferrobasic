@@ -6,6 +6,8 @@ Sub AppStart (Args() As String)
     ' Prints module2 f if the call dispatches to Module2, main f if it
     ' dispatches to Main, no result if it returns Null, or caught if it
     ' raises. B4J may refuse Me here.
+    ' Recording run 25 (B4J 10.70): the call dispatches to Module2:
+    ' module2 f.
     ' FerroBASIC does not build several modules yet; the harnesses count
     ' this test as pending.
     ' See docs/open-questions.md, Level 1.

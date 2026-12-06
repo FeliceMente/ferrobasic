@@ -6,6 +6,8 @@ Sub AppStart (Args() As String)
     ' wait: 5 or wait: 6 shows how it converts to Int. caught prints
     ' predicates for class-cast, bad argument and bad number errors. after
     ' marks the end of dispatch.
+    ' Recording run 25 (B4J 10.70): no conversion: caught with the
+    ' class-cast predicate true (the others false), then after.
     ' FerroBASIC rejects this program.
     ' See docs/open-questions.md, Level 1.
     Observe

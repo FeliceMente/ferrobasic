@@ -8,6 +8,8 @@ Sub AppStart (Args() As String)
     ' only the default. The value comes before appstart on eager startup
     ' and after it if startup waits for Module2's first use. module2 used
     ' marks the call. B4J could also refuse the reference.
+    ' Recording run 25 (B4J 10.70): Module2's Process_Globals sees
+    ' Main's initializer, before AppStart: 5, appstart, module2 used.
     ' FerroBASIC does not build several modules yet; the harnesses count
     ' this test as pending.
     ' See docs/open-questions.md, Level 1.

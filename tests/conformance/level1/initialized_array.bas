@@ -6,6 +6,8 @@ Sub AppStart (Args() As String)
     ' Passing both references unchanged prints null=false,true then empty=true,false.
     ' Treating all typed arrays as initialized prints null=true,false; unwrapping a null
     ' array can print null=error. A compiler refusal has no stdout.
+    ' Recording run 25 (B4J 10.70): null=false,true and
+    ' empty=true,false.
     ' FerroBASIC refuses both names today. See docs/open-questions.md, Level 1 library.
     Dim Nothing As Object = Null
     Dim U() As Int = Nothing

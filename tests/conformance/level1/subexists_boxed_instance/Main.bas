@@ -7,6 +7,7 @@ Sub AppStart (Args() As String)
     ' Prints true if Person's F is found or false if it is absent. A raised error
     ' prints caught and predicates for class-cast and class-not-found
     ' errors. A build refusal gives the diagnostic.
+    ' Recording run 25 (B4J 10.70): finds Person's F: true.
     ' FerroBASIC does not build several modules yet; the harnesses count
     ' this test as pending.
     ' See docs/open-questions.md, Level 1.
