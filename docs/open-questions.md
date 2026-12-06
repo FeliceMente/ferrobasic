@@ -96,15 +96,17 @@ answer.
       ("javac: cannot find symbol", recording run 25, negative tests
       `level0/keyword_name_private_dim_only` and `_public_dim_only`).
       FerroBASIC refuses both.
-- [ ] Whether a local variable named `Case`, `Continue`, `Else`, `Exit` or
-      `Return` builds when it is declared but never read: run 24's refusals
-      come after their `Dim`. Recording run 25 says it does: `declared`
-      (`level0/keyword_name_case_dim_only`, `_continue_dim_only`,
-      `_else_dim_only`, `_exit_dim_only`, `_return_dim_only`). The
-      recordings are imported with the change that makes FerroBASIC build
-      them, which still refuses all five meanwhile. Other positions
-      (parameters, Sub names, module variables) stay open, to probe only if
-      a declaration builds.
+- [x] A local variable named `Case`, `Continue`, `Else`, `Exit` or
+      `Return` builds when it is declared but never read: `declared`
+      (recording run 25: `level0/keyword_name_case_dim_only`,
+      `_continue_dim_only`, `_else_dim_only`, `_exit_dim_only`,
+      `_return_dim_only`), as FerroBASIC does for a `Dim … As` in a Sub.
+      It refuses a read of one, as B4J does (run 24), with its own syntax
+      errors.
+- [ ] The same five in other positions: a `Dim` without `As`, after a
+      single-line `If … Then`, with `Private` or `Public`, a module
+      variable of `Process_Globals`, a parameter, a Sub's name. FerroBASIC
+      refuses them meanwhile, the module variable as not known yet.
 - [x] A counted loop cannot use `Each`, with an explicit type or after
       `Dim Each As Int`. B4J reports a syntax error at `=` in
       `For Each = 1 To 2` after `Dim Each As Int = 9`, and an undeclared
@@ -203,8 +205,8 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-After recording run 25 ([report](research/recording-run-25.md)), 106
-tests are pending and none has a provisional result: 11 Level 0 probes
+After recording run 25 ([report](research/recording-run-25.md)), 101
+tests are pending and none has a provisional result: 6 Level 0 probes
 recorded in run 25, each imported with the change that makes FerroBASIC
 pass it; 89 recorded Level 1 and 2 tests FerroBASIC does not build yet
 (81 Level 1, 8 Level 2); and 6 probes for the next run: 3 Level 0
