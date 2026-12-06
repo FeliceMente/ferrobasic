@@ -408,7 +408,18 @@ fn from_meta(path: PathBuf, name: String, meta: &str) -> Result<Program, String>
         status,
         deviation,
     };
-    if program.rejected && !program.recorded_later_level() && program.expected_output().is_some() {
+    if program.recorded_later_level() {
+        // Nothing reads its recording until FerroBASIC builds it: check now
+        // that it is one, so a broken import fails when it is loaded.
+        let expected = program.path.with_extension("expected");
+        match fs::read(&expected) {
+            Ok(bytes) if std::str::from_utf8(&bytes).is_ok() => {}
+            Ok(_) => return Err("its .expected output is not UTF-8 text".into()),
+            // `ferro-difftest` fails it: "recorded, but has no .expected output".
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(format!("its .expected output cannot be read: {e}")),
+        }
+    } else if program.rejected && program.expected_output().is_some() {
         return Err("a program FerroBASIC rejects has no output to compare".into());
     }
     Ok(program)
@@ -676,6 +687,24 @@ mod tests {
                 panic_message(&root).contains("recorded tests of Level 1 or higher"),
                 "{tag}"
             );
+            let _ = fs::remove_dir_all(root.parent().unwrap().parent().unwrap());
+        }
+        // Its recording must be a readable text file.
+        for (tag, path, bytes) in [
+            ("later-dir", "level1/t.expected/x", &b"x"[..]),
+            ("later-utf8", "level1/t.expected", &b"\xff\n"[..]),
+        ] {
+            let root = corpus(
+                tag,
+                &[
+                    ("level1/t.bas", "Sub A\nEnd Sub\n"),
+                    ("level1/t.meta.toml", recorded),
+                ],
+            );
+            let file = root.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, bytes).unwrap();
+            assert!(panic_message(&root).contains(".expected output"), "{tag}");
             let _ = fs::remove_dir_all(root.parent().unwrap().parent().unwrap());
         }
         // A pending one still has no output to compare, at any level.
