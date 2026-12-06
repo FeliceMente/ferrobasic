@@ -1,7 +1,27 @@
 # Conformance test metadata. See docs/compatibility-testing.md.
-status = "pending-recording"
+status = "deviation"   # pending-recording | recorded | deviation | negative
+deviation = "D9"   # docs/deviations.md
 level = 0
 features = ["try-catch", "array-index-error", "list-index-error", "string-index-error"]
+
+# No .expected: the reference output (recorded from B4J 10.70, OpenJDK 19,
+# Windows 10, in recording run 25 on 2026-12-06) is:
+#   array kind=true
+#   array index=true
+#   array length=true
+#   list kind=true
+#   list index=true
+#   list length=true
+#   charat kind=true
+#   charat index=true
+#   charat length=true
+#   substring kind=true
+#   substring begin=false
+#   substring end=false
+#   substring length=false
+# FerroBASIC knowingly prints true on the last three lines too: it gives
+# SubString2 JDK 19's checkBoundsBeginEnd text, which B4J's is not; what
+# B4J's text is, is not recorded.
 
 # Filled in by tools/recorder when the expected output is recorded:
 # [recording]

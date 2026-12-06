@@ -843,9 +843,9 @@ pub fn compare(
                 _ if l.is_number() && r.is_number() => compare(op, CmpKind::Numeric, l, r, program),
                 _ => Err(Exc::new(
                     CLASS_CAST,
-                    format!(
-                        "class {} cannot be cast to class java.lang.Comparable",
-                        java_class_name(l, program).unwrap_or_else(|| "null".into())
+                    class_cast_message(
+                        &java_class_name(l, program).unwrap_or_else(|| "null".into()),
+                        "java.lang.Comparable",
                     ),
                 )),
             },

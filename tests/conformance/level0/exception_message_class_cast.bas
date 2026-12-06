@@ -2,13 +2,12 @@ Sub Process_Globals
 End Sub
 
 Sub AppStart (Args() As String)
-    ' Recording run 25: does the class-cast message retain JDK loader context?
+    ' Does the class-cast message retain JDK loader context? Yes: recording
+    ' run 25 prints kind=true, cast=true, loader=true, JDK 19's checkcast text.
     ' The failing conversion is recorded in list_from_2d_array_object.
-    ' JDK 19's checkcast text gives kind=true, cast=true, loader=true.
-    ' FerroBASIC meanwhile gives kind=true, cast=true, loader=false.
-    ' A bare CCE gives kind=true, cast=false, loader=false; a retained wrapper
-    ' gives kind=false. Successful conversion prints "no exception".
-    ' See docs/open-questions.md, JDK-generated exception messages.
+    ' A bare CCE would give kind=true, cast=false, loader=false; a retained
+    ' wrapper kind=false. FerroBASIC prints the same, with the JDK's text.
+    ' See docs/research/level0-semantics.md, exception messages.
     Dim Grid(2, 3) As Int
     Dim O As Object = Grid
     Dim Rows As List

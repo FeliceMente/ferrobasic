@@ -1182,20 +1182,62 @@ pub fn java_class_name(v: &Value, program: &Program) -> Option<String> {
             s.push_str(&array_descriptor(&a.elem));
             s
         }
-        // A Type is a static class nested in its module's class, named in
-        // lower case after an underscore: `b4j.example.main$_point`
-        // (`level0/record_get_type`). Level 0 declares Types in Main only.
-        Value::Record(r) => format!(
-            "{}.main$_{}",
-            program.package.as_deref().unwrap_or(DEFAULT_PACKAGE),
-            program
-                .records
-                .get(r.id.0 as usize)
-                .map_or(String::new(), |rec| rec.name.to_lowercase())
-        ),
+        Value::Record(r) => record_class_name(r.id, program),
         Value::View(_, true, _) => "java.util.LinkedHashMap$LinkedKeySet".into(),
         Value::View(_, false, _) => "java.util.LinkedHashMap$LinkedValues".into(),
     })
+}
+
+/// Java's name of a Type's class: a static class nested in its module's
+/// class, named in lower case after an underscore: `b4j.example.main$_point`
+/// (`level0/record_get_type`). Level 0 declares Types in Main only.
+pub fn record_class_name(id: RecordId, program: &Program) -> String {
+    format!(
+        "{}.main$_{}",
+        program.package.as_deref().unwrap_or(DEFAULT_PACKAGE),
+        program
+            .records
+            .get(id.0 as usize)
+            .map_or(String::new(), |rec| rec.name.to_lowercase())
+    )
+}
+
+/// The JDK's `ClassCastException` message for a cast of an object of class
+/// `from` to class `to`, with where each class is loaded, as JDK 11 and
+/// later give it (`SharedRuntime::generate_class_cast_message`): "class
+/// [[I cannot be cast to class java.util.List ([[I and java.util.List are
+/// in module java.base of loader 'bootstrap')" (recording run 25:
+/// `level0/exception_message_class_cast`). The JDK's classes are in
+/// `java.base`; the program's and its libraries' are in the unnamed module
+/// of the application class loader.
+pub fn class_cast_message(from: &str, to: &str) -> String {
+    let (at_from, at_to) = (class_location(from), class_location(to));
+    let location = if at_from == at_to {
+        format!("{from} and {to} are in {at_from}")
+    } else {
+        format!("{from} is in {at_from}; {to} is in {at_to}")
+    };
+    format!("class {from} cannot be cast to class {to} ({location})")
+}
+
+/// Where the JDK says a class is loaded from: an array class is where its
+/// element class is, and one of a primitive type is in `java.base`.
+fn class_location(name: &str) -> &'static str {
+    const JAVA_BASE: &str = "module java.base of loader 'bootstrap'";
+    let class = if name.starts_with('[') {
+        let elem = name.trim_start_matches('[');
+        match elem.strip_prefix('L').and_then(|e| e.strip_suffix(';')) {
+            Some(class) => class,
+            None => return JAVA_BASE,
+        }
+    } else {
+        name
+    };
+    if class.starts_with("java.") {
+        JAVA_BASE
+    } else {
+        "unnamed module of loader 'app'"
+    }
 }
 
 /// Java's name of an array class: `[I`, `[[Ljava.lang.String;`.
@@ -1571,6 +1613,26 @@ pub fn text_of(v: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn class_cast_messages_say_where_each_class_is() {
+        assert_eq!(
+            class_cast_message("[[I", "java.util.List"),
+            "class [[I cannot be cast to class java.util.List ([[I and java.util.List are in \
+             module java.base of loader 'bootstrap')"
+        );
+        assert_eq!(
+            class_cast_message("b4j.example.main$_a", "java.lang.Comparable"),
+            "class b4j.example.main$_a cannot be cast to class java.lang.Comparable \
+             (b4j.example.main$_a is in unnamed module of loader 'app'; java.lang.Comparable is \
+             in module java.base of loader 'bootstrap')"
+        );
+        assert_eq!(
+            class_cast_message("[Lb4j.example.main$_a;", "b4j.example.main$_b"),
+            "class [Lb4j.example.main$_a; cannot be cast to class b4j.example.main$_b \
+             ([Lb4j.example.main$_a; and b4j.example.main$_b are in unnamed module of loader 'app')"
+        );
+    }
 
     fn list(items: &[i32]) -> Value {
         Value::new_list(

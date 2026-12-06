@@ -25,6 +25,16 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   FerroBASIC refused it at the `Dim` before. Other `Dim` shapes of these
   names are refused as not known yet. A read of it is still refused, now
   at the read, as in B4J.
+- A class cast's `LastException.Message` gives the JDK's text, with where
+  each class is loaded: "… (X and Y are in module java.base of loader
+  'bootstrap')".
+
+### Known deviations
+
+- D9: `LastException.Message` of a null dereference and of reflection's
+  IllegalArgumentException has no JDK detail text, and `SubString2` past
+  the end gives JDK 19's `checkBoundsBeginEnd` text, which B4J's is not
+  (recorded in run 25).
 
 ### Recorded from B4J
 
@@ -36,9 +46,9 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   17 probes B4J refused are negative tests but one, whose question a
   new probe asks again. Level 0 recordings that need FerroBASIC changes
   land with them.
-- 475 conformance tests: 365 pass in the interpreter and as standalone
-  binaries, 6 are documented deviations and 104 are pending (12 Level 0,
-  84 Level 1, 8 Level 2).
+- 476 conformance tests: 366 pass in the interpreter and as standalone
+  binaries, 9 are documented deviations (D1, D3–D7, D9) and 101 are
+  pending (9 Level 0, 84 Level 1, 8 Level 2).
 
 ### Testing and tools
 

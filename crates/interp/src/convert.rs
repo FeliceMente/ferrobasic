@@ -137,10 +137,7 @@ pub fn numeric_cast(v: &Value, to: &Ty) -> Option<Value> {
 
 pub fn class_cast(v: &Value, to: &str, program: &Program) -> Exc {
     let from = java_class_name(v, program).unwrap_or_else(|| "null".into());
-    Exc::new(
-        CLASS_CAST,
-        format!("class {from} cannot be cast to class {to}"),
-    )
+    Exc::new(CLASS_CAST, class_cast_message(&from, to))
 }
 
 /// `Double.parseDouble` of a String value; `NumberFormatException` with the
@@ -313,13 +310,7 @@ pub fn convert(v: Value, from: &Ty, to: &Ty, program: &Program) -> Result<Value,
         Ty::Record(id) => match &v {
             Value::Null => Ok(v),
             Value::Record(r) if r.id == *id => Ok(v),
-            _ => {
-                let name = program
-                    .records
-                    .get(id.0 as usize)
-                    .map_or("record", |r| r.name.as_str());
-                Err(class_cast(&v, name, program))
-            }
+            _ => Err(class_cast(&v, &record_class_name(*id, program), program)),
         },
         Ty::Iterable | Ty::Void | Ty::Null | Ty::Error => Ok(v),
     }

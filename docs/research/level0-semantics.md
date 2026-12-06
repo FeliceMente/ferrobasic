@@ -247,8 +247,8 @@ tests):
   probe `level0/exception_message_index` records them through
   `LastException.Message`: the array, `List.Get` and `CharAt` texts are
   the JDK's, but B4J's `SubString2` text has none of `begin 3,`,
-  `, end 99,` or `, length 12` (recording run 25, imported with the change
-  that classifies it). Case mapping is the open question on
+  `, end 99,` or `, length 12` (**recorded**, run 25; deviation D9;
+  pending probe `level0/exception_message_substring` asks for its text). Case mapping is the open question on
   locales. FerroBASIC uses Unicode default casing (`"Straße".ToUpperCase`
   is `STRASSE`).
 - `EqualsIgnoreCase`, `SortCaseInsensitive` and `SortTypeCaseInsensitive`
@@ -451,7 +451,16 @@ with the message `Object should first be initialized (List).` (or `(Map).`)
   the class name, then `": "` and the message if there is one, for example
   `java.lang.RuntimeException: Object should first be initialized (List).`.
   A program that logs it puts that text on stdout. Messages that come from the
-  JDK itself (index errors, parse errors) depend on the JDK version: **open**.
+  JDK itself depend on the JDK version; on the recording machine's OpenJDK
+  19 they are the JDK's (**recorded**, run 25: `exception_message_*`): a
+  helpful null-dereference message, reflection's IllegalArgumentException
+  text, number-parsing and index texts, and a class cast's text with where
+  each class is loaded ("class [[I cannot be cast to class java.util.List
+  ([[I and java.util.List are in module java.base of loader 'bootstrap')",
+  as [SharedRuntime](https://github.com/openjdk/jdk19u/blob/jdk-19.0.2%2B7/src/hotspot/share/runtime/sharedRuntime.cpp#L2127-L2166)
+  builds it: the program's and its libraries' classes are "in unnamed
+  module of loader 'app'"). `SubString2`'s text is not JDK 19's
+  `checkBoundsBeginEnd` text, and is **open**.
 
 ### Operators and precedence (docs, forum, recorded)
 
