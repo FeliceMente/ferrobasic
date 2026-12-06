@@ -776,3 +776,134 @@ fn maps_a_refusal_to_the_module_named() {
         meta(&root)
     );
 }
+
+/// A pending probe FerroBASIC refuses (`ferro_rejects`) that the original
+/// toolchain builds: recorded, with `ferro_rejects` kept and its output
+/// written. At Level 1 and higher the corpus loads that as it is, pending
+/// until FerroBASIC implements its construct; at Level 0 it is refused, and
+/// the report says a decision is needed.
+#[test]
+fn records_a_built_probe_that_ferro_rejects() {
+    const PROBE: &str = "# Conformance test metadata.\nstatus = \"pending-recording\"\n\
+        ferro_rejects = true   # until FerroBASIC implements it\nlevel = 1\n\
+        features = [\"x\"]\n\n\
+        # Filled in by tools/recorder when the expected output is recorded:\n\
+        # [recording]\n# product = \"B4J\"\n";
+    let level0 = PROBE.replace("level = 1", "level = 0");
+    let root = repo(
+        "built_rejects",
+        &[("probe0", "' OUT: zero\n", &level0, None)],
+    );
+    let level1 = root.join("tests/conformance/level1");
+    fs::create_dir_all(&level1).unwrap();
+    let level2 = PROBE.replace("level = 1", "level = 2");
+    for (name, code, meta) in [
+        ("probe1", "' OUT: one\n", PROBE),
+        (
+            "probe1_throws",
+            "' OUT: a\n' THROW: java.lang.RuntimeException\n",
+            &level2,
+        ),
+    ] {
+        fs::write(level1.join(format!("{name}.bas")), code).unwrap();
+        fs::write(level1.join(format!("{name}.meta.toml")), meta).unwrap();
+    }
+    let summary = record(&config(&root), &fake(&root)).unwrap();
+    let verdicts: Vec<_> = summary
+        .entries
+        .iter()
+        .map(|e| (e.name.as_str(), e.verdict))
+        .collect();
+    assert_eq!(
+        verdicts,
+        [
+            ("level0/probe0", Verdict::Recorded),
+            ("level1/probe1", Verdict::Recorded),
+            ("level1/probe1_throws", Verdict::Recorded),
+        ]
+    );
+
+    let out = root.join("out/tests/conformance");
+    for (name, output) in [
+        ("level0/probe0", "zero\n"),
+        ("level1/probe1", "one\n"),
+        ("level1/probe1_throws", "a\n"),
+    ] {
+        assert_eq!(read(out.join(format!("{name}.expected"))), output);
+        let meta = read(out.join(format!("{name}.meta.toml")));
+        assert!(meta.contains("status = \"recorded\"\n"), "{meta}");
+        assert!(meta.contains("ferro_rejects = true"), "{meta}");
+        assert!(meta.contains("\n[recording]\n"), "{meta}");
+    }
+    assert!(
+        read(out.join("level1/probe1_throws.meta.toml"))
+            .contains("uncaught_error = \"java.lang.RuntimeException\"")
+    );
+    // Every one of them is left to a decision in the report.
+    let report = read(root.join("out/report.md"));
+    assert_eq!(
+        report
+            .matches("FerroBASIC rejects this test (`ferro_rejects`): decide what to do")
+            .count(),
+        3,
+        "{report}"
+    );
+
+    // Applied to the repository, the Level 1 and 2 tests load: recorded,
+    // still refused by FerroBASIC, with their output and how they end.
+    for name in ["level1/probe1", "level1/probe1_throws"] {
+        for ext in ["meta.toml", "expected"] {
+            let file = format!("{name}.{ext}");
+            fs::copy(out.join(&file), root.join("tests/conformance").join(&file)).unwrap();
+        }
+    }
+    let programs = ferro_corpus::programs_in(&root.join("tests/conformance"));
+    let later: Vec<_> = programs
+        .iter()
+        .filter(|p| p.name.starts_with("level1/"))
+        .map(|p| {
+            (
+                p.name.as_str(),
+                p.status,
+                p.recorded_later_level(),
+                p.uncaught_error.as_deref(),
+                p.expected_output(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        later,
+        [
+            (
+                "level1/probe1",
+                Status::Recorded,
+                true,
+                None,
+                Some("one\n".into())
+            ),
+            (
+                "level1/probe1_throws",
+                Status::Recorded,
+                true,
+                Some("java.lang.RuntimeException"),
+                Some("a\n".into())
+            ),
+        ]
+    );
+    // The Level 0 one is not: the import decides.
+    for ext in ["meta.toml", "expected"] {
+        let file = format!("level0/probe0.{ext}");
+        fs::copy(out.join(&file), root.join("tests/conformance").join(&file)).unwrap();
+    }
+    let root_conf = root.join("tests/conformance");
+    let refused =
+        std::panic::catch_unwind(move || ferro_corpus::programs_in(&root_conf)).unwrap_err();
+    let message = refused
+        .downcast_ref::<String>()
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        message.contains("recorded tests of Level 1 or higher"),
+        "{message}"
+    );
+}
