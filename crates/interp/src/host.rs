@@ -34,8 +34,13 @@ pub enum Zone {
     /// A real zone (`Europe/Rome`, or the system's when it is not UTC).
     /// Its rules, DST included, are not known yet (L1L9): the members that
     /// depend on the zone refuse to run in it. `name` is what `TZ` or the
-    /// system names.
+    /// system names, the zone's ID.
     Unsupported { name: String },
+    /// The system's zone, which FerroBASIC cannot read on this host
+    /// (Windows, or a Unix `/etc/localtime` that is a copy, not a link):
+    /// neither its ID nor its rules are known, so the members that depend
+    /// on the zone, and `user.timezone`, refuse to run.
+    Unknown,
 }
 
 impl Zone {
@@ -46,11 +51,30 @@ impl Zone {
         }
     }
 
-    /// The zone's ID, as Java's `user.timezone` property names it.
-    pub fn id(&self) -> &str {
+    /// The zone's ID, as Java's `user.timezone` property names it, when
+    /// FerroBASIC knows it.
+    pub fn id(&self) -> Option<&str> {
         match self {
-            Zone::Fixed { id, .. } => id,
-            Zone::Unsupported { name } => name,
+            Zone::Fixed { id, .. } => Some(id),
+            Zone::Unsupported { name } => Some(name),
+            Zone::Unknown => None,
+        }
+    }
+
+    /// Why a member that needs the zone's rules cannot run in this zone,
+    /// or `None` for a fixed zone.
+    pub fn refusal(&self) -> Option<String> {
+        let fix = "set TZ to UTC or to a fixed offset, such as UTC-3";
+        match self {
+            Zone::Fixed { .. } => None,
+            Zone::Unsupported { name } => Some(format!(
+                "the rules of the time zone `{name}` are not known yet: \
+                 its DST is an open question (L1L9); {fix}"
+            )),
+            Zone::Unknown => Some(format!(
+                "the system time zone is not known yet: FerroBASIC cannot read it \
+                 on this host, and the DST of a real zone is an open question (L1L9); {fix}"
+            )),
         }
     }
 
@@ -75,8 +99,7 @@ impl Zone {
 
     /// The zone of the system when `TZ` names none. Unix systems name it by
     /// the link `/etc/localtime`; UTC when there is none, as glibc and the
-    /// JVM assume. Elsewhere (Windows) FerroBASIC cannot read it yet, and
-    /// takes UTC (deviation D10).
+    /// JVM assume. Elsewhere (Windows) FerroBASIC cannot read it yet.
     pub fn from_system() -> Zone {
         #[cfg(unix)]
         {
@@ -92,14 +115,12 @@ impl Zone {
                 }
                 Err(_) if !std::path::Path::new("/etc/localtime").exists() => Zone::utc(),
                 // A copied file, not a link: its zone has no name to read.
-                Err(_) => Zone::Unsupported {
-                    name: "the system time zone (/etc/localtime)".into(),
-                },
+                Err(_) => Zone::Unknown,
             }
         }
         #[cfg(not(unix))]
         {
-            Zone::utc()
+            Zone::Unknown
         }
     }
 }
@@ -275,9 +296,13 @@ impl Host {
     }
 
     /// The system properties the JVM starts with that FerroBASIC knows,
-    /// as `(name, value)` pairs.
+    /// as `(name, value)` pairs. `user.timezone` is missing when the zone
+    /// is [`Zone::Unknown`]: reading it then refuses to run.
     pub fn initial_properties(&self) -> Vec<(String, String)> {
-        let mut props = vec![("user.timezone".to_string(), self.zone.id().to_string())];
+        let mut props = Vec::new();
+        if let Some(id) = self.zone.id() {
+            props.push(("user.timezone".to_string(), id.to_string()));
+        }
         for suffix in ["", ".format", ".display"] {
             props.push((format!("user.language{suffix}"), self.language.clone()));
             props.push((format!("user.country{suffix}"), self.country.clone()));
@@ -358,7 +383,11 @@ mod tests {
             }
         );
         let west = Zone::from_tz("<-0530>5:30").unwrap();
-        assert_eq!(west.id(), "GMT-05:30");
+        assert_eq!(west.id(), Some("GMT-05:30"));
+        assert_eq!(west.refusal(), None);
+        let rome = Zone::from_tz("Europe/Rome").unwrap();
+        assert!(rome.refusal().unwrap().contains("L1L9"));
+        assert!(Zone::Unknown.refusal().unwrap().contains("L1L9"));
         assert_eq!(
             Zone::from_tz("Europe/Rome"),
             Some(Zone::Unsupported {

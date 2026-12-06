@@ -119,3 +119,22 @@ Log(IsDevTool(" b4j"))"#,
     );
     assert_eq!(out, "true\ntrue\nfalse\nfalse\n");
 }
+
+/// A system zone FerroBASIC cannot read (Windows without `TZ`) is not
+/// taken as UTC: what depends on it refuses to run, naming L1L9.
+#[test]
+fn an_unknown_system_zone_is_refused() {
+    let mut h = host(&[]);
+    h.zone = ferro_interp::host::Zone::Unknown;
+    let (stdout, outcome) = run_on(
+        &h,
+        &app_start(
+            r#"Log(GetSystemProperty("user.language", "none"))
+Log(GetSystemProperty("user.timezone", "none"))"#,
+        ),
+    );
+    assert_eq!(stdout, "en\n");
+    let error = outcome.error.unwrap();
+    assert_eq!(error.kind, "ferro.NotSupportedError");
+    assert!(error.message.contains("L1L9"), "{}", error.message);
+}

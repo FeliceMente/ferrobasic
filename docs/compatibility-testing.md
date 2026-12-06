@@ -105,7 +105,8 @@ host's own. The interpreter takes the machine it runs on as a value
   environment (`ferro_cli::use_reference_settings`: `TZ=UTC`,
   `LC_ALL=en_US.UTF-8`, `FERRO_TEST_ENV=b4x`, and `FERRO_TEST_UNSET`
   removed, in any case of its name). This is plain `std::env` and
-  `std::process`, the same on Linux, macOS and Windows.
+  `std::process`, the same on Linux, macOS and Windows; since `TZ` is
+  set, no test depends on the host's own zone.
 
 ## Test file layout
 

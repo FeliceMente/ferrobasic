@@ -281,11 +281,17 @@ Decisions behind them:
 `ferro run`, `ferro repl` and standalone binaries give a program the
 machine they run on, as the JVM gives it to B4J: the process environment
 (`GetEnvironmentVariable`, whose names match whatever their case, as on
-Windows), the default time zone (`TZ`, else the system's) and the default
-locale (`LC_ALL`, `LC_MESSAGES`, `LANG`), which the initial system
-properties `user.timezone`, `user.language` and `user.country` report.
-Where FerroBASIC cannot read the machine as the JVM does, see deviation
-D10 in [deviations.md](../deviations.md). A system property the JVM
+Windows), the default time zone and the default locale (`LC_ALL`,
+`LC_MESSAGES`, `LANG`), which the initial system properties
+`user.timezone`, `user.language` and `user.country` report. The zone is
+`TZ` when it names UTC, GMT or a fixed offset (`UTC-3`), else the
+system's when it is known to be UTC (a Unix `/etc/localtime` linking to
+UTC, or none). In any other zone, a named one or one FerroBASIC cannot
+read (Windows without `TZ`), what depends on the zone stops the program
+with `ferro.NotSupportedError`: its DST is not known yet (L1L9 in
+[open-questions.md](../open-questions.md#level-1-library)). Where
+FerroBASIC reads the locale differently from the JVM, see deviation D10
+in [deviations.md](../deviations.md). A system property the JVM
 defines from its own runtime (`java.version`, `os.name`, `user.home`, …)
 and the program has not set stops the program with
 `ferro.NotSupportedError`, which `Catch` does not catch. The conformance

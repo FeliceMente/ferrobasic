@@ -1322,7 +1322,8 @@ initialization keywords, rather than changed as part of research.
   Implemented (task F): the three tests pass, names match whatever their
   case on every host, and the harnesses run each test in the reference
   settings ([compatibility-testing.md](compatibility-testing.md#machine-dependent-values));
-  the machine's own zone and locale are deviation [D10](deviations.md).
+  a zone other than UTC or a fixed offset is refused at run time, and the
+  machine's own locale is deviation [D10](deviations.md).
 
 ## Porting
 

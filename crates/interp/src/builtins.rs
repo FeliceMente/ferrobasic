@@ -435,6 +435,11 @@ impl Machine<'_, '_> {
                 let key = property_key(a(0)?)?;
                 match self.properties.iter().find(|(k, _)| *k == key) {
                     Some((_, value)) => Ok(Value::str(value)),
+                    None if key == "user.timezone" => Err(Exc::new(
+                        NOT_SUPPORTED,
+                        self.host.zone.refusal().unwrap_or_default(),
+                    )
+                    .into()),
                     None if crate::host::is_jvm_property(&key) => Err(Exc::new(
                         NOT_SUPPORTED,
                         format!(

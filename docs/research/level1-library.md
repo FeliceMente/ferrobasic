@@ -380,8 +380,10 @@ so that `level1/environment_name_case` passes everywhere.
 `crates/interp/src/host.rs`. The three probes pass on both targets; the
 harnesses run them in the reference settings
 ([test contract](../compatibility-testing.md#machine-dependent-values)).
-Where FerroBASIC reads the zone and locale differently from the JVM is
-deviation [D10](../deviations.md). JVM-defined properties other than the
+A default zone other than UTC or a fixed offset (a named zone, or a
+system zone FerroBASIC cannot read, as on Windows without `TZ`) is
+refused at run time where it matters (**L1L9**); where FerroBASIC reads
+the locale differently from the JVM is deviation [D10](../deviations.md). JVM-defined properties other than the
 zone, the locale and the separators are refused at run time. The
 trailing `DefaultValue` arguments cannot be left out yet. Probes
 `level1/system_property_set` and `level1/is_dev_tool` record the

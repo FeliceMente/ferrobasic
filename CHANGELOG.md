@@ -33,8 +33,10 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
 
 - `GetEnvironmentVariable`, `GetSystemProperty`, `SetSystemProperty` and
   `IsDevTool` (task F of #146). Environment names match whatever their
-  case, as on Windows, on every host. The zone and locale come from `TZ`
-  and `LC_ALL`/`LC_MESSAGES`/`LANG`; a property the JVM defines from its
+  case, as on Windows, on every host. The zone comes from `TZ` (UTC, GMT
+  or a fixed offset), else from a system zone known to be UTC; any other
+  zone is refused at run time where it matters, as its DST is not known
+  yet. The locale comes from `LC_ALL`/`LC_MESSAGES`/`LANG`; a property the JVM defines from its
   runtime (`java.version`, `os.name`, …) stops the program with
   `ferro.NotSupportedError` unless the program set it. A call that leaves
   out the optional default is refused with a diagnostic that says so.
@@ -44,9 +46,9 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
 
 ### Known deviations
 
-- D10: on a host without `TZ` or `LANG` that the JVM would read otherwise
-  (Windows), the default zone is UTC and the locale `en-US`;
-  `user.timezone` always holds the zone's ID.
+- D10: on a host without `LC_ALL`, `LC_MESSAGES` or `LANG` whose locale
+  the JVM would read otherwise (Windows), the locale is `en-US`;
+  `user.timezone` always holds the zone's ID when it is known.
 
 - D9: `LastException.Message` of a null dereference and of reflection's
   IllegalArgumentException has no JDK detail text, and `SubString2` past
