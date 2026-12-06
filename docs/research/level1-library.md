@@ -433,7 +433,7 @@ samples checked 56 member/property/formatter cases across every signature group,
 Matcher members, CharsToString, property reads/writes and IsDevTool.
 Regex/DateTime accesses report the object's Level 1 diagnostic; byte/char
 conversions report Level 1 conversions; environment/property/IsDevTool calls
-report Level 1 process environment. A declared Matcher is an unknown type;
+report Level 1 process environment. A declared Matcher reports the Regex object (Level 1);
 Initialized/NotInitialized report Level 1 initialization checks (they
 were undeclared names until the rule for
 [recorded tests of a later level](../compatibility-testing.md#recorded-tests-of-a-later-level)

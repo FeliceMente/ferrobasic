@@ -44,7 +44,8 @@ A member not listed here gets a precise diagnostic. For example:
 | `Bit.And`, `Bit.Or`, `Bit.Xor`, `Bit.Not`, `Bit.ShiftLeft`, `Bit.ShiftRight`, `Bit.UnsignedShiftRight`, `Bit.ToHexString`, `Bit.ToBinaryString`, `Bit.ToOctalString`, `Bit.ParseInt(Value, Radix)` | Java `int` semantics; `ParseInt` accepts any Unicode decimal digit, as `Integer.parseInt` does |
 
 Not in Level 0: `Sleep`, `CallSub*`, `CallSubDelayed*`, `Sender`, `Me`,
-`StartMessageLoop`/`StopMessageLoop`, `File`, `DateTime`, `Regex`, `Timer`,
+`StartMessageLoop`/`StopMessageLoop`, `File`, `DateTime`, `Regex`, `Matcher`, `Timer`,
+`ResumableSub`,
 `SubExists`, `BytesToString`, `CharsToString`, `GetEnvironmentVariable`,
 `GetSystemProperty`/`SetSystemProperty`, `IsDevTool`, `Initialized`/`NotInitialized`,
 `Density`, `DipToCurrent`.

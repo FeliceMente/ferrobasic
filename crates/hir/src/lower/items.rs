@@ -243,10 +243,7 @@ impl Lowerer {
         } else if let Some(&id) = self.records.get(&key(&name)) {
             Ty::Record(id)
         } else {
-            self.error(
-                range(type_ref),
-                format!("unknown type `{name}`: library types are not supported at Level 0"),
-            );
+            self.error(range(type_ref), builtins::unknown_type(&name));
             Ty::Error
         };
         if is_array && base != Ty::Error {

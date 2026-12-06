@@ -81,6 +81,7 @@ fn every_builtin_is_on_the_page() {
 fn every_later_level_construct_is_on_the_page() {
     let page = page();
     let missing: Vec<_> = builtins::later_level_names()
+        .chain(builtins::later_level_type_names())
         .filter(|name| !named(&page, name))
         .collect();
     assert!(

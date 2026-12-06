@@ -189,10 +189,13 @@ with `ferro_rejects` kept, its `.expected` file and, when the recorded
 program ends on an error, its `exit_code` or `uncaught_error`.
 `crates/corpus` accepts that combination only at `level` 1 or higher; at
 Level 0 it stays an error, and so does `ferro_rejects` on a `negative`
-test at every level. `ferro-difftest`, on both targets:
+test at every level. Its `.expected` file must be readable UTF-8 text when
+the corpus loads, since nothing compares it yet. `ferro-difftest`, on both targets:
 
 - FerroBASIC refuses it with a diagnostic that names a later level (its
-  first diagnostic says "not supported at Level 0" or "arrive at Level"):
+  first diagnostic says "(Level N)" or "arrive at Level N", N from 1 up, as
+  for a keyword, object or library type the checker knows to be of a later
+  level; "unknown type `X`", which any unresolved type name gets, does not):
   **pending**, "Level N: not supported yet (recorded)", N being the test's
   level.
 - FerroBASIC refuses it with any other diagnostic: **fail**, with the

@@ -528,6 +528,16 @@ fn a_recorded_test_of_a_later_level_waits_for_its_construct() {
         v.detail,
         "rejected, but the original toolchain built it:\n`Missing` is not declared"
     );
+    // An unknown type is one too, unless it is a library type of a later
+    // level the checker knows (`Timer`, above).
+    let typo = later("later-typo", "    Dim n As Innt");
+    let v = judge(&typo, &Target::Interp, DEFAULT_TIMEOUT);
+    assert_eq!(v.state, State::Fail);
+    assert_eq!(
+        v.detail,
+        "rejected, but the original toolchain built it:\n\
+         unknown type `Innt`: library types are not supported at Level 0"
+    );
     // Built: the marker goes, and the recording is compared.
     let builds = later("later-builds", "    Log(1)");
     let v = judge(&builds, &Target::Interp, DEFAULT_TIMEOUT);
@@ -567,7 +577,8 @@ fn a_recorded_test_of_a_later_level_waits_for_its_construct() {
 fn which_diagnostics_name_a_later_level() {
     for later in [
         "`Sleep` is not supported at Level 0: it needs resumable subs (Level 2)",
-        "unknown type `Timer`: library types are not supported at Level 0",
+        "`Timer` is not supported at Level 0: it needs timers and events (Level 1)",
+        "inline Java (`#If Java`) is not supported at Level 0: it needs Java interop (Level 3)",
         "`Me` refers to a class instance: classes arrive at Level 1",
         "classes (`Class_Globals`) are not supported at Level 0: they arrive at Level 1",
         "`Wait For` is not supported at Level 0: it needs resumable subs (Level 2)",
@@ -579,6 +590,9 @@ fn which_diagnostics_name_a_later_level() {
         "Int has no member `Length` at Level 0",
         "undeclared variable `x` is used before it was assigned any value",
         "type tests (`Is`) are not supported yet",
+        "unknown type `Innt`: library types are not supported at Level 0",
+        "this directive is not supported at Level 0",
+        "`x` is not supported (Level 0)",
     ] {
         assert!(!names_a_later_level(firm), "{firm}");
     }

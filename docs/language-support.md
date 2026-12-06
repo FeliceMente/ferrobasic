@@ -53,7 +53,7 @@ The "not yet" rows come from the
 | Arrays of any rank: `Dim a(10) As Int`, `Dim m(3, 4) As Double` | ⚠️ | memory use differs (D2); tests `array_row_order`, `deep_equals` |
 | `Type` records, also with array fields | ⚠️ | a record nested in Lists about 49 levels deep, or holding itself, prints differently (D6); tests `record_printing`, `self_printing_record` |
 | `List`, `Map`, `StringBuilder`, `Exception` | ✅ | see "Built-in objects" below |
-| Library types: `Timer`, `JavaObject`, `B4XView`… | ❌ | Level 1 (`Timer`) and Level 3 (libraries) |
+| Library types: `Timer`, `Matcher`, `ResumableSub`, `JavaObject`, `B4XView`… | ❌ | Level 1 (`Timer`, `Matcher`), Level 2 (`ResumableSub`) and Level 3 (libraries) |
 
 ## Declarations
 
