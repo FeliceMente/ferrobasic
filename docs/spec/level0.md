@@ -435,7 +435,9 @@ From lowest to highest precedence.
   Type usable (run 21: `process_globals_for_each_untyped_named_like_type`).
   Over `Long` it is refused, "long is not a valid identifier." (recording
   run 25: `process_globals_for_each_untyped_named_like_builtin_type`), and
-  over another built-in type's name it is *(open)*, so an error. A
+  over another built-in type's name it is *(open)*, so an error (pending:
+  `process_globals_for_each_untyped_named_like_builtin_type_int`,
+  `_string`, `_map`). A
   built-in's name is still *(open)*, so an error (a Sub's name
   follows the rules for loops named like a Sub). In `Class_Globals` a loop uses a variable declared with `Dim`.
 - **`Do While c … Loop`** / **`Do Until c … Loop`**: tests before each iteration.

@@ -203,12 +203,14 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-After recording run 25 ([report](research/recording-run-25.md)), 102
+After recording run 25 ([report](research/recording-run-25.md)), 106
 tests are pending and none has a provisional result: 11 Level 0 probes
 recorded in run 25, each imported with the change that makes FerroBASIC
 pass it; 89 recorded Level 1 and 2 tests FerroBASIC does not build yet
-(81 Level 1, 8 Level 2); and 2 Level 1 probes for the next run
-(`level1/class_me_identity`, `level1/class_me_identity_object`).
+(81 Level 1, 8 Level 2); and 6 probes for the next run: 3 Level 0
+(`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
+`_string` and `_map`) and 3 Level 1 (`level1/class_me_identity`,
+`level1/class_me_identity_object`, `level1/class_missing_initialize_call`).
 
 - [x] `For` evaluates the step, then the limit, then the start (recording:
       `level0/for_evaluation_order`). That the start is assigned after the
@@ -687,10 +689,18 @@ evidence, while unchecked parts remain open:
       the same words (negative test
       `level0/process_globals_for_each_untyped_named_like_builtin_type_read_before`).
       FerroBASIC refuses both; until 0.1.2 it built the first and printed
-      `6`. It gives B4J's words for `Long` at the loop.
+      `6`. It gives B4J's words for `Long` where B4J does: at the loop, or
+      at the first read before it.
 - [ ] The same loop over the other built-in types' names (`Int`, `Map`
-      and the others) is not recorded. FerroBASIC refuses it as not known
-      yet.
+      and the others) is not recorded. Perhaps B4J refuses `Long` because
+      `long` is a Java keyword: `int` is one too, `string` and `map` are
+      not. Pending probes
+      `level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
+      `level0/process_globals_for_each_untyped_named_like_builtin_type_string`
+      and `level0/process_globals_for_each_untyped_named_like_builtin_type_map`
+      print `6` if the loop declares the variable; a build refusal prints
+      nothing. FerroBASIC refuses them as not known yet, at the loop, after
+      a read of the name too.
 - [ ] Whether an assignment in `Process_Globals` to a name nothing else
       declares declares a module `String` there, as it does in a Sub
       (`level0/undeclared_variable_type`). The refusal of
@@ -936,8 +946,15 @@ B4J's refusals are negative tests, which FerroBASIC refuses too.
   `level1/module_type_qualified`: refused, "Unknown type: module2" (a negative
   test).
 - [x] **Q9 — Class without Initialize.** Recording run 25,
-  `level1/class_missing_initialize`: builds, and the field reads its default:
-  `declared`, `0`.
+  `level1/class_missing_initialize`: builds, and the field of an instance
+  never initialized reads its default: `declared`, `0`.
+- [ ] **Q9 — Initialize called on a class without one.** Whether
+  `p.Initialize` builds when the class declares no `Initialize`, and
+  whether it runs `Class_Globals`. Pending probe
+  `level1/class_missing_initialize_call` prints `after=5` if the call runs
+  `Class_Globals` (`Public N As Int = 5`), `after=0` if it builds without
+  running it; a build refusal prints nothing. FerroBASIC does not build
+  several modules yet.
 - [x] **Q9 — Class without Class_Globals.** Recording run 25,
   `level1/class_missing_class_globals`: refused, "Sub class_globals is
   missing." (a negative test).

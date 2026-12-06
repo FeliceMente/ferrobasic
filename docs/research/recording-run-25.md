@@ -1622,8 +1622,13 @@ No output was expected before (an open question).
   `level1/class_me_identity_object` asks it with `Me` held in an `Object`.
 - FerroBASIC built `process_globals_for_each_untyped_named_like_builtin_type`,
   so it now refuses an untyped `Process_Globals` loop over `Long` with
-  B4J's words, and one over another built-in type's name as not known
-  yet. The other 15 negatives were already refused.
+  B4J's words, at the loop or at a read of `Long` before it, and one over
+  another built-in type's name as not known yet, with three probes for
+  the next run (`Int`, `String`, `Map`). The other 15 negatives were
+  already refused.
+- `class_missing_initialize` declares an instance and never calls
+  `Initialize`, so new probe `level1/class_missing_initialize_call` asks
+  whether that call builds, and runs `Class_Globals`.
 - `map_keys_add_at_last_in_for_each`, `map_keys_clear_in_for_each` and
   `exception_message_number_format` print what FerroBASIC prints and pass.
 - The other 11 Level 0 recordings need FerroBASIC changes, so each is

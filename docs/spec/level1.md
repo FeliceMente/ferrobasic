@@ -169,8 +169,11 @@ listed at the [end of the page](#jcore-references).
   B4A tutorial: "Classes must have the following two subs"). B4J refuses a
   class without `Class_Globals`, "Sub class_globals is missing." (recorded:
   `level1/class_missing_class_globals`), but builds one without
-  `Initialize`, whose `Initialize` call then sets up its variables
-  (recorded: `level1/class_missing_initialize`, `declared`, `0`) (Q9).
+  `Initialize`: an instance declared and never initialized reads a field's
+  default (recorded: `level1/class_missing_initialize`, `declared`, `0`).
+  Whether a call to the missing `Initialize` builds, and runs
+  `Class_Globals`, is *(open)*: pending probe
+  `level1/class_missing_initialize_call` (Q9).
 - `Class_Globals` declares the instance variables. `Public`, `Private` and
   `Dim` follow the rules of `Process_Globals`: `Dim` is public, as `Public`
   is (docs: Language §2.6.1). Other modules read and write a public one as
@@ -741,8 +744,10 @@ terminates.
    and what does each print when used?
    Probes `level1/class_missing_initialize`,
    `level1/class_missing_class_globals`, `level1/class_process_globals`.
-   Run 25: `class_missing_initialize`: builds, and the field reads its
-   default: `declared`, `0`; `class_missing_class_globals`: refused, "Sub
+   Run 25: `class_missing_initialize`: builds, and the field of an instance
+   never initialized reads its default: `declared`, `0` (whether a call to
+   the missing `Initialize` builds is pending:
+   `level1/class_missing_initialize_call`); `class_missing_class_globals`: refused, "Sub
    class_globals is missing." (a negative test); `class_process_globals`:
    builds, and the class's `Process_Globals` does not run: `appstart`,
    `initialize`.

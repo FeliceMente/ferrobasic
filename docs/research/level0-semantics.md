@@ -610,7 +610,9 @@ cast does and the forum reported (**recorded**: `double_to_int_assign`).
   test), nor after a read of `Long` there, refused at the read with the
   same words (**recorded**, run 25:
   `process_globals_for_each_untyped_named_like_builtin_type_read_before`,
-  negative test). The other built-in types' names are **open**. A read or
+  negative test). The other built-in types' names are **open** (pending:
+  `process_globals_for_each_untyped_named_like_builtin_type_int`,
+  `_string`, `_map`). A read or
   an assignment there before a `Dim … As Object` builds too, the read giving
   `Null` (**recorded**: `process_globals_read_before_dim_object`,
   `process_globals_assign_before_dim_object`). It builds over a parameter `Object`
