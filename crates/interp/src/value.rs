@@ -1182,20 +1182,24 @@ pub fn java_class_name(v: &Value, program: &Program) -> Option<String> {
             s.push_str(&array_descriptor(&a.elem));
             s
         }
-        // A Type is a static class nested in its module's class, named in
-        // lower case after an underscore: `b4j.example.main$_point`
-        // (`level0/record_get_type`). Level 0 declares Types in Main only.
-        Value::Record(r) => format!(
-            "{}.main$_{}",
-            program.package.as_deref().unwrap_or(DEFAULT_PACKAGE),
-            program
-                .records
-                .get(r.id.0 as usize)
-                .map_or(String::new(), |rec| rec.name.to_lowercase())
-        ),
+        Value::Record(r) => record_class_name(r.id, program),
         Value::View(_, true, _) => "java.util.LinkedHashMap$LinkedKeySet".into(),
         Value::View(_, false, _) => "java.util.LinkedHashMap$LinkedValues".into(),
     })
+}
+
+/// Java's name of a Type's class: a static class nested in its module's
+/// class, named in lower case after an underscore: `b4j.example.main$_point`
+/// (`level0/record_get_type`). Level 0 declares Types in Main only.
+pub fn record_class_name(id: RecordId, program: &Program) -> String {
+    format!(
+        "{}.main$_{}",
+        program.package.as_deref().unwrap_or(DEFAULT_PACKAGE),
+        program
+            .records
+            .get(id.0 as usize)
+            .map_or(String::new(), |rec| rec.name.to_lowercase())
+    )
 }
 
 /// The JDK's `ClassCastException` message for a cast of an object of class

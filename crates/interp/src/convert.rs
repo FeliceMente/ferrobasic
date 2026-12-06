@@ -310,13 +310,7 @@ pub fn convert(v: Value, from: &Ty, to: &Ty, program: &Program) -> Result<Value,
         Ty::Record(id) => match &v {
             Value::Null => Ok(v),
             Value::Record(r) if r.id == *id => Ok(v),
-            _ => {
-                let name = program
-                    .records
-                    .get(id.0 as usize)
-                    .map_or("record", |r| r.name.as_str());
-                Err(class_cast(&v, name, program))
-            }
+            _ => Err(class_cast(&v, &record_class_name(*id, program), program)),
         },
         Ty::Iterable | Ty::Void | Ty::Null | Ty::Error => Ok(v),
     }
