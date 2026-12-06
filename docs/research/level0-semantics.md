@@ -627,10 +627,17 @@ cast does and the forum reported (**recorded**: `double_to_int_assign`).
   `process_globals_undeclared_read`). In `Process_Globals`, by contrast, a
   read before the untyped loop that declares the name builds and gives
   `Null` (**recorded**, run 24: `process_globals_for_each_untyped_read_before`;
-  with a `Type`'s name it is open),
+  with a `Type`'s name too, **recorded**, run 25:
+  `process_globals_for_each_untyped_named_like_type_read_before`),
   while an assignment before it is refused ("Current declaration does not
   match previous one.", **recorded**, run 24:
-  `process_globals_for_each_untyped_assign_before`). The real-world corpus's
+  `process_globals_for_each_untyped_assign_before`): an assignment of an
+  integer there declares a module `String` (**recorded**, run 25:
+  `process_globals_undeclared_assign`, `after=9`, `type=java.lang.String`).
+  Another value, an assignment after a read of the name there, one to a
+  built-in name (`Long`, `Bit`, `IIf`, `Array`, …), and an integer after
+  a first assignment of another value, are **open** (pending:
+  `process_globals_undeclared_read_before_assign`). The real-world corpus's
   `JSONWebToken.bas`, a class, loops `For Each Key In Claims.Keys` in
   `setClaims` with `Key` declared nowhere.
 - **`For Each` over a statically typed Object** is a compile-time error:

@@ -213,14 +213,15 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-After recording run 25 ([report](research/recording-run-25.md)), 105
-tests are pending and none has a provisional result: 6 Level 0 probes
+After recording run 25 ([report](research/recording-run-25.md)), 104
+tests are pending and none has a provisional result: 4 Level 0 probes
 recorded in run 25, each imported with the change that makes FerroBASIC
 pass it; 89 recorded Level 1 and 2 tests FerroBASIC does not build yet
-(81 Level 1, 8 Level 2); and 10 probes for the next run: 7 Level 0
+(81 Level 1, 8 Level 2); and 11 probes for the next run: 8 Level 0
 (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
-`_string` and `_map`, and `level0/keyword_name_case_dim_const`,
-`_dim_multi_first`, `_dim_multi_second` and `_dim_no_value`) and 3 Level 1 (`level1/class_me_identity`,
+`_string` and `_map`, `level0/process_globals_undeclared_read_before_assign`,
+and `level0/keyword_name_case_dim_const`, `_dim_multi_first`,
+`_dim_multi_second` and `_dim_no_value`) and 3 Level 1 (`level1/class_me_identity`,
 `level1/class_me_identity_object`, `level1/class_missing_initialize_call`).
 
 - [x] `For` evaluates the step, then the limit, then the start (recording:
@@ -682,16 +683,11 @@ evidence, while unchecked parts remain open:
       `seen=5`, `seen=6`, `after=6`, recording run 24:
       `level0/process_globals_for_each_untyped_read_before`), as FerroBASIC
       does.
-- [ ] The same read before the loop when the name is a `Type`'s: run 21
-      records the loop over a `Type`'s name
-      (`level0/process_globals_for_each_untyped_named_like_type`), run 24
-      the read before a loop over an ordinary name, but not the two
-      together. Pending probe
-      `level0/process_globals_for_each_untyped_named_like_type_read_before`
-      prints `before=[null]`, then `6`, if the read sees the variable.
-      Recording run 25 says it does (`before=[null]`, `6`); the recording
-      is imported with the change that makes FerroBASIC build it, which
-      still refuses it meanwhile ("`Point` is a type, not a value").
+- [x] The same read before the loop when the name is a `Type`'s builds
+      too: the read sees the variable the loop declares, as `Null`
+      (`before=[null]`, `6`, recording run 25:
+      `level0/process_globals_for_each_untyped_named_like_type_read_before`),
+      as FerroBASIC does.
 - [x] An untyped `For Each` in `Process_Globals` over `Long` does not
       build, unlike one over a `Type`'s name: "long is not a valid
       identifier." (recording run 25, negative test
@@ -712,15 +708,21 @@ evidence, while unchecked parts remain open:
       print `6` if the loop declares the variable; a build refusal prints
       nothing. FerroBASIC refuses them as not known yet, at the loop, after
       a read of the name too.
-- [ ] Whether an assignment in `Process_Globals` to a name nothing else
-      declares declares a module `String` there, as it does in a Sub
-      (`level0/undeclared_variable_type`). The refusal of
-      `level0/process_globals_for_each_untyped_assign_before` suggests it.
-      Pending probe `level0/process_globals_undeclared_assign` prints
-      `after=9` and `type=java.lang.String` if so. Recording run 25 says it
-      does; the recording is imported with the change that makes FerroBASIC
-      build it, which still refuses it meanwhile ("`u` is not declared:
-      declare it with `Dim u As <type>`").
+- [x] An assignment of an integer in `Process_Globals` to a name nothing
+      else declares declares a module `String` there, as in a Sub:
+      `after=9`, `type=java.lang.String` (recording run 25:
+      `level0/process_globals_undeclared_assign`), as FerroBASIC does.
+- [ ] The same assignment of another value (a String, a fraction, an
+      expression), or after a read of the name there, or after a loop over
+      it, or to a built-in name (`Long`, `Bit`, `IIf`, `Array`, …); and
+      whether an integer assigned after a first assignment of another
+      value declares the name. FerroBASIC refuses them as not known yet, and
+      only the first assignment of a name may declare it. Pending probe
+      `level0/process_globals_undeclared_read_before_assign` asks the read
+      first: a build refusal prints nothing, and if it builds the read
+      gives `before=[]` (the String) or `before=[null]`, then `after=9`
+      and `type=java.lang.String`. The same read in a Sub is
+      [#180](https://github.com/FeliceMente/ferrobasic/issues/180).
 - [x] In `Process_Globals`, a module variable read or assigned before its
       `Dim … As Object` there builds, one variable, and the read gives
       `Null` (recording run 19:
