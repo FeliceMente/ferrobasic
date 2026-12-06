@@ -495,7 +495,7 @@ fn caught_conversion_errors_have_their_kind() {
         "java.lang.NumberFormatException: For input string: \"abc\"\n\
          java.lang.RuntimeException: Cannot parse: yes as boolean\n\
          java.lang.NumberFormatException: For input string: \"true\"\n\
-         java.lang.ClassCastException: class java.lang.Integer cannot be cast to class java.util.Map\n"
+         java.lang.ClassCastException: class java.lang.Integer cannot be cast to class java.util.Map (java.lang.Integer and java.util.Map are in module java.base of loader 'bootstrap')\n"
     );
 }
 
@@ -951,7 +951,7 @@ fn list_errors() {
         "java.lang.RuntimeException: Object should first be initialized (List).\n\
          java.lang.IndexOutOfBoundsException: Index 5 out of bounds for length 1\n\
          java.lang.IndexOutOfBoundsException: Index: 3, Size: 1\n\
-         java.lang.ClassCastException: class java.lang.Double cannot be cast to class java.lang.Integer\n\
+         java.lang.ClassCastException: class java.lang.Double cannot be cast to class java.lang.Integer (java.lang.Double and java.lang.Integer are in module java.base of loader 'bootstrap')\n\
          java.lang.UnsupportedOperationException\n\
          java.lang.RuntimeException: Object should first be initialized (Map).\n\
          java.lang.RuntimeException: Object should first be initialized (StringBuilder).\n"
@@ -1907,11 +1907,11 @@ fn object_to_array_checks_the_whole_type() {
     });
     assert_eq!(
         stdout_of(&p),
-        "java.lang.ClassCastException: class [I cannot be cast to class [Ljava.lang.Object;\n\
-         java.lang.ClassCastException: class [I cannot be cast to class [J\n\
-         java.lang.ClassCastException: class [[I cannot be cast to class [I\n\
+        "java.lang.ClassCastException: class [I cannot be cast to class [Ljava.lang.Object; ([I and [Ljava.lang.Object; are in module java.base of loader 'bootstrap')\n\
+         java.lang.ClassCastException: class [I cannot be cast to class [J ([I and [J are in module java.base of loader 'bootstrap')\n\
+         java.lang.ClassCastException: class [[I cannot be cast to class [I ([[I and [I are in module java.base of loader 'bootstrap')\n\
          ok\nok\n\
-         java.lang.ClassCastException: class [Ljava.lang.String; cannot be cast to class [[Ljava.lang.String;\n\
+         java.lang.ClassCastException: class [Ljava.lang.String; cannot be cast to class [[Ljava.lang.String; ([Ljava.lang.String; and [[Ljava.lang.String; are in module java.base of loader 'bootstrap')\n\
          ok\n"
     );
 }

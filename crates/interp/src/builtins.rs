@@ -248,20 +248,13 @@ impl Machine<'_, '_> {
             let Some(c) = comparable_class(k) else {
                 return Err(Exc::new(
                     CLASS_CAST,
-                    format!(
-                        "class {} cannot be cast to class java.lang.Comparable",
-                        self.class_name(k)
-                    ),
+                    class_cast_message(&self.class_name(k), "java.lang.Comparable"),
                 ));
             };
             if Some(c) != comparable_class(first) {
                 return Err(Exc::new(
                     CLASS_CAST,
-                    format!(
-                        "class {} cannot be cast to class {}",
-                        self.class_name(k),
-                        self.class_name(first)
-                    ),
+                    class_cast_message(&self.class_name(k), &self.class_name(first)),
                 ));
             }
         }
