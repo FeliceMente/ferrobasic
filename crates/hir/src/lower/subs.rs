@@ -49,13 +49,37 @@ impl Lowerer {
         let Some(body) = child(node, BLOCK) else {
             return;
         };
-        if !self.in_process_globals {
+        if self.in_process_globals {
+            self.refuse_keyword_named_globals(&body);
+        } else {
             self.hoist_locals(&body);
         }
         let block = self.block(&body);
         let sub = &mut self.module.subs[id.0 as usize];
         sub.body = block;
         sub.locals = std::mem::take(&mut self.locals);
+    }
+
+    /// A module variable named like a keyword. The parser takes such a name
+    /// only in a `Dim … As` of its own line, which B4J builds for a local
+    /// that nothing reads (recording run 25: `keyword_name_case_dim_only`
+    /// and the others); no recording shows a module variable.
+    fn refuse_keyword_named_globals(&mut self, body: &SyntaxNode) {
+        for decl in body.descendants().filter(|n| n.kind() == DECLARATOR) {
+            let Some(token) = child(&decl, NAME).and_then(|n| tokens(&n).next()) else {
+                continue;
+            };
+            if matches!(token.kind(), IDENT | IN_KW | EACH_KW) {
+                continue;
+            }
+            let message = Refusal::open(
+                format!("`{}` is a keyword", token.text()),
+                format!("it may name a variable of `{}`", self.globals_sub()),
+                "use another name",
+            )
+            .message();
+            self.error(token.text_range(), message);
+        }
     }
 
     pub(super) fn declare_local(&mut self, name: &str, ty: Ty, at: TextRange) {

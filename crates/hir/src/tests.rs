@@ -2320,3 +2320,41 @@ fn process_globals_untyped_loop_named_like_builtin_type() {
         assert!(!has(&d, "must be declared first"), "{d:?}");
     }
 }
+
+#[test]
+fn dim_only_keyword_locals() {
+    let sub = |body: &str| {
+        format!("Sub Process_Globals\nEnd Sub\nSub AppStart (Args() As String)\n{body}\nEnd Sub\n")
+    };
+    // Recorded (run 25): a `Dim` alone of these builds.
+    for name in ["Case", "Continue", "Else", "Exit", "Return"] {
+        ok(&sub(&format!(
+            "    Dim {name} As Int = 4\n    Log(\"declared\")"
+        )));
+    }
+    // Recorded (run 24): a read is refused. Not recorded: a `Dim` without
+    // `As`, on a line after `Then`, or of a module variable.
+    for program in [
+        sub("    Dim Case As Int = 4\n    Log(Case + 1)"),
+        sub("    Dim Exit = 4"),
+        sub("    If True Then Dim Return As Int = 4"),
+        sub("    Private Else As Int = 4"),
+        sub("    Dim Private As Int = 4"),
+    ] {
+        assert!(
+            !ferro_syntax::parse(&program).errors().is_empty(),
+            "{program}"
+        );
+    }
+    let d = errors(
+        "Sub Process_Globals\n    Dim Case As Int = 4\nEnd Sub\nSub AppStart (Args() As String)\nEnd Sub\n",
+    );
+    assert!(
+        has(
+            &d,
+            "`Case` is a keyword: whether it may name a variable of `Process_Globals` is not \
+             known yet"
+        ),
+        "{d:?}"
+    );
+}
