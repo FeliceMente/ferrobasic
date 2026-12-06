@@ -7,6 +7,27 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
 
 ## Unreleased
 
+### Language, as in B4J
+
+- An untyped `For Each` in `Process_Globals` over `Long` is refused with
+  B4J's words, "`Long` is not a valid identifier"; FerroBASIC built it
+  before. One over another built-in type's name (`Int`, `Map`, …) is
+  refused as not known yet.
+
+### Recorded from B4J
+
+- [Recording run 25](docs/research/recording-run-25.md) records the 120
+  probes of the Level 0 follow-ups and of the Level 1 and 2 plan. It
+  settles the Level 1 language questions of `docs/spec/level1.md` but
+  one, and the ten Level 1 library questions. FerroBASIC does not build
+  Level 1 yet: its recorded tests count as pending until it does. The
+  17 probes B4J refused are negative tests but one, whose question a
+  new probe asks again. Level 0 recordings that need FerroBASIC changes
+  land with them.
+- 466 conformance tests: 358 pass in the interpreter and as standalone
+  binaries, 6 are documented deviations and 102 are pending (11 Level 0,
+  83 Level 1, 8 Level 2).
+
 ### Testing and tools
 
 - Every pull request into `dev` runs the full `scripts/check-all.sh` on

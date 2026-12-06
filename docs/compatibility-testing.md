@@ -230,15 +230,29 @@ file: its expected stdout, derived by hand from the sources in
 
 ### Current recording status
 
-[Run 24](research/recording-run-24.md) (2026-11-21) recorded 123 tests:
-the 78 negative and 6 deviation tests, and 39 Level 0 probes. Both
-conformance targets report **465 tests, 339 passing, 6 documented
-deviations, 0 failures, 120 pending and 0 passes against provisional
-output**. Passes include negative tests rejected as expected. Of the 39
-probes, 19 were refused and are negative tests, and all 20 recordings
-pass. The 120 pending tests (18 Level 0, 93 Level 1 and 9 Level 2)
-await run 25. No
-`.provisional` files remain. The conformance gate is
+[Run 25](research/recording-run-25.md) (2026-12-06) recorded 223 tests:
+the 97 negative and 6 deviation tests, and 120 probes (18 Level 0, 93
+Level 1, 9 Level 2). Both conformance targets report **466 tests, 358
+passing, 6 documented deviations, 0 failures, 102 pending and 0 passes
+against provisional output**. Passes include negative tests rejected as
+expected. By level:
+
+| Level | pass | fail | deviation | pending |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 346 | 0 | 6 | 11 |
+| 1 | 11 | 0 | 0 | 83 |
+| 2 | 1 | 0 | 0 | 8 |
+
+Of the 120 probes, 17 were refused: 16 are negative tests, and
+`level1/class_me_identity` stays pending, with new probe
+`level1/class_me_identity_object` for the next run. The 11 Level 0
+pending tests are recorded, and each is imported with the change that
+makes FerroBASIC pass it. The 89 recorded Level 1 and 2 tests are
+pending until FerroBASIC implements them (the
+[folder rule](#test-file-layout) and
+[recorded tests of a later level](#recorded-tests-of-a-later-level)).
+[Run 24](research/recording-run-24.md) (2026-11-21) recorded the 39
+Level 0 probes before them. No `.provisional` files remain. The conformance gate is
 satisfied, and the first M1 [Language Server diagnostics](language-server.md)
 are implemented
 ([roadmap](roadmap.md#m1-task-breakdown-second-part-complete)).

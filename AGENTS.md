@@ -26,9 +26,11 @@ every milestone. Do not add a CLAUDE.md, or Claude Code will stop reading this f
   The REPL walkthrough is in `docs/tutorial.md`, section 9.
   The Level 0 corpus is recorded with B4J 10.70 on a Windows
   machine by `tools/recorder`; new pending tests go into the next recording
-  run. Recording run 24 is imported. With the Level 1 library probes, there are
-  465 conformance tests: 339 passing, 6 deviations, 120 pending and none
-  provisional. The 120 pending tests await the next recording run (25). A
+  run. Recording run 25 is imported: 466 conformance tests, 358 passing,
+  6 deviations, 102 pending (11 Level 0, 83 Level 1, 8 Level 2) and none
+  provisional. The 11 Level 0 pending tests are recorded and land with
+  the changes that make FerroBASIC pass them; the Level 1 and 2 ones wait
+  for their implementation (task F), but for one probe for the next run. A
   test of several modules is a folder holding `Main.bas`
   (`docs/compatibility-testing.md`, "Test file layout"). See
   `docs/roadmap.md`.
