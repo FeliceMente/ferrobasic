@@ -578,6 +578,7 @@ impl Lowerer {
         let mut assigns = Vec::new();
         let mut read = HashSet::new();
         let mut looped = HashSet::new();
+        let mut assigned = HashSet::new();
         for found in in_source_order(sub, true) {
             match &found {
                 Found::Use(node) => {
@@ -594,9 +595,12 @@ impl Lowerer {
                     if read.contains(&k) && !before.contains(&k) {
                         self.read_before_assigned.insert(k.clone());
                     }
-                    // After a loop over the name, what the assignment
-                    // declares is not recorded: it declares nothing.
-                    if !looped.contains(&k) {
+                    // Only the first assignment of a name may declare it.
+                    // After a loop over the name, what it declares is not
+                    // recorded: it declares nothing.
+                    if !assigned.insert(k.clone()) {
+                        self.later_assignments.insert(range(&node));
+                    } else if !looped.contains(&k) {
                         assigns.push(node);
                     }
                     before.insert(k.clone());
@@ -678,13 +682,17 @@ impl Lowerer {
     /// (recording run 25: `process_globals_undeclared_assign`, `after=9`,
     /// `type=java.lang.String`). Another value is not recorded: the
     /// assignment is refused as not known yet when it is lowered, as is one
-    /// after a read of the name there, which no recording settles.
+    /// after a read of the name there, a later assignment after a first one
+    /// that declares nothing, and one to a built-in name (`builtin_name`:
+    /// `Long`, `Bit`, `IIf`, `Array` …), which no recording settles. `assigns` holds the first
+    /// assignment of each name.
     fn declare_assigned_globals(&mut self, assigns: &[SyntaxNode]) {
         for target in assigns {
             let text = name_of(target);
             if self.globals.contains_key(&key(&text))
                 || self.read_before_assigned.contains(&key(&text))
                 || !self.plain_name(&text)
+                || builtin_name(&text)
                 || target.kind() != NAME_REF
                 || !assigned_integer_literal(target)
             {

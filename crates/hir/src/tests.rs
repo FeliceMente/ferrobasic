@@ -2365,6 +2365,58 @@ fn process_globals_assignment_declares_a_string() {
         "{d:?}"
     );
     ok(&globals("u = 9\n    Log(u)\n    u = 10"));
+    // Only the first assignment of a name may declare it: a later integer
+    // after another value declares nothing.
+    for lines in ["u = \"x\"\n    u = 9", "u = 4 + 5\n    u = 9"] {
+        let d = errors(&globals(lines));
+        assert!(
+            has(
+                &d,
+                "`u` is not declared: whether an assignment after the first one declares it \
+                 in `Process_Globals` is not known yet"
+            ),
+            "{lines}: {d:?}"
+        );
+    }
+    ok(&globals("u = 9\n    u = \"x\""));
+    // Nor is one to a built-in name recorded, even after a read of it.
+    let named = |line: &str, read: &str| {
+        format!(
+            "Sub Process_Globals\n    {line}\nEnd Sub\nSub AppStart (Args() As String)\n    Log({read})\nEnd Sub\n"
+        )
+    };
+    for (line, read, subject) in [
+        ("Long = 9", "Long", "`Long` is the name of a built-in type"),
+        (
+            "Log(Long)\n    Long = 9",
+            "Long",
+            "`Long` is the name of a built-in type",
+        ),
+        ("Bit = 9", "Bit", "`Bit` is a built-in name"),
+        (
+            "IIf = 9",
+            "IIf(True, \"yes\", \"no\")",
+            "`IIf` is a built-in name",
+        ),
+        (
+            "Array = 9",
+            "Array(1, 2).Length",
+            "`Array` is a built-in name",
+        ),
+        ("Sleep = 9", "1", "`Sleep` is a built-in name"),
+    ] {
+        let d = errors(&named(line, read));
+        assert!(
+            has(
+                &d,
+                &format!(
+                    "{subject}: whether an assignment declares a variable of that name in \
+                     `Process_Globals` is not known yet"
+                )
+            ),
+            "{line}: {d:?}"
+        );
+    }
     // A `Type`'s name is not declared by an assignment, in a Sub either.
     let d = errors(&format!(
         "Sub Process_Globals\n    Type Point (X As Int)\n    Point = 5\nEnd Sub\n{}",
