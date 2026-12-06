@@ -1,7 +1,11 @@
 # Conformance test metadata. See docs/compatibility-testing.md.
-status = "pending-recording"
+status = "negative"   # pending-recording | recorded | deviation | negative
 level = 1
 features = ["modules", "scope"]
+
+# First refused by B4J 10.70 in recording run 25 (2026-12-06):
+# "Current declaration does not match previous one.", at `Dim Module2 As Int = 7`.
+# A local variable cannot take the name of a module (Q7).
 
 [recording]
 product = "B4J"

@@ -5,8 +5,8 @@ Sub AppStart (Args() As String)
     ' Q5 of docs/spec/level1.md: Call another module's private Sub?
     ' Prints private sub if B4J allows the call; a build refusal shows the
     ' diagnostic.
-    ' FerroBASIC does not build several modules yet; the harnesses count
-    ' this test as pending.
-    ' See docs/open-questions.md, Level 1.
+    ' First refused by B4J 10.70 in recording run 25 (2026-12-06):
+    ' "Unknown member: g"
+    ' FerroBASIC refuses it too. See docs/open-questions.md.
     Module2.G
 End Sub

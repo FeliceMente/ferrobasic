@@ -1,7 +1,11 @@
 # Conformance test metadata. See docs/compatibility-testing.md.
-status = "pending-recording"
+status = "negative"   # pending-recording | recorded | deviation | negative
 level = 1
 features = ["classes", "properties"]
+
+# First refused by B4J 10.70 in recording run 25 (2026-12-06):
+# "Property: _text is readonly.", at `p.Text = "a"`.
+# A property with a getter and no setter cannot be assigned (Q11).
 
 [recording]
 product = "B4J"

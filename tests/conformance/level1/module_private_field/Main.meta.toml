@@ -1,7 +1,11 @@
 # Conformance test metadata. See docs/compatibility-testing.md.
-status = "pending-recording"
+status = "negative"   # pending-recording | recorded | deviation | negative
 level = 1
 features = ["modules", "scope"]
+
+# First refused by B4J 10.70 in recording run 25 (2026-12-06):
+# "Unknown member: p", at `Log(Module2.P)`.
+# A Private module variable is not visible from another module (Q5).
 
 [recording]
 product = "B4J"

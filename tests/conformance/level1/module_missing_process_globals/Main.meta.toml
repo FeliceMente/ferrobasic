@@ -1,7 +1,11 @@
 # Conformance test metadata. See docs/compatibility-testing.md.
-status = "pending-recording"
+status = "negative"   # pending-recording | recorded | deviation | negative
 level = 1
 features = ["modules", "process-globals"]
+
+# First refused by B4J 10.70 in recording run 25 (2026-12-06):
+# "Sub process_globals is missing.", at `'Static code module`.
+# A code module must declare Sub Process_Globals (Q3).
 
 [recording]
 product = "B4J"

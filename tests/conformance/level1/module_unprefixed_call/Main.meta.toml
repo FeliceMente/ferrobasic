@@ -1,7 +1,11 @@
 # Conformance test metadata. See docs/compatibility-testing.md.
-status = "pending-recording"
+status = "negative"   # pending-recording | recorded | deviation | negative
 level = 1
 features = ["modules", "sub-call"]
+
+# First refused by B4J 10.70 in recording run 25 (2026-12-06):
+# "Undeclared variable 'f' is used before it was assigned any value.", at `F`.
+# A Sub of another module cannot be called without its module's name (Q4).
 
 [recording]
 product = "B4J"

@@ -6,9 +6,9 @@ Sub AppStart (Args() As String)
     ' If the declaration builds, prints the record with X set to 7 and its
     ' JVM class name (for example b4j.example.module2$_pt); otherwise the
     ' diagnostic identifies the rejected spelling.
-    ' FerroBASIC does not build several modules yet; the harnesses count
-    ' this test as pending.
-    ' See docs/open-questions.md, Level 1.
+    ' First refused by B4J 10.70 in recording run 25 (2026-12-06):
+    ' "Unknown type: module2"
+    ' FerroBASIC refuses it too. See docs/open-questions.md.
     Dim p As Module2.Pt
     p.Initialize
     p.X = 7

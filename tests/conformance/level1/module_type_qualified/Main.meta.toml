@@ -1,7 +1,11 @@
 # Conformance test metadata. See docs/compatibility-testing.md.
-status = "pending-recording"
+status = "negative"   # pending-recording | recorded | deviation | negative
 level = 1
 features = ["modules", "type"]
+
+# First refused by B4J 10.70 in recording run 25 (2026-12-06):
+# "Unknown type: module2", at `Dim p As Module2.Pt`.
+# A Type cannot be named through its module, as Module2.Pt (Q8).
 
 [recording]
 product = "B4J"

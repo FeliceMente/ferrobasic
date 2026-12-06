@@ -1,8 +1,11 @@
 # Conformance test metadata. See docs/compatibility-testing.md.
-status = "pending-recording"
-ferro_rejects = true   # rejected until a recording shows what B4J does
+status = "negative"   # pending-recording | recorded | deviation | negative
 level = 2
 features = ["resumable-subs", "sub-return"]
+
+# First refused by B4J 10.70 in recording run 25 (2026-12-06):
+# "Resumable subs return type must be ResumableSub (or none).", at `Sub F As Int`.
+# A resumable Sub must return ResumableSub or nothing (Q26).
 
 [recording]
 product = "B4J"

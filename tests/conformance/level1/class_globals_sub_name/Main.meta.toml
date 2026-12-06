@@ -1,7 +1,11 @@
 # Conformance test metadata. See docs/compatibility-testing.md.
-status = "pending-recording"
+status = "negative"   # pending-recording | recorded | deviation | negative
 level = 1
 features = ["classes", "scope"]
+
+# First refused by B4J 10.70 in recording run 25 (2026-12-06):
+# "Variable name cannot be the same as a sub name (value).", at `Dim Value As Int = 7`.
+# A class variable cannot share its name with a Sub of the class (Q10).
 
 [recording]
 product = "B4J"
