@@ -554,6 +554,29 @@ fn a_recorded_test_of_a_later_level_waits_for_its_construct() {
         judge(&unrecorded, &Target::Interp, DEFAULT_TIMEOUT).detail,
         "recorded, but has no .expected output"
     );
+    // A `.provisional` file does not stand in for it.
+    let mut provisional = program(
+        "later-prov",
+        Status::Recorded,
+        true,
+        Some(("provisional", "1\n")),
+    );
+    provisional.level = Some(1);
+    source(&provisional, "    Dim t As Timer");
+    let v = verdict(
+        &provisional,
+        Run::Rejected(
+            "`Timer` is not supported at Level 0: it needs timers and events (Level 1)".into(),
+        ),
+    );
+    assert_eq!(
+        (v.state, v.detail.as_str()),
+        (State::Fail, "recorded, but has no .expected output")
+    );
+    assert_eq!(
+        judge(&provisional, &Target::Interp, DEFAULT_TIMEOUT).detail,
+        "recorded, but has no .expected output"
+    );
 
     // At Level 0 a recorded test FerroBASIC refuses still fails, whatever
     // the diagnostic.

@@ -142,8 +142,10 @@ fn several_modules(program: &Program) -> Verdict {
 /// is pending only while FerroBASIC refuses it for a construct of a later
 /// level; any other refusal is a bug.
 fn recorded_later_level(program: &Program, first: &str) -> Verdict {
-    // Read, not only found: the corpus checked it is a readable text file.
-    if program.expected_output().is_none() {
+    // The recording itself: `expected_output` would fall back to a
+    // `.provisional` file. The corpus checked, when it loaded the test, that
+    // an `.expected` file is readable text.
+    if !program.path.with_extension("expected").is_file() {
         return Verdict::new(State::Fail, "recorded, but has no .expected output");
     }
     if !names_a_later_level(first) {
