@@ -232,15 +232,15 @@ file: its expected stdout, derived by hand from the sources in
 
 [Run 25](research/recording-run-25.md) (2026-12-06) recorded 223 tests:
 the 97 negative and 6 deviation tests, and 120 probes (18 Level 0, 93
-Level 1, 9 Level 2). Both conformance targets report **476 tests, 366
-passing, 9 documented deviations, 0 failures, 101 pending and 0 passes
+Level 1, 9 Level 2). Both conformance targets report **484 tests, 367
+passing, 9 documented deviations, 0 failures, 108 pending and 0 passes
 against provisional output**. Passes include negative tests rejected as
 expected. By level:
 
 | Level | pass | fail | deviation | pending |
 | --- | ---: | ---: | ---: | ---: |
 | 0 | 354 | 0 | 9 | 9 |
-| 1 | 11 | 0 | 0 | 84 |
+| 1 | 12 | 0 | 0 | 91 |
 | 2 | 1 | 0 | 0 | 8 |
 
 Of the 120 probes, 17 were refused: 16 are negative tests, and

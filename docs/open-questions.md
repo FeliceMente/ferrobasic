@@ -213,17 +213,18 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-After recording run 25 ([report](research/recording-run-25.md)), 101
-tests are pending and none has a provisional result: 89 recorded Level 1
-and 2 tests FerroBASIC does not build yet (81 Level 1, 8 Level 2), and
-12 probes for the next run: 9 Level 0
+After recording run 25 ([report](research/recording-run-25.md)), 108
+tests are pending and none has a provisional result: 88 recorded Level 1
+and 2 tests FerroBASIC does not build yet (80 Level 1, 8 Level 2), and
+20 probes for the next run: 9 Level 0
 (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
 `_string` and `_map`, `level0/process_globals_undeclared_read_before_assign`,
 `level0/exception_message_substring`, and
 `level0/keyword_name_case_dim_const`, `_dim_multi_first`,
-`_dim_multi_second` and `_dim_no_value`) and 3
+`_dim_multi_second` and `_dim_no_value`) and 11
 Level 1 (`level1/class_me_identity`,
-`level1/class_me_identity_object`, `level1/class_missing_initialize_call`).
+`level1/class_me_identity_object`, `level1/class_missing_initialize_call`,
+and the eight Regex probes of L1L11).
 
 - [x] `For` evaluates the step, then the limit, then the start (recording:
       `level0/for_evaluation_order`). That the start is assigned after the
@@ -1178,9 +1179,10 @@ B4J's refusals are negative tests, which FerroBASIC refuses too.
 
 Sources, signatures and candidate output for each question are in
 [research/level1-library.md](research/level1-library.md). L1L1 to L1L10
-have single-module probes, all recorded in run 25; FerroBASIC still
-refuses all 14 (`ferro_rejects = true`), which count as pending until
-task F implements them
+have single-module probes, all recorded in run 25; FerroBASIC passes
+`regex_invalid_literal` and still refuses the other 13
+(`ferro_rejects = true`), which count as pending until task F implements
+them
 ([later level](compatibility-testing.md#recorded-tests-of-a-later-level)).
 The probes of L1L9 and L1L10 keep to the
 [test contract](compatibility-testing.md#machine-dependent-values) of owner decision
@@ -1234,10 +1236,9 @@ initialization keywords, rather than changed as part of research.
   `level1/regex_invalid_literal`: runtime PatternSyntaxException prints
   `pattern=true`; compile-time refusal has no stdout; unvalidated calls
   print a Boolean then `accepted`; another exception prints `pattern=false`.
-  Runtime source cannot establish compiler validation. FerroBASIC refuses
-  Regex as a Level 1 object.
+  Runtime source cannot establish compiler validation.
   Recording run 25: `pattern=true`: the pattern is checked at run time, with a
-  PatternSyntaxException.
+  PatternSyntaxException. FerroBASIC does the same.
 - [x] **L1L7 — Invalid literal date/time pattern validation stage.**
   `level1/datetime_invalid_patterns`: runtime setter validation prints
   `date=true; time=true`; compiler refusal has no stdout; accepted setters
@@ -1317,6 +1318,39 @@ initialization keywords, rather than changed as part of research.
   everywhere. `zone=UTC`, `language=en`, `country=US` in the reference run;
   the run in the machine's locale prints `it` and `IT`, as intended for the
   locale's properties ([report](research/recording-run-25.md)).
+- [ ] **L1L11 — B4J's Regex on the recording machine's JDK.** jCore's
+  `Regex` hands patterns to `java.util.regex`, and FerroBASIC ports JDK 19's
+  (`crates/interp/src/java_regex.rs`), so the rules come from that source.
+  Only `regex_invalid_literal` is recorded, though; these probes check the
+  rules a program meets most on the recording machine's JVM, each line a
+  labelled result whose JDK 19 value the probe's comment gives:
+  - `level1/regex_word_classes`: `\w`, `\d`, `\s` are ASCII, `\s` includes
+    VT, `\p{L}`, `&&` intersections, and `\b` beside a non-ASCII letter.
+  - `level1/regex_dot_line_terminators`: `.` refuses LF, CR, U+0085,
+    U+2028 and U+2029; DOTALL (32, `(?s)`) and UNIX_LINES (`(?d)`).
+  - `level1/regex_dollar_final_newline`: `$`, `\Z` and `\z` before one or
+    two final line terminators, with and without MULTILINE.
+  - `level1/regex_case_insensitive`: ASCII folding alone, UNICODE_CASE
+    (64, `(?u)`), ranges, `\p{Lu}`, back references, `(?-i)`.
+  - `level1/regex_groups_backrefs`: a group that did not take part
+    (`null`, start -1), a repeated group's last iteration, an empty group,
+    `GroupCount` without `Find`, back references, `$n` and `${name}`.
+  - `level1/regex_split_trailing`: `Split`'s trailing, leading and middle
+    empty fields, an empty text, and an empty pattern.
+  - `level1/regex_possessive`: possessive quantifiers, atomic groups and a
+    lazy quantifier.
+  - `level1/regex_deep_backtracking`: how deep a backtracking repetition
+    goes before `StackOverflowError`; FerroBASIC's fixed limit is
+    deviation [D11](deviations.md).
+
+  FerroBASIC runs them with JDK 19's rules meanwhile. A recording that
+  differs reopens the rule it shows.
+- [ ] What a `Matcher` converts to (`Log(m)`, an `Object` holding one, a
+  Matcher read from an `Object`) is not researched: jCore's
+  `AbsObjectWrapper.toString` prints `(Matcher) ` and the JDK Matcher's
+  text, but whether B4J's compiler passes the wrapper or the Matcher is
+  not known. FerroBASIC refuses these conversions in `ferro check`; no
+  probe yet.
 
 ## Porting
 

@@ -596,12 +596,12 @@ fn error_expr(range: TextRange) -> Expr {
 }
 
 /// Whether `text` is a built-in name that is not in the built-in table:
-/// a built-in type, `Bit`, `IIf`, `Array` or a name of a later level. No
+/// a built-in type, `Bit`, `Regex`, `IIf`, `Array` or a name of a later level. No
 /// recording shows an assignment in `Process_Globals` declaring a variable
 /// of such a name, which would then hide the built-in.
 fn builtin_name(text: &str) -> bool {
     builtin_type(text).is_some()
-        || ["Bit", "IIf", "Array"]
+        || ["Bit", "Regex", "IIf", "Array"]
             .iter()
             .any(|n| text.eq_ignore_ascii_case(n))
         || builtins::later_level(text).is_some()

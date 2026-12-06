@@ -15,7 +15,7 @@ use crate::value::*;
 pub fn default_value(ty: &Ty, program: &Program) -> Value {
     match ty {
         Ty::String => Value::Str(Rc::new(Vec::new())),
-        Ty::List | Ty::Map | Ty::StringBuilder | Ty::Exception => fresh_wrapper(ty),
+        Ty::List | Ty::Map | Ty::StringBuilder | Ty::Exception | Ty::Matcher => fresh_wrapper(ty),
         // The contract says "an empty array of rank 1"; an array type of a
         // higher rank gets an empty array of that rank, so that indexing it
         // reports an index error, not a rank mismatch.
@@ -63,6 +63,7 @@ pub fn fresh_wrapper(ty: &Ty) -> Value {
         Ty::Map => Value::Map(Rc::new(RefCell::new(None))),
         Ty::StringBuilder => Value::Sb(Rc::new(RefCell::new(None))),
         Ty::Exception => Value::Exc(None),
+        Ty::Matcher => Value::Matcher(None),
         _ => Value::Null,
     }
 }
@@ -73,7 +74,9 @@ pub fn fresh_wrapper(ty: &Ty) -> Value {
 /// converted (constants are only Int, Long and Double).
 pub fn coerce(ty: &Ty, v: Value) -> Value {
     match (ty, &v) {
-        (Ty::List | Ty::Map | Ty::StringBuilder | Ty::Exception, Value::Null) => fresh_wrapper(ty),
+        (Ty::List | Ty::Map | Ty::StringBuilder | Ty::Exception | Ty::Matcher, Value::Null) => {
+            fresh_wrapper(ty)
+        }
         (Ty::Byte, Value::Byte(_))
         | (Ty::Short, Value::Short(_))
         | (Ty::Int, Value::Int(_))
@@ -311,6 +314,11 @@ pub fn convert(v: Value, from: &Ty, to: &Ty, program: &Program) -> Result<Value,
             Value::Null => Ok(v),
             Value::Record(r) if r.id == *id => Ok(v),
             _ => Err(class_cast(&v, &record_class_name(*id, program), program)),
+        },
+        Ty::Matcher => match v {
+            Value::Null => Ok(Value::Matcher(None)),
+            Value::Matcher(_) => Ok(v),
+            _ => Err(Exc::internal("only Null converts to a Matcher")),
         },
         Ty::Iterable | Ty::Void | Ty::Null | Ty::Error => Ok(v),
     }

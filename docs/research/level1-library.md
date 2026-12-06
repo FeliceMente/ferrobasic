@@ -132,6 +132,32 @@ a subclass of `AbsObjectWrapper<Matcher>` with `@ShortName("Matcher")`.
 No additional open Matcher runtime rule was found. Generic wrapper
 passing to the new keywords is **L1L4** below; no class or event is needed.
 
+**Implemented** (task F): every `Regex` and `Matcher` member, on
+FerroBASIC's own port of OpenJDK 19's `java.util.regex`
+(`crates/interp/src/java_regex.rs`, no dependency): the parser node for
+node, with its `PatternSyntaxException` texts, and the backtracking
+matcher, including `replaceAll`'s `$n`/`${name}` templates and `split`'s
+rules. It was checked against about 240,000 generated patterns and texts
+on a local OpenJDK 21, whose regex code agrees with JDK 19's on them.
+`Regex` keeps jCore's pattern cache, by text and options. The members
+raise what jCore and the JDK raise (`NullPointerException` for a `Null`
+pattern or text, `IllegalArgumentException` for unknown option bits,
+`IllegalStateException` for match state without a match,
+`IndexOutOfBoundsException` for a bad group). What FerroBASIC does not
+have stops the program with `ferro.NotSupportedError`: the options
+`UNICODE_CHARACTER_CLASS` (256, `(?U)`) and `CANON_EQ` (128, `(?c)`),
+Unicode scripts, blocks and binary properties, some `\p{java…}` classes,
+`\N{…}`, `\X` and `\b{g}`. A match that backtracks more than 20,000
+nodes deep raises `StackOverflowError` (deviation
+[D11](../deviations.md)). Converting a `Matcher` to or from another type
+is refused by `ferro check`, as what B4J does is not known
+([open questions](../open-questions.md)). `level1/regex_invalid_literal`
+passes; probes **L1L11** (`level1/regex_word_classes`,
+`regex_dot_line_terminators`, `regex_dollar_final_newline`,
+`regex_case_insensitive`, `regex_groups_backrefs`, `regex_split_trailing`,
+`regex_possessive`, `regex_deep_backtracking`) record JDK 19's rules on
+the recording machine in the next run.
+
 ## DateTime parsing and formatting
 
 Declarations: **source**, [DateTime.java, lines 44–218][date-source].
@@ -438,7 +464,7 @@ as pending until task F implements them
 | L1L3 `initialized_array` | References preserved: `null=false,true; empty=true,false`; all typed arrays considered initialized: `null=true,false`; runtime conversion failure: corresponding `=error`; compiler refusal: no stdout | refuses both keywords (Level 1) | `null=false,true; empty=true,false` |
 | L1L4 `initialized_wrapped_object` | State preserved: `direct=false,true; boxed=false,true`; lost state: corresponding `true,false`; eager unwrapping error: `direct=error` / `boxed=error`; build refusal: no stdout | refuses both keywords (Level 1) | `direct=false,true; boxed=error` |
 | L1L5 `initialized_record` | Field observed: `unset=false,true; ready=true,false`; only null checked: `unset=true,false; ready=true,false`; runtime errors: label `=error`; build refusal: no stdout | refuses both keywords (Level 1) | `unset=false,true; ready=true,false` |
-| L1L6 `regex_invalid_literal` | Runtime validation: `pattern=true`; compile-time validation: no stdout, build refusal; no validation: `false; accepted` (or `true; accepted`); other error: `pattern=false` | refuses Regex (Level 1) | `pattern=true` |
+| L1L6 `regex_invalid_literal` | Runtime validation: `pattern=true`; compile-time validation: no stdout, build refusal; no validation: `false; accepted` (or `true; accepted`); other error: `pattern=false` | refused Regex (Level 1); passes since task F | `pattern=true` |
 | L1L7 `datetime_invalid_patterns` | Runtime validation: `date=true; time=true`; compile-time validation: no stdout, build refusal; accepted setter: `date=accepted` / `time=accepted`; other error: label `=false` | refuses DateTime (Level 1) | `date=true; time=true` |
 | L1L8 `smart_datetime_object` | Object coercion: `d=true; t=true; dt=true`; runtime error: `error` (possibly after prior lines); different semantics: corresponding `false`; compile-time refusal: no stdout | refuses DateTime and all three formatters (Level 1) | `d=true; t=true; dt=true` |
 | L1L9 `datetime_default_zone` | Forced zone reaches DateTime: `offset=0; july=0; hour=0; 01/01/1970 00:00:00`; another zone: its offsets and local time | refuses DateTime (Level 1) | `offset=0; july=0; hour=0; 01/01/1970 00:00:00` |

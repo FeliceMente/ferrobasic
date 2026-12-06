@@ -163,6 +163,8 @@ pub struct Machine<'p, 'w> {
     pub out: Output<'w>,
     /// String constants, converted to UTF-16 once (keyed by address).
     strings: HashMap<usize, Str>,
+    /// Compiled regular expressions, by pattern and options.
+    pub(crate) patterns: HashMap<(Str, i32), Rc<crate::java_regex::Pattern>>,
 }
 
 impl<'p, 'w> Machine<'p, 'w> {
@@ -191,6 +193,7 @@ impl<'p, 'w> Machine<'p, 'w> {
             frames: Vec::new(),
             last_exception: None,
             random: None,
+            patterns: HashMap::new(),
             out: Output {
                 stdout,
                 stderr,
@@ -317,7 +320,7 @@ impl<'p, 'w> Machine<'p, 'w> {
     /// handler sees the innermost cause; an uncaught error stops the program
     /// as it is.
     fn raise(&mut self, e: Exc, range: TextRange) -> Result<(), Stop> {
-        let catchable = e.kind != STACK_OVERFLOW && e.kind != OUT_OF_MEMORY;
+        let catchable = !matches!(e.kind, STACK_OVERFLOW | OUT_OF_MEMORY | NOT_SUPPORTED);
         while let Some(frame) = self.frames.last_mut() {
             let function = self.program.function(frame.func);
             if catchable && let Some(h) = function.blocks.get(frame.block).and_then(|b| b.handler) {

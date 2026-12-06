@@ -42,6 +42,8 @@ fn row_label(owner: Owner) -> Option<&'static str> {
         Owner::Exception => "`Exception` (`LastException`)",
         Owner::Array => "Arrays",
         Owner::Record => "`Type` records",
+        Owner::Regex => "`Regex`",
+        Owner::Matcher => "`Matcher`",
     })
 }
 

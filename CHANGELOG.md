@@ -29,8 +29,23 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   each class is loaded: "… (X and Y are in module java.base of loader
   'bootstrap')".
 
+### Level 1 library
+
+- `Regex` and `Matcher` (task F of #146), on FerroBASIC's own port of
+  OpenJDK 19's `java.util.regex`, with no new dependency: Java's pattern
+  syntax, options and error messages, `replaceAll` templates and `split`
+  rules. What it does not have (the `UNICODE_CHARACTER_CLASS` and
+  `CANON_EQ` options, Unicode scripts, blocks and binary properties,
+  `\N{…}`, `\X`, `\b{g}`) stops the program with
+  `ferro.NotSupportedError`. Converting a `Matcher` to another type is
+  refused as not known yet. Eight probes record JDK 19's rules on B4J in
+  the next run.
+
 ### Known deviations
 
+- D11: a regular expression that backtracks more than 20,000 nodes deep
+  raises `StackOverflowError`; Java's depth depends on the thread's stack
+  (probe `level1/regex_deep_backtracking`).
 - D9: `LastException.Message` of a null dereference and of reflection's
   IllegalArgumentException has no JDK detail text, and `SubString2` past
   the end gives JDK 19's `checkBoundsBeginEnd` text, which B4J's is not
@@ -46,9 +61,9 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   17 probes B4J refused are negative tests but one, whose question a
   new probe asks again. Level 0 recordings that need FerroBASIC changes
   land with them.
-- 476 conformance tests: 366 pass in the interpreter and as standalone
-  binaries, 9 are documented deviations (D1, D3–D7, D9) and 101 are
-  pending (9 Level 0, 84 Level 1, 8 Level 2).
+- 484 conformance tests: 367 pass in the interpreter and as standalone
+  binaries, 9 are documented deviations (D1, D3–D7, D9) and 108 are
+  pending (9 Level 0, 91 Level 1, 8 Level 2).
 
 ### Testing and tools
 

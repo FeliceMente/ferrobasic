@@ -13,6 +13,8 @@ pub enum Owner {
     Global,
     /// `Bit.And(a, b)`: functions on the static `Bit` object.
     Bit,
+    /// `Regex.IsMatch(p, t)`: members of the static `Regex` object.
+    Regex,
     String,
     List,
     Map,
@@ -21,6 +23,7 @@ pub enum Owner {
     Array,
     /// Members every `Type` record has.
     Record,
+    Matcher,
 }
 
 /// Parameter and result types of the signature table.
@@ -40,6 +43,9 @@ pub enum P {
     Exc,
     Iter,
     Bytes,
+    /// `String()`.
+    Strs,
+    Matcher,
     Void,
 }
 
@@ -60,6 +66,8 @@ impl P {
             P::Exc => Ty::Exception,
             P::Iter => Ty::Iterable,
             P::Bytes => Ty::Array(Box::new(Ty::Byte), 1),
+            P::Strs => Ty::Array(Box::new(Ty::String), 1),
+            P::Matcher => Ty::Matcher,
             P::Void => Ty::Void,
         }
     }
@@ -222,6 +230,25 @@ builtins! {
     // Type records.
     RecordInitialize = Record "Initialize"() -> Void;
     RecordIsInitialized = Record "IsInitialized"() -> Bool;
+    // Regex (Level 1).
+    RegexCaseInsensitive = Regex "CASE_INSENSITIVE"() -> Int;
+    RegexMultiline = Regex "MULTILINE"() -> Int;
+    RegexIsMatch = Regex "IsMatch"(Str, Str) -> Bool;
+    RegexIsMatch2 = Regex "IsMatch2"(Str, Int, Str) -> Bool;
+    RegexReplace = Regex "Replace"(Str, Str, Str) -> Str;
+    RegexReplace2 = Regex "Replace2"(Str, Int, Str, Str) -> Str;
+    RegexSplit = Regex "Split"(Str, Str) -> Strs;
+    RegexSplit2 = Regex "Split2"(Str, Int, Str) -> Strs;
+    RegexMatcher = Regex "Matcher"(Str, Str) -> Matcher;
+    RegexMatcher2 = Regex "Matcher2"(Str, Int, Str) -> Matcher;
+    // Matcher (Level 1).
+    MatcherFind = Matcher "Find"() -> Bool;
+    MatcherGroup = Matcher "Group"(Int) -> Str;
+    MatcherGroupCount = Matcher "GroupCount"() -> Int;
+    MatcherMatch = Matcher "Match"() -> Str;
+    MatcherGetStart = Matcher "GetStart"(Int) -> Int;
+    MatcherGetEnd = Matcher "GetEnd"(Int) -> Int;
+    MatcherIsInitialized = Matcher "IsInitialized"() -> Bool;
 }
 
 impl Builtin {
@@ -257,8 +284,18 @@ pub fn owner_of(ty: &Ty) -> Option<Owner> {
         Ty::Exception => Owner::Exception,
         Ty::Array(..) => Owner::Array,
         Ty::Record(_) => Owner::Record,
+        Ty::Matcher => Owner::Matcher,
         _ => return None,
     })
+}
+
+/// The static objects used through their members, such as `Bit.And(a, b)`
+/// and `Regex.IsMatch(p, t)`, with the owner of those members.
+pub fn static_object(name: &str) -> Option<Owner> {
+    [("Bit", Owner::Bit), ("Regex", Owner::Regex)]
+        .iter()
+        .find(|(n, _)| n.eq_ignore_ascii_case(name))
+        .map(|&(_, owner)| owner)
 }
 
 /// Keywords and objects of later levels, with what each one needs.
@@ -278,7 +315,6 @@ const LATER: &[(&str, &str)] = &[
     ("StopMessageLoop", "the message loop (Level 2)"),
     ("DateTime", "the DateTime object (Level 1)"),
     ("File", "the File object (Level 3)"),
-    ("Regex", "the Regex object (Level 1)"),
     ("Timer", "timers and events (Level 1)"),
     (
         "BytesToString",
@@ -304,7 +340,6 @@ const LATER: &[(&str, &str)] = &[
 /// Library types of later levels, with what each one needs.
 const LATER_TYPES: &[(&str, &str)] = &[
     ("Timer", "timers and events (Level 1)"),
-    ("Matcher", "the Regex object (Level 1)"),
     ("ResumableSub", "resumable subs (Level 2)"),
 ];
 
