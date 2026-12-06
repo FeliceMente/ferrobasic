@@ -560,7 +560,7 @@ impl Lowerer {
     /// `process_globals_for_each_untyped_assign_before`), and, not recorded,
     /// over the name of a Sub, a built-in or `Bit`, after a read of a
     /// `Type`'s or a built-in type's name, and with a `For … As` over it
-    /// there.
+    /// there. Over a built-in type's name it is refused here.
     fn declare_untyped_loop_globals(&mut self, sub: &SyntaxNode) {
         // Names assigned before a loop, or a type's name read before one.
         let mut before = HashSet::new();
@@ -600,6 +600,14 @@ impl Lowerer {
         for name in loops {
             let text = name_of(&name);
             let k = key(&text);
+            if builtin_type(&text).is_some()
+                && !self.globals.contains_key(&k)
+                && !skip.contains(&k)
+                && !self.refused_loop_names.contains(&k)
+            {
+                self.refuse_loop_named_like_builtin_type(&text, &name);
+                continue;
+            }
             if !self.globals.contains_key(&k)
                 && !skip.contains(&k)
                 && !self.refused_loop_names.contains(&k)
@@ -612,6 +620,29 @@ impl Lowerer {
                 self.declare_global(text, Ty::Object, range(&name), Origin::UntypedForEach);
             }
         }
+    }
+
+    /// An untyped `For Each` of `Process_Globals` over a built-in type's
+    /// name. B4J refuses `Long` ("long is not a valid identifier", recorded:
+    /// `process_globals_for_each_untyped_named_like_builtin_type`, run 25);
+    /// the other built-in types' names are not recorded, so they are
+    /// refused as not known yet.
+    fn refuse_loop_named_like_builtin_type(&mut self, text: &str, name: &SyntaxNode) {
+        self.refused_loop_names.insert(key(text));
+        let message = if text.eq_ignore_ascii_case("Long") {
+            format!("`{text}` is not a valid identifier: use another name for the loop variable")
+        } else {
+            Refusal::open(
+                format!(
+                    "the loop variable `{text}` of `Process_Globals` has the name of a \
+                     built-in type"
+                ),
+                "it declares a variable",
+                "use another name",
+            )
+            .message()
+        };
+        self.error(range(name), message);
     }
 
     /// Whether `text` names nothing but a variable: not a Sub, a `Type` or a

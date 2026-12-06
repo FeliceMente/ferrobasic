@@ -2196,3 +2196,24 @@ fn for_each_without_as_over_a_declared_variable() {
     assert_eq!(diags.len(), 2, "{diags:?}");
     assert!(has(&diags, "`Missing`"), "{diags:?}");
 }
+
+#[test]
+fn process_globals_untyped_loop_named_like_builtin_type() {
+    let program = |name: &str| {
+        format!(
+            "Sub Process_Globals\n    For Each {name} In Array As Int(5, 6)\n    Next\nEnd Sub\n\
+             Sub AppStart (Args() As String)\nEnd Sub\n"
+        )
+    };
+    // Recorded (run 25): B4J refuses `Long`.
+    assert_eq!(
+        errors(&program("Long")),
+        ["`Long` is not a valid identifier: use another name for the loop variable"]
+    );
+    // Not recorded: the other built-in types' names.
+    for name in ["Int", "String", "Map"] {
+        let d = errors(&program(name));
+        assert!(has(&d, "has the name of a built-in type"), "{d:?}");
+        assert!(has(&d, "not known yet"), "{d:?}");
+    }
+}

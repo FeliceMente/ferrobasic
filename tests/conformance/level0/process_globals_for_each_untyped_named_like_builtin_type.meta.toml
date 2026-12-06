@@ -1,7 +1,12 @@
 # Conformance test metadata. See docs/compatibility-testing.md.
-status = "pending-recording"
+status = "negative"   # pending-recording | recorded | deviation | negative
 level = 0
 features = ["for-each", "for-in-process-globals"]
+
+# First refused by B4J 10.70 in recording run 25 (2026-12-06):
+# "long is not a valid identifier.", at `For Each Long In Array As Int(5, 6)`.
+# An untyped For Each in Process_Globals cannot use the name of a
+# built-in type as its variable.
 
 [recording]
 product = "B4J"
