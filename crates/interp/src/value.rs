@@ -243,6 +243,11 @@ pub const NO_SUCH_ELEMENT: &str = "java.util.NoSuchElementException";
 pub const UNSUPPORTED_ENCODING: &str = "java.io.UnsupportedEncodingException";
 /// Not a Java exception: the program broke the MIR contract.
 pub const INTERNAL: &str = "ferro.InternalError";
+/// Not a Java exception: a run-time refusal of something FerroBASIC does
+/// not reproduce yet (such as a real time zone's rules, or a system
+/// property the JVM defines). Like an `Error`, `Catch` does not catch it,
+/// so that a program never goes on with a different answer.
+pub const NOT_SUPPORTED: &str = "ferro.NotSupportedError";
 pub const ARRAY_STORE: &str = "java.lang.ArrayStoreException";
 
 impl Exc {
@@ -306,7 +311,10 @@ impl Exc {
     /// Whether this is a Java `Error` (or an interpreter bug) rather than an
     /// `Exception`: a `catch (Exception e)` in the runtime lets it through.
     pub fn is_error(&self) -> bool {
-        matches!(self.kind, STACK_OVERFLOW | OUT_OF_MEMORY | INTERNAL)
+        matches!(
+            self.kind,
+            STACK_OVERFLOW | OUT_OF_MEMORY | INTERNAL | NOT_SUPPORTED
+        )
     }
 
     /// Java `Throwable.toString`: what `LastException.Message` returns.

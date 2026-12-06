@@ -332,7 +332,19 @@ impl Lowerer {
     }
 
     fn args(&mut self, args: &[SyntaxNode], params: &[Ty], what: &str, at: TextRange) -> Vec<Expr> {
-        if args.len() != params.len() {
+        let optional = builtins::optional_parameters(what)
+            .filter(|(first, _)| (*first..params.len()).contains(&args.len()));
+        if let Some((_, names)) = optional {
+            let missing = &names[args.len() - (params.len() - names.len())..];
+            let missing: Vec<String> = missing.iter().map(|n| format!("`{n}`")).collect();
+            self.error(
+                at,
+                format!(
+                    "`{what}` without {}: leaving out an optional argument is not supported yet",
+                    missing.join(", ")
+                ),
+            );
+        } else if args.len() != params.len() {
             self.error(
                 at,
                 format!(

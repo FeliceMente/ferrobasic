@@ -36,6 +36,16 @@ fn bool_arg(v: &Value) -> Result<bool, Exc> {
     }
 }
 
+/// `System.checkKey`: a property name must be neither null nor empty.
+fn property_key(v: &Value) -> Result<String, Exc> {
+    match v {
+        Value::Str(s) if s.is_empty() => Err(Exc::new(ILLEGAL_ARGUMENT, "key can't be empty")),
+        Value::Str(s) => Ok(to_rust(s)),
+        Value::Null => Err(Exc::new(NULL_POINTER, "key can't be null")),
+        _ => Err(Exc::internal("expected a String")),
+    }
+}
+
 fn arg(args: &[Value], i: usize) -> Result<&Value, Exc> {
     args.get(i).ok_or_else(|| Exc::internal("missing argument"))
 }
@@ -413,6 +423,44 @@ impl Machine<'_, '_> {
                 Some(name) => Ok(Value::str(&name)),
                 None => Err(Exc::bare(NULL_POINTER).into()),
             },
+            // `System.getenv(Key)`, the default only for a missing name.
+            GetEnvironmentVariable => {
+                let key = to_rust(str_arg(a(0)?)?);
+                match self.host.env_var(&key) {
+                    Some(value) => Ok(Value::str(value)),
+                    None => Ok(a(1)?.clone()),
+                }
+            }
+            GetSystemProperty => {
+                let key = property_key(a(0)?)?;
+                match self.properties.iter().find(|(k, _)| *k == key) {
+                    Some((_, value)) => Ok(Value::str(value)),
+                    None if crate::host::is_jvm_property(&key) => Err(Exc::new(
+                        NOT_SUPPORTED,
+                        format!(
+                            "the system property `{key}` is not supported yet: \
+                             its value comes from the Java runtime"
+                        ),
+                    )
+                    .into()),
+                    None => Ok(a(1)?.clone()),
+                }
+            }
+            SetSystemProperty => {
+                let key = property_key(a(0)?)?;
+                let value = to_rust(str_arg(a(1)?)?);
+                match self.properties.iter_mut().find(|(k, _)| *k == key) {
+                    Some((_, v)) => *v = value,
+                    None => self.properties.push((key, value)),
+                }
+                Ok(Value::Null)
+            }
+            // `BA.cul(ToolName).equals("b4j")`: lower case in `Locale.US`.
+            IsDevTool => {
+                let name = strings::change_case(str_arg(a(0)?)?, false, MAX_STRING)
+                    .ok_or_else(out_of_memory)?;
+                Ok(Value::Bool(name == to_utf16("b4j")))
+            }
 
             BitAnd => Ok(Value::Int(n(0)? & n(1)?)),
             BitOr => Ok(Value::Int(n(0)? | n(1)?)),
