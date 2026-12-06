@@ -131,11 +131,18 @@ fn entry(dir: &Path, name: &OsStr, kind: Kind) -> Result<PathBuf, String> {
     if kind.is(&exact) {
         return Ok(exact);
     }
-    let entries = fs::read_dir(dir).map_err(|e| format!("{}: {e}", exact.display()))?;
+    // A project named by its file name alone (`App.b4j`) is in the current
+    // folder, which an empty path does not name to `read_dir`.
+    let listed = if dir.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        dir
+    };
+    let entries = fs::read_dir(listed).map_err(|e| format!("{}: {e}", exact.display()))?;
     let mut found: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .filter(|e| same_name(&e.file_name(), name))
-        .map(|e| e.path())
+        .map(|e| dir.join(e.file_name()))
         .filter(|p| kind.is(p))
         .collect();
     found.sort();

@@ -282,8 +282,14 @@ fn a_project_reads_its_modules() {
         "App/Tools.bas",
         &module_file("StaticCode", "Sub Process_Globals\r\nEnd Sub\r\n"),
     );
-    for command in ["check", "run", "bundle"] {
-        let out = ferro(&dir.0, &[command, "App"]);
+    // From the folder above, and by the project file's name alone from its
+    // own folder, where the module is still found in another case.
+    let runs = [(dir.0.clone(), "App"), (dir.0.join("App"), "App.b4j")];
+    for (command, (cwd, input)) in ["check", "run", "bundle"]
+        .into_iter()
+        .flat_map(|c| runs.iter().map(move |r| (c, r)))
+    {
+        let out = ferro(cwd, &[command, input]);
         let stderr = text(&out.stderr);
         assert_eq!(out.status.code(), Some(3), "{command}: {stderr}");
         // Read and parsed, then refused until the module table lands.
