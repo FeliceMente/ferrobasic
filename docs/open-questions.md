@@ -213,17 +213,19 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-After recording run 25 ([report](research/recording-run-25.md)), 101
-tests are pending and none has a provisional result: 89 recorded Level 1
-and 2 tests FerroBASIC does not build yet (81 Level 1, 8 Level 2), and
-12 probes for the next run: 9 Level 0
+After recording run 25 ([report](research/recording-run-25.md)), 100
+tests are pending and none has a provisional result: 86 recorded Level 1
+and 2 tests FerroBASIC does not build yet (78 Level 1, 8 Level 2), and
+14 probes for the next run: 9 Level 0
 (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
 `_string` and `_map`, `level0/process_globals_undeclared_read_before_assign`,
 `level0/exception_message_substring`, and
 `level0/keyword_name_case_dim_const`, `_dim_multi_first`,
-`_dim_multi_second` and `_dim_no_value`) and 3
+`_dim_multi_second` and `_dim_no_value`) and 5
 Level 1 (`level1/class_me_identity`,
-`level1/class_me_identity_object`, `level1/class_missing_initialize_call`).
+`level1/class_me_identity_object`, `level1/class_missing_initialize_call`,
+and `level1/system_property_set` and `level1/is_dev_tool`, which record
+source-backed rules task F implements).
 
 - [x] `For` evaluates the step, then the limit, then the start (recording:
       `level0/for_evaluation_order`). That the start is assigned after the
@@ -1317,6 +1319,10 @@ initialization keywords, rather than changed as part of research.
   everywhere. `zone=UTC`, `language=en`, `country=US` in the reference run;
   the run in the machine's locale prints `it` and `IT`, as intended for the
   locale's properties ([report](research/recording-run-25.md)).
+  Implemented (task F): the three tests pass, names match whatever their
+  case on every host, and the harnesses run each test in the reference
+  settings ([compatibility-testing.md](compatibility-testing.md#machine-dependent-values));
+  the machine's own zone and locale are deviation [D10](deviations.md).
 
 ## Porting
 

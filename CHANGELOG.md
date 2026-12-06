@@ -29,7 +29,24 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   each class is loaded: "… (X and Y are in module java.base of loader
   'bootstrap')".
 
+### Level 1 library
+
+- `GetEnvironmentVariable`, `GetSystemProperty`, `SetSystemProperty` and
+  `IsDevTool` (task F of #146). Environment names match whatever their
+  case, as on Windows, on every host. The zone and locale come from `TZ`
+  and `LC_ALL`/`LC_MESSAGES`/`LANG`; a property the JVM defines from its
+  runtime (`java.version`, `os.name`, …) stops the program with
+  `ferro.NotSupportedError` unless the program set it. A call that leaves
+  out the optional default is refused with a diagnostic that says so.
+- The conformance harnesses run every test in the recordings' settings:
+  UTC, `en-US`, `FERRO_TEST_ENV=b4x` and no `FERRO_TEST_UNSET`, whatever
+  the host's (owner decision OD5).
+
 ### Known deviations
+
+- D10: on a host without `TZ` or `LANG` that the JVM would read otherwise
+  (Windows), the default zone is UTC and the locale `en-US`;
+  `user.timezone` always holds the zone's ID.
 
 - D9: `LastException.Message` of a null dereference and of reflection's
   IllegalArgumentException has no JDK detail text, and `SubString2` past

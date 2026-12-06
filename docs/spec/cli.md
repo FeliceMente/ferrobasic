@@ -276,6 +276,22 @@ Decisions behind them:
   its own project files, never needing the new format. *(open: format and
   timing.)*
 
+## The machine a program sees
+
+`ferro run`, `ferro repl` and standalone binaries give a program the
+machine they run on, as the JVM gives it to B4J: the process environment
+(`GetEnvironmentVariable`, whose names match whatever their case, as on
+Windows), the default time zone (`TZ`, else the system's) and the default
+locale (`LC_ALL`, `LC_MESSAGES`, `LANG`), which the initial system
+properties `user.timezone`, `user.language` and `user.country` report.
+Where FerroBASIC cannot read the machine as the JVM does, see deviation
+D10 in [deviations.md](../deviations.md). A system property the JVM
+defines from its own runtime (`java.version`, `os.name`, `user.home`, …)
+and the program has not set stops the program with
+`ferro.NotSupportedError`, which `Catch` does not catch. The conformance
+harnesses run every test in the settings of the recordings instead
+([compatibility-testing.md](../compatibility-testing.md#machine-dependent-values)).
+
 ## Exit codes
 
 | Code | `ferro check` / `run` / `bundle` / `repl` | Standalone binary |

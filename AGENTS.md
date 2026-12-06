@@ -26,10 +26,10 @@ every milestone. Do not add a CLAUDE.md, or Claude Code will stop reading this f
   The REPL walkthrough is in `docs/tutorial.md`, section 9.
   The Level 0 corpus is recorded with B4J 10.70 on a Windows
   machine by `tools/recorder`; new pending tests go into the next recording
-  run. Recording run 25 is imported: 476 conformance tests, 366 passing,
-  9 deviations, 101 pending (9 Level 0, 84 Level 1, 8 Level 2) and none
+  run. Recording run 25 is imported: 478 conformance tests, 369 passing,
+  9 deviations, 100 pending (9 Level 0, 83 Level 1, 8 Level 2) and none
   provisional. Every recorded Level 0 test is imported; the recorded
-  Level 1 and 2 ones wait for their implementation (task F); 12 probes (9 Level 0, 3 Level 1) wait
+  Level 1 and 2 ones wait for their implementation (task F); 14 probes (9 Level 0, 5 Level 1) wait
   for the next run. A
   test of several modules is a folder holding `Main.bas`
   (`docs/compatibility-testing.md`, "Test file layout"). See

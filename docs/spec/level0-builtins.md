@@ -46,9 +46,24 @@ A member not listed here gets a precise diagnostic. For example:
 Not in Level 0: `Sleep`, `CallSub*`, `CallSubDelayed*`, `Sender`, `Me`,
 `StartMessageLoop`/`StopMessageLoop`, `File`, `DateTime`, `Regex`, `Matcher`, `Timer`,
 `ResumableSub`,
-`SubExists`, `BytesToString`, `CharsToString`, `GetEnvironmentVariable`,
-`GetSystemProperty`/`SetSystemProperty`, `IsDevTool`, `Initialized`/`NotInitialized`,
+`SubExists`, `BytesToString`, `CharsToString`, `Initialized`/`NotInitialized`,
 `Density`, `DipToCurrent`.
+
+### Level 1 library members implemented
+
+The library members of Level 1 that FerroBASIC implements, from the
+[Level 1 library research](../research/level1-library.md). The checker
+accepts them in any program; the rest of Level 1 is not supported yet.
+
+| Member | Behaviour |
+| --- | --- |
+| `GetEnvironmentVariable(Key As String, DefaultValue As String) As String` | `System.getenv(Key)`, `DefaultValue` only when the name is missing (an empty value is a value). Names match whatever their case, as on Windows, on every host (recorded: `level1/environment_name_case`). |
+| `GetSystemProperty(Key As String, DefaultValue As String) As String` | `System.getProperty(Key, DefaultValue)`. The initial properties are `user.timezone`, `user.language`, `user.country` (and their `.format` and `.display` variants) and the three separators, from the machine (`docs/spec/cli.md`, "The machine a program sees"). Another property the JVM defines (names under `java.`, `jdk.`, `sun.`, `os.`, `user.`, `file.`, …) that the program has not set stops it with `ferro.NotSupportedError`. An empty `Key` raises `IllegalArgumentException` ("key can't be empty"). |
+| `SetSystemProperty(Key As String, Value As String)` | `System.setProperty`: sets the property for the rest of the run (and of a REPL session); not the environment. An empty `Key` raises `IllegalArgumentException`. |
+| `IsDevTool(ToolName As String) As Boolean` | `True` when `ToolName`, lowercased, is `b4j` (no trimming). |
+
+B4J lets the `DefaultValue` arguments be left out (`@DefaultValue("")`);
+FerroBASIC does not support optional parameters yet, so both are needed.
 
 ## String
 
