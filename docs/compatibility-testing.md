@@ -135,16 +135,18 @@ tests/conformance/level1/<name>/
   Shared modules (`Module1=|relative|…`) are not used in conformance tests.
 - Two tests with one name (a flat `level1/x.bas` and a folder
   `level1/x/`) are an error too, naming both paths.
-- Until FerroBASIC builds several modules (M2, the "Several modules" item
-  of the [roadmap](roadmap.md#m2-task-breakdown)), the harnesses do not
-  check or run such a test as `Main.bas` alone, which would give wrong
-  diagnostics or accept what the whole program may not. `ferro-difftest`
-  counts it as pending ("several modules: not supported yet"), a negative
-  one as passing, whatever the original toolchain recorded for it; the
-  front-end and bundle harnesses skip it. Its status and recording are
-  independent of that: a probe needs no `ferro_rejects` for its modules
-  alone, and its recording is imported as for any test (`recorded`, with
-  `Main.expected`).
+- Every harness checks and runs such a test as the project the recorder
+  builds from it (`ferro_corpus::project_file`): `Main.bas`'s code after a
+  console project's header, with a `Module<n>` line per module, in name
+  order. `ferro-difftest`'s interpreter target reads it in memory; its
+  standalone target and the bundle harness write the project and its
+  modules into a folder (`Program::write_project`) and bundle it with
+  `ferro bundle`, as a user would. A refusal is judged by the one rule of
+  [Refusals](#refusals), like a single-file test's, except that a test of
+  several modules needs no `ferro_rejects` to wait for a construct of a
+  later level: its modules alone may need one. Its status and recording
+  are independent of that, and its recording is imported as for any test
+  (`recorded`, with `Main.expected`).
 
 `status` in `.meta.toml` is one of `pending-recording`, `recorded`,
 `deviation` (see `docs/deviations.md`) or `negative` (must be rejected).
@@ -171,9 +173,40 @@ differently from B4X:
 Every crate's harness reads the corpus through `crates/corpus` (all
 subdirectories of `tests/conformance`; a missing `.meta.toml`, an unknown
 `status` or an empty corpus is an error). The front-end harness checks that
-every program FerroBASIC accepts parses and type-checks cleanly, and that
-every one it rejects (`negative`, or `ferro_rejects`) gets an error. The
-later stages only run the accepted ones.
+every program FerroBASIC accepts parses and type-checks cleanly, that every
+one it rejects (`negative`, or `ferro_rejects`) gets an error, and that no
+refusal is a wrong one by the rule of [Refusals](#refusals). The later
+stages only run the accepted ones.
+
+### Refusals
+
+What FerroBASIC refusing a test means is one rule, `Program::refusal` in
+`crates/corpus`, which every harness applies to the refusal's first
+diagnostic. A diagnostic *names a later level* when it says "(Level N)" or
+"arrive at Level N", N from 1 up, as for a keyword, object or library type
+the checker knows to be of a later level, a class module, or a program of
+several modules while those are not built; "unknown type `X`", which any
+unresolved type name gets, does not. Then:
+
+- A `negative` test refused with a diagnostic that names a later level is
+  **pending**, "refused only as Level N: not checked yet (negative)": the
+  original refused it for an error in the program, and whether FerroBASIC
+  finds that error is not known until it builds the construct. Refused with
+  any other diagnostic, it **passes**.
+- A `recorded` test FerroBASIC refuses on purpose (`ferro_rejects`, see
+  [below](#recorded-tests-of-a-later-level)), or a `recorded` test of
+  several modules, is **pending** while the diagnostic names a later level,
+  and **fails** with any other: the original built it.
+- Any other test FerroBASIC must build (not `negative`, no
+  `ferro_rejects`) **fails** when refused, unless it is a test of several
+  modules refused with a diagnostic that names a later level.
+- A `pending-recording` test that already has a recording **fails** ("set
+  its status to recorded").
+- A test of several modules that must build, refused with a diagnostic
+  that names a later level, is **pending**, "Level N: not supported yet",
+  whatever its status (a `deviation` one too): it never ran.
+- Otherwise a `deviation` test refused on purpose is a **deviation**, and a
+  pending one is **pending**, "rejected until recorded".
 
 Git must not convert the line endings of these files: `.gitattributes`
 marks `tests/conformance/**` as binary-exact (`-text`).
@@ -192,12 +225,9 @@ Level 0 it stays an error, and so does `ferro_rejects` on a `negative`
 test at every level. Its `.expected` file must be readable UTF-8 text when
 the corpus loads, since nothing compares it yet. `ferro-difftest`, on both targets:
 
-- FerroBASIC refuses it with a diagnostic that names a later level (its
-  first diagnostic says "(Level N)" or "arrive at Level N", N from 1 up, as
-  for a keyword, object or library type the checker knows to be of a later
-  level; "unknown type `X`", which any unresolved type name gets, does not):
-  **pending**, "Level N: not supported yet (recorded)", N being the test's
-  level.
+- FerroBASIC refuses it with a diagnostic that names a later level
+  ([Refusals](#refusals)): **pending**, "Level N: not supported yet
+  (recorded)", N being the test's level.
 - FerroBASIC refuses it with any other diagnostic: **fail**, with the
   diagnostic. The original built the program, so a firm refusal is a bug.
 - FerroBASIC builds it: **fail**, "builds: remove ferro_rejects so its
@@ -232,16 +262,16 @@ file: its expected stdout, derived by hand from the sources in
 
 [Run 25](research/recording-run-25.md) (2026-12-06) recorded 223 tests:
 the 97 negative and 6 deviation tests, and 120 probes (18 Level 0, 93
-Level 1, 9 Level 2). Both conformance targets report **476 tests, 366
-passing, 9 documented deviations, 0 failures, 101 pending and 0 passes
+Level 1, 9 Level 2). Both conformance targets report **476 tests, 354
+passing, 9 documented deviations, 0 failures, 113 pending and 0 passes
 against provisional output**. Passes include negative tests rejected as
 expected. By level:
 
 | Level | pass | fail | deviation | pending |
 | --- | ---: | ---: | ---: | ---: |
 | 0 | 354 | 0 | 9 | 9 |
-| 1 | 11 | 0 | 0 | 84 |
-| 2 | 1 | 0 | 0 | 8 |
+| 1 | 0 | 0 | 0 | 95 |
+| 2 | 0 | 0 | 0 | 9 |
 
 Of the 120 probes, 17 were refused: 16 are negative tests, and
 `level1/class_me_identity` stays pending, with new probe
@@ -256,7 +286,10 @@ built-in types (`level0/process_globals_for_each_untyped_named_like_builtin_type
 `_dim_multi_second` and `_dim_no_value`). The 89 recorded Level 1 and 2 tests are
 pending until FerroBASIC implements them (the
 [folder rule](#test-file-layout) and
-[recorded tests of a later level](#recorded-tests-of-a-later-level)).
+[recorded tests of a later level](#recorded-tests-of-a-later-level)), and
+so are the 12 negative Level 1 and 2 tests it refuses only with a
+diagnostic that names a later level ([Refusals](#refusals)): the module
+and class tests of several modules, and `level1/resumable_as_int`.
 [Run 24](research/recording-run-24.md) (2026-11-21) recorded the 39
 Level 0 probes before them. No `.provisional` files remain. The conformance gate is
 satisfied, and the first M1 [Language Server diagnostics](language-server.md)
