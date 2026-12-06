@@ -11,9 +11,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod project;
 mod projects;
 mod sha256;
 
+pub use project::project_file;
 pub use projects::{Project, ProjectFile, fetched_root, projects};
 
 /// `status` in a `.meta.toml`.
