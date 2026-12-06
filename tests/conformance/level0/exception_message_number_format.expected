@@ -1,0 +1,9 @@
+empty long kind=true
+empty long input=true
+empty double kind=true
+empty double input=false
+empty double empty=true
+overflow kind=true
+overflow input=true
+spaced kind=true
+spaced input=true

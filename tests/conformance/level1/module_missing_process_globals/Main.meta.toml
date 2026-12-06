@@ -3,9 +3,15 @@ status = "pending-recording"
 level = 1
 features = ["modules", "process-globals"]
 
-# Recording run 25; filled in by tools/recorder.
-# [recording]
-# product = "B4J"
-# version = ""
-# platform = ""
-# date = ""
+[recording]
+product = "B4J"
+version = "10.70"
+platform = "Windows 10 10.0"
+java = "19.0.2 (Oracle Corporation)"
+locale = "en-US"   # forced: the reference locale
+timezone = "UTC"   # forced: the reference time zone
+machine_locale = "it-IT"
+rejected = true   # the original toolchain refused to build it
+# Error: Sub process_globals is missing.
+# On line 7 of Module2.bas (the builder's line 1): 'Static code module
+date = "2026-12-06"
