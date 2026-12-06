@@ -90,21 +90,31 @@ answer.
       (the `Dim` opens a `Select` block: "'end select' is missing."), and
       the other seven only at the read `Log(X + 1)` ("Missing parameter."
       for `Case`, `Continue`, `Else`, `Exit` and `Return`, "Syntax error."
-      for `Private` and `Public`). FerroBASIC refuses all ten at the `Dim`.
+      for `Private` and `Public`). FerroBASIC refuses `End`, `Next`,
+      `Select`, `Private` and `Public` at the `Dim`, and the other five at
+      the read, where B4J does, with its own syntax errors (run 25 shows
+      that a `Dim` of them alone builds).
 - [x] A local variable named `Private` or `Public` does not build even
       when it is declared but never read: B4J's generated Java fails
       ("javac: cannot find symbol", recording run 25, negative tests
       `level0/keyword_name_private_dim_only` and `_public_dim_only`).
       FerroBASIC refuses both.
-- [ ] Whether a local variable named `Case`, `Continue`, `Else`, `Exit` or
-      `Return` builds when it is declared but never read: run 24's refusals
-      come after their `Dim`. Recording run 25 says it does: `declared`
-      (`level0/keyword_name_case_dim_only`, `_continue_dim_only`,
-      `_else_dim_only`, `_exit_dim_only`, `_return_dim_only`). The
-      recordings are imported with the change that makes FerroBASIC build
-      them, which still refuses all five meanwhile. Other positions
-      (parameters, Sub names, module variables) stay open, to probe only if
-      a declaration builds.
+- [x] A local variable named `Case`, `Continue`, `Else`, `Exit` or
+      `Return` builds when it is declared but never read: `declared`
+      (recording run 25: `level0/keyword_name_case_dim_only`,
+      `_continue_dim_only`, `_else_dim_only`, `_exit_dim_only`,
+      `_return_dim_only`), as FerroBASIC does for a `Dim … As` in a Sub.
+      It refuses a read of one, as B4J does (run 24), with its own syntax
+      errors.
+- [ ] The same five in other shapes and positions: a `Dim` of several
+      variables (pending: `level0/keyword_name_case_dim_multi_first`,
+      `_dim_multi_second`), a `Dim Const` (`_dim_const`), a `Dim` without a
+      value (`_dim_no_value`), a `Dim` without `As`, after a single-line
+      `If … Then`, with `Private` or `Public`, a module variable of
+      `Process_Globals`, a parameter, a Sub's name. Each probe prints
+      `declared` (`declared 5` with two variables) if it builds.
+      FerroBASIC refuses them meanwhile, as not known yet where it parses
+      them.
 - [x] A counted loop cannot use `Each`, with an explicit type or after
       `Dim Each As Int`. B4J reports a syntax error at `=` in
       `For Each = 1 To 2` after `Dim Each As Int = 9`, and an undeclared
@@ -203,13 +213,14 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-After recording run 25 ([report](research/recording-run-25.md)), 106
-tests are pending and none has a provisional result: 11 Level 0 probes
+After recording run 25 ([report](research/recording-run-25.md)), 105
+tests are pending and none has a provisional result: 6 Level 0 probes
 recorded in run 25, each imported with the change that makes FerroBASIC
 pass it; 89 recorded Level 1 and 2 tests FerroBASIC does not build yet
-(81 Level 1, 8 Level 2); and 6 probes for the next run: 3 Level 0
+(81 Level 1, 8 Level 2); and 10 probes for the next run: 7 Level 0
 (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
-`_string` and `_map`) and 3 Level 1 (`level1/class_me_identity`,
+`_string` and `_map`, and `level0/keyword_name_case_dim_const`,
+`_dim_multi_first`, `_dim_multi_second` and `_dim_no_value`) and 3 Level 1 (`level1/class_me_identity`,
 `level1/class_me_identity_object`, `level1/class_missing_initialize_call`).
 
 - [x] `For` evaluates the step, then the limit, then the start (recording:

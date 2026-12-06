@@ -219,9 +219,19 @@ const MAX_NESTING: u32 = 1000;
 /// others), and `Case`, `Continue`, `Else`, `End`, `Exit`, `Next`,
 /// `Private`, `Public`, `Return` and `Select` (run 24: `keyword_name_case`
 /// and the others) as local variables. Seven of those B4J refuses only
-/// where the program reads them; whether a `Dim` alone of them builds is
-/// open (`keyword_name_*_dim_only`).
+/// where the program reads them, and a `Dim` alone of five builds
+/// (recording run 25: `keyword_name_case_dim_only` and the others; of
+/// `Private` and `Public` it does not): see [`DIM_ONLY_KEYWORDS`].
 const CONTEXTUAL_KEYWORDS: &[SyntaxKind] = &[IN_KW, EACH_KW];
+
+/// Keywords that name a local variable in a `Dim … As` of its own line:
+/// B4J builds `Dim Case As Int = 4` when nothing reads `Case` (recording
+/// run 25: `keyword_name_case_dim_only`, `_continue_dim_only`,
+/// `_else_dim_only`, `_exit_dim_only`, `_return_dim_only`). Any read of it
+/// is refused, as B4J refuses it (run 24: `keyword_name_case` and the
+/// others); the checker refuses the other positions, which no recording
+/// shows.
+const DIM_ONLY_KEYWORDS: &[SyntaxKind] = &[CASE_KW, CONTINUE_KW, ELSE_KW, EXIT_KW, RETURN_KW];
 
 fn is_name_token(kind: SyntaxKind) -> bool {
     kind == IDENT || CONTEXTUAL_KEYWORDS.contains(&kind)
@@ -636,7 +646,8 @@ impl Parser<'_> {
 
     fn statement_kind(&mut self) {
         match self.current() {
-            Some(DIM_KW | PRIVATE_KW | PUBLIC_KW) => self.dim_stmt(),
+            Some(DIM_KW) => self.dim_stmt(true),
+            Some(PRIVATE_KW | PUBLIC_KW) => self.dim_stmt(false),
             Some(TYPE_KW) => self.type_decl(),
             Some(IF_KW) => self.if_stmt(),
             Some(SELECT_KW) => self.select_stmt(),
@@ -662,7 +673,7 @@ impl Parser<'_> {
 
     fn simple_statement_kind(&mut self) {
         match self.current() {
-            Some(DIM_KW | PRIVATE_KW | PUBLIC_KW) => self.dim_stmt(),
+            Some(DIM_KW | PRIVATE_KW | PUBLIC_KW) => self.dim_stmt(false),
             Some(IF_KW) => self.if_stmt(),
             Some(RETURN_KW) => {
                 self.start(RETURN_STMT);
@@ -699,7 +710,10 @@ impl Parser<'_> {
         self.finish();
     }
 
-    fn dim_stmt(&mut self) {
+    /// A `Dim`, `Private` or `Public` statement. `keyword_names`: whether a
+    /// declarator may have a name of [`DIM_ONLY_KEYWORDS`] (a `Dim` on a
+    /// line of its own).
+    fn dim_stmt(&mut self, keyword_names: bool) {
         self.start(DIM_STMT);
         self.bump();
         // `Private Const Size As Int = 10`; in `Dim Const As Int`, `Const`
@@ -710,7 +724,7 @@ impl Parser<'_> {
             self.finish();
         }
         loop {
-            self.declarator();
+            self.declarator(keyword_names);
             if !self.eat(COMMA) {
                 break;
             }
@@ -719,9 +733,20 @@ impl Parser<'_> {
     }
 
     /// `x [(bounds)] [As T] [= e]` or `x [(bounds)] = e [As T]`.
-    fn declarator(&mut self) {
+    fn declarator(&mut self, keyword_names: bool) {
         self.start(DECLARATOR);
-        self.name();
+        if keyword_names
+            && self
+                .current()
+                .is_some_and(|k| DIM_ONLY_KEYWORDS.contains(&k))
+            && self.nth(1) == Some(AS_KW)
+        {
+            self.start(NAME);
+            self.bump();
+            self.finish();
+        } else {
+            self.name();
+        }
         if self.at(L_PAREN) {
             self.array_bounds();
         }

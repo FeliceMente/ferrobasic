@@ -21,8 +21,11 @@
 (* tests (keyword_name_step, _to, _type, _until).                         *)
 (* Run 24: B4J refuses Case, Continue, Else, End, Exit, Next, Private,   *)
 (* Public, Return and Select as local variables (keyword_name_case and  *)
-(* the others); whether a Dim alone of seven of them builds is open    *)
-(* (keyword_name_*_dim_only).                                          *)
+(* the others). Run 25: a Dim alone of Private or Public is refused,    *)
+(* and one with As of Case, Continue, Else, Exit or Return builds        *)
+(* (keyword_name_*_dim_only): a block-level Dim declarator then takes    *)
+(* these five keywords as names when As follows them. The checker        *)
+(* refuses the shapes not recorded (several variables, Const, no value). *)
 (* Whitespace, comments and continuations are trivia kept in the CST.       *)
 
 module        = [ BOM ] , [ header ] , program ;
