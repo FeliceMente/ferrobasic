@@ -919,8 +919,10 @@ Implemented as recorded with B4J 10.70 (run 12,
   `keyword_name_public_dim_only`, negative tests).
 - A `Dim` alone of `Case`, `Continue`, `Else`, `Exit` or `Return` builds
   (**recorded**, run 25: `keyword_name_case_dim_only` and the others print
-  `declared`); FerroBASIC refuses them until the change that implements
-  it.
+  `declared`), as in FerroBASIC, which takes these five keywords as names
+  in a block-level `Dim` when `As` follows them, and refuses a read of
+  them. Other shapes (several variables, `Const`, no value) are **open**
+  (pending: `keyword_name_case_dim_multi_first` and the others).
 - **open**: the remaining keywords and positions
   ([open-questions.md](../open-questions.md#language)).
 

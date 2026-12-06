@@ -13,6 +13,11 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   B4J's words, "`Long` is not a valid identifier", at the loop or at a
   read of `Long` before it; FerroBASIC built it before. One over another
   built-in type's name (`Int`, `Map`, …) is refused as not known yet.
+- A local variable named `Case`, `Continue`, `Else`, `Exit` or `Return`,
+  declared alone with `Dim … As` and a value and never read, builds:
+  FerroBASIC refused it at the `Dim` before. Other `Dim` shapes of these
+  names are refused as not known yet. A read of it is still refused, now
+  at the read, as in B4J.
 - A class cast's `LastException.Message` gives the JDK's text, with where
   each class is loaded: "… (X and Y are in module java.base of loader
   'bootstrap')".
@@ -34,9 +39,9 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   17 probes B4J refused are negative tests but one, whose question a
   new probe asks again. Level 0 recordings that need FerroBASIC changes
   land with them.
-- 471 conformance tests: 359 pass in the interpreter and as standalone
-  binaries, 9 are documented deviations (D1, D3–D7, D9) and 103 are
-  pending (11 Level 0, 84 Level 1, 8 Level 2).
+- 475 conformance tests: 364 pass in the interpreter and as standalone
+  binaries, 9 are documented deviations (D1, D3–D7, D9) and 102 are
+  pending (10 Level 0, 84 Level 1, 8 Level 2).
 
 ### Testing and tools
 
