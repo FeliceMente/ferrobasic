@@ -18,6 +18,11 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   before an untyped `For Each` over it sees the loop's variable, as
   `Null`. FerroBASIC refused both before. An assignment of another value,
   or after a read of the name, is refused as not known yet.
+- A local variable named `Case`, `Continue`, `Else`, `Exit` or `Return`,
+  declared alone with `Dim … As` and a value and never read, builds:
+  FerroBASIC refused it at the `Dim` before. Other `Dim` shapes of these
+  names are refused as not known yet. A read of it is still refused, now
+  at the read, as in B4J.
 
 ### Recorded from B4J
 
@@ -29,8 +34,8 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   17 probes B4J refused are negative tests but one, whose question a
   new probe asks again. Level 0 recordings that need FerroBASIC changes
   land with them.
-- 471 conformance tests: 360 pass in the interpreter and as standalone
-  binaries, 6 are documented deviations and 105 are pending (13 Level 0,
+- 475 conformance tests: 365 pass in the interpreter and as standalone
+  binaries, 6 are documented deviations and 104 are pending (12 Level 0,
   84 Level 1, 8 Level 2).
 
 ### Testing and tools
