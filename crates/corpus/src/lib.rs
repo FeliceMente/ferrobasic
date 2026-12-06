@@ -73,9 +73,8 @@ pub struct Program {
     /// `level1/counter`.
     pub name: String,
     /// The other modules of a test in a folder, in name order; empty for a
-    /// single-file test. Until FerroBASIC builds several modules (M2, track
-    /// F), the harnesses count such a test as not supported yet, whatever
-    /// its status: its recording can be imported meanwhile.
+    /// single-file test. The harnesses build such a test as the project the
+    /// recorder builds from it ([`write_project`](Self::write_project)).
     pub modules: Vec<Module>,
     pub status: Status,
     /// FerroBASIC refuses to compile it, on purpose: a `negative` test, or a
@@ -137,10 +136,85 @@ impl Program {
         self.rejected && self.status == Status::Recorded
     }
 
+    /// What FerroBASIC refusing this test means, with `first` its first
+    /// diagnostic: the one rule every harness judges a refusal by
+    /// (`docs/compatibility-testing.md`, "Refusals").
+    pub fn refusal(&self, first: &str) -> Refusal {
+        let later = names_a_later_level(first);
+        let level = self.level.unwrap_or_default();
+        let in_folder = !self.modules.is_empty();
+        match self.status {
+            // Refused only because its construct is not implemented yet:
+            // whether FerroBASIC refuses it for the original's reason is not
+            // checked until it is.
+            Status::Negative if later => Refusal::Pending(format!(
+                "refused only as Level {level}: not checked yet (negative)"
+            )),
+            Status::Negative => Refusal::Right,
+            // The original toolchain built it: pending only while FerroBASIC
+            // refuses a construct of a later level. A test of several modules
+            // needs no `ferro_rejects` for that.
+            Status::Recorded if self.recorded_later_level() || in_folder => {
+                if !self.path.with_extension("expected").is_file() {
+                    Refusal::Wrong("recorded, but has no .expected output".into())
+                } else if later {
+                    Refusal::Pending(format!("Level {level}: not supported yet (recorded)"))
+                } else {
+                    Refusal::Wrong(format!(
+                        "rejected, but the original toolchain built it:\n{first}"
+                    ))
+                }
+            }
+            _ if !self.rejected && !(in_folder && later) => {
+                Refusal::Wrong(format!("rejected, but must build:\n{first}"))
+            }
+            Status::Deviation => Refusal::Deviation,
+            _ if self.path.with_extension("expected").exists() => Refusal::Wrong(
+                "has a recording: set its status to \"recorded\" in its .meta.toml".into(),
+            ),
+            _ => Refusal::Pending("rejected until recorded".into()),
+        }
+    }
+
     /// A name usable as a single path component: `level0-prices_map`.
     pub fn file_name(&self) -> String {
         self.name.replace('/', "-")
     }
+}
+
+/// What a refusal by FerroBASIC means for a test ([`Program::refusal`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refusal {
+    /// As it must be: a `negative` test, refused for an error in the program.
+    Right,
+    /// Waiting: for a recording, or for FerroBASIC to implement a construct
+    /// of a later level. The reason.
+    Pending(String),
+    /// On purpose, by a documented deviation.
+    Deviation,
+    /// A bug: the reason.
+    Wrong(String),
+}
+
+/// Whether a diagnostic refuses a construct because it belongs to a later
+/// level, rather than as an error in the program: it names that level, as
+/// "(Level 1)" or "arrive at Level 1" (any level from 1 to 9). The checker has
+/// no diagnostic kind, and `ferro bundle` passes on only its text, so the
+/// text decides. Its later-level diagnostics name the level: keywords,
+/// objects and library types it knows (`builtins::LATER` and `LATER_TYPES`
+/// in `crates/hir`), `Class_Globals`, `Me`, `Wait For`, class modules. Those
+/// that only say "at Level 0" do not: "unknown type `X`", which every
+/// unresolved type name gets (a typo included), "has no member `X` at Level
+/// 0", directives. Neither do firm errors such as "is not declared".
+pub fn names_a_later_level(diagnostic: &str) -> bool {
+    ["(Level ", "arrive at Level "].iter().any(|prefix| {
+        diagnostic.match_indices(prefix).any(|(at, _)| {
+            matches!(
+                diagnostic[at + prefix.len()..].chars().next(),
+                Some('1'..='9')
+            )
+        })
+    })
 }
 
 /// `tests/conformance` in this repository.
@@ -887,5 +961,30 @@ mod tests {
         assert_eq!(order.modules[0].name, "Module2");
         assert_eq!(order.modules[0].kind, ModuleKind::StaticCode);
         assert!(programs.iter().any(|p| p.expected_output().is_some()));
+    }
+
+    #[test]
+    fn which_diagnostics_name_a_later_level() {
+        for later in [
+            "`Sleep` is not supported at Level 0: it needs resumable subs (Level 2)",
+            "`Timer` is not supported at Level 0: it needs timers and events (Level 1)",
+            "inline Java (`#If Java`) is not supported at Level 0: it needs Java interop (Level 3)",
+            "`Me` refers to a class instance: classes arrive at Level 1",
+            "classes (`Class_Globals`) are not supported at Level 0: they arrive at Level 1",
+            "`Wait For` is not supported at Level 0: it needs resumable subs (Level 2)",
+        ] {
+            assert!(names_a_later_level(later), "{later}");
+        }
+        for firm in [
+            "`Initialized` is not declared",
+            "Int has no member `Length` at Level 0",
+            "undeclared variable `x` is used before it was assigned any value",
+            "type tests (`Is`) are not supported yet",
+            "unknown type `Innt`: library types are not supported at Level 0",
+            "this directive is not supported at Level 0",
+            "`x` is not supported (Level 0)",
+        ] {
+            assert!(!names_a_later_level(firm), "{firm}");
+        }
     }
 }
