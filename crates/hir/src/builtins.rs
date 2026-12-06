@@ -295,6 +295,8 @@ const LATER: &[(&str, &str)] = &[
     ("GetSystemProperty", "the process environment (Level 1)"),
     ("SetSystemProperty", "the process environment (Level 1)"),
     ("IsDevTool", "the process environment (Level 1)"),
+    ("Initialized", "initialization checks (Level 1)"),
+    ("NotInitialized", "initialization checks (Level 1)"),
     ("Density", "UI support (Level 4)"),
     ("DipToCurrent", "UI support (Level 4)"),
 ];

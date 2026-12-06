@@ -404,6 +404,13 @@ fn later_level_features_have_precise_messages() {
     assert!(has(&d, "Level 2"), "{d:?}");
     let d = errors(&program("Log(DateTime.Now)"));
     assert!(has(&d, "DateTime"), "{d:?}");
+    for name in ["Initialized", "NotInitialized"] {
+        let d = errors(&program(&format!("Dim l As List\nLog({name}(l))")));
+        let message = format!(
+            "`{name}` is not supported at Level 0: it needs initialization checks (Level 1)"
+        );
+        assert_eq!(d, [message], "{name}");
+    }
     let d = errors("Sub Class_Globals\nEnd Sub\nSub AppStart (Args() As String)\nEnd Sub\n");
     assert!(has(&d, "Level 1"), "{d:?}");
     let d = errors(&program("Dim b As Button"));

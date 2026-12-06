@@ -1309,7 +1309,7 @@ initialization keywords, rather than changed as part of research.
   `null=true,false` if all typed arrays count as initialized, the
   corresponding `=error` if conversion raises, or no stdout for compiler
   refusal. The settled empty default of a declaration is not reopened.
-  FerroBASIC refuses Initialized and NotInitialized as undeclared names.
+  FerroBASIC refuses Initialized and NotInitialized as Level 1 keywords.
 - [ ] **L1L4 — Wrapper arguments, direct and boxed.** Does an unset List
   preserve its initialization state through both call paths?
   `level1/initialized_wrapped_object`: `direct=false,true` and

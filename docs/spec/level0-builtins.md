@@ -46,7 +46,8 @@ A member not listed here gets a precise diagnostic. For example:
 Not in Level 0: `Sleep`, `CallSub*`, `CallSubDelayed*`, `Sender`, `Me`,
 `StartMessageLoop`/`StopMessageLoop`, `File`, `DateTime`, `Regex`, `Timer`,
 `SubExists`, `BytesToString`, `CharsToString`, `GetEnvironmentVariable`,
-`GetSystemProperty`/`SetSystemProperty`, `IsDevTool`, `Density`, `DipToCurrent`.
+`GetSystemProperty`/`SetSystemProperty`, `IsDevTool`, `Initialized`/`NotInitialized`,
+`Density`, `DipToCurrent`.
 
 ## String
 
