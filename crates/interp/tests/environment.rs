@@ -117,10 +117,11 @@ fn application_properties_give_the_default_under_any_prefix() {
         &host(&[]),
         r#"Log(GetSystemProperty("user.myapp.theme", "light"))
 Log(GetSystemProperty("java.myapp", "d"))
+Log(GetSystemProperty("jdk.module.myapp.theme", "fallback"))
 Log(GetSystemProperty("user.language.format", "f"))
 Log(GetSystemProperty("user.country.display", "d"))"#,
     );
-    assert_eq!(out, "light\nd\nf\nd\n");
+    assert_eq!(out, "light\nd\nfallback\nf\nd\n");
 }
 
 /// Keys and values keep every UTF-16 code unit, a lone surrogate included,

@@ -360,24 +360,18 @@ fn posix_locale(name: &str) -> (String, String) {
     (language, country)
 }
 
-/// The system properties OpenJDK 19 defines when it starts, for a program
-/// run as B4J runs one (`jdk-19.0.2+7`: `SystemProps.initProperties`, the
-/// VM's in `arguments.cpp`, `VersionProps`), but the zone, the locale and
-/// the separators, which [`Host::initial_properties`] gives. Their values
-/// come from the Java runtime or the machine in ways FerroBASIC does not
+/// The system properties OpenJDK 19 defines whenever it starts a program
+/// as B4J runs one (`jdk-19.0.2+7`: `SystemProps.initProperties` with the
+/// platform values of `System.c` and `java_props_md.c`, the VM's in
+/// `arguments.cpp`, `VersionProps`), but the zone, the locale and the
+/// separators, which [`Host::initial_properties`] gives. Their values come
+/// from the Java runtime or the machine in ways FerroBASIC does not
 /// reproduce, so reading one the program has not set stops with an error
-/// rather than answering differently. Another name, under any prefix, is an
-/// application's own: unset, it gives the default.
+/// rather than answering differently. Properties the JVM defines only on
+/// some hosts or in some launches are in [`is_jvm_property`]; another
+/// name, under any prefix, is absent in Java too, so it gives the default.
 const JVM_PROPERTIES: &[&str] = &[
     "file.encoding",
-    "ftp.nonProxyHosts",
-    "ftp.proxyHost",
-    "ftp.proxyPort",
-    "http.nonProxyHosts",
-    "http.proxyHost",
-    "http.proxyPort",
-    "https.proxyHost",
-    "https.proxyPort",
     "java.class.path",
     "java.class.version",
     "java.home",
@@ -408,24 +402,16 @@ const JVM_PROPERTIES: &[&str] = &[
     "os.arch",
     "os.name",
     "os.version",
-    "socksNonProxyHosts",
-    "socksProxyHost",
-    "socksProxyPort",
     "stderr.encoding",
     "stdout.encoding",
-    "sun.arch.abi",
     "sun.arch.data.model",
     "sun.boot.library.path",
     "sun.cpu.endian",
-    "sun.cpu.isalist",
     "sun.io.unicode.encoding",
     "sun.java.command",
     "sun.java.launcher",
     "sun.jnu.encoding",
     "sun.management.compiler",
-    "sun.os.patch.level",
-    "sun.stderr.encoding",
-    "sun.stdout.encoding",
     "user.dir",
     "user.home",
     "user.name",
@@ -433,11 +419,41 @@ const JVM_PROPERTIES: &[&str] = &[
     "user.variant",
 ];
 
-/// Whether `name` is a property the JVM defines ([`JVM_PROPERTIES`]), or
-/// one of the module system's `jdk.module.*`, which the options the
-/// program is launched with may set.
+/// Whether `name` is a property the JVM may define when it starts:
+/// [`JVM_PROPERTIES`], and those it defines only on some hosts or in some
+/// launches, which FerroBASIC cannot tell are absent.
+/// - On Windows, `sun.os.patch.level` and `sun.cpu.isalist`
+///   (`java_props_md.c`; Unix leaves both undefined).
+/// - On macOS, the proxy settings, when the system's proxies are enabled
+///   (`System.c`); other hosts never define them.
+/// - The module system's public properties `jdk.module.path`,
+///   `jdk.module.upgrade.path` and `jdk.module.main`, from the launch's
+///   options (`arguments.cpp`; the other `jdk.module.*` names are internal
+///   and never visible), which may differ with how B4J starts a program.
 pub fn is_jvm_property(name: &str) -> bool {
-    JVM_PROPERTIES.contains(&name) || name.starts_with("jdk.module.")
+    const WINDOWS: &[&str] = &["sun.cpu.isalist", "sun.os.patch.level"];
+    const MACOS_PROXIES: &[&str] = &[
+        "ftp.nonProxyHosts",
+        "ftp.proxyHost",
+        "ftp.proxyPort",
+        "http.nonProxyHosts",
+        "http.proxyHost",
+        "http.proxyPort",
+        "https.proxyHost",
+        "https.proxyPort",
+        "socksNonProxyHosts",
+        "socksProxyHost",
+        "socksProxyPort",
+    ];
+    const MODULES: &[&str] = &[
+        "jdk.module.main",
+        "jdk.module.path",
+        "jdk.module.upgrade.path",
+    ];
+    JVM_PROPERTIES.contains(&name)
+        || MODULES.contains(&name)
+        || (cfg!(windows) && WINDOWS.contains(&name))
+        || (cfg!(target_os = "macos") && MACOS_PROXIES.contains(&name))
 }
 
 #[cfg(test)]
@@ -543,10 +559,23 @@ mod tests {
         ] {
             assert!(is_jvm_property(name), "{name}");
         }
-        // An application's own names, whatever their prefix.
-        for name in ["user.myapp.theme", "java.myapp", "os.custom", "myapp.mode"] {
+        // An application's own names, whatever their prefix, and names the
+        // JVM defines only from command-line options.
+        for name in [
+            "user.myapp.theme",
+            "java.myapp",
+            "os.custom",
+            "myapp.mode",
+            "jdk.module.myapp.theme",
+            "jdk.module.addexports",
+            "sun.stdout.encoding",
+            "sun.arch.abi",
+        ] {
             assert!(!is_jvm_property(name), "{name}");
         }
+        // Proxies only on macOS, where the system's settings may define them.
+        assert_eq!(is_jvm_property("http.proxyHost"), cfg!(target_os = "macos"));
+        assert_eq!(is_jvm_property("sun.os.patch.level"), cfg!(windows));
         // The locale's variants exist only when they differ.
         let names: Vec<String> = Host::reference()
             .initial_properties()

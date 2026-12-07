@@ -386,7 +386,10 @@ refused at run time where it matters (**L1L9**); where FerroBASIC reads
 the locale differently from the JVM is deviation [D10](../deviations.md). The other properties OpenJDK 19 defines at startup
 (`jdk.internal.util.SystemProps`, the VM's `arguments.cpp` and
 `VersionProps` at `jdk-19.0.2+7`), listed by name, are refused at run
-time unless the program sets them; any other name gives the default. The
+time unless the program sets them, as are those it defines only on some
+hosts or launches (Windows' `sun.os.patch.level` and `sun.cpu.isalist`,
+macOS' proxy settings, the public `jdk.module.*` ones); any other name
+gives the default, as it is absent in Java too. The
 trailing `DefaultValue` arguments cannot be left out yet. Probes
 `level1/system_property_set` and `level1/is_dev_tool` record the
 source-backed set/read and `IsDevTool` rules in the next run.
