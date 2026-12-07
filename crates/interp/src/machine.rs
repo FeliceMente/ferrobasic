@@ -168,8 +168,12 @@ pub struct Machine<'p, 'w> {
     pub host: Host,
     /// The JVM's system properties: the host's initial ones, then what
     /// `SetSystemProperty` sets.
-    pub properties: Vec<(String, String)>,
+    pub properties: Properties,
 }
+
+/// The JVM's system properties, `(key, value)` in UTF-16, as Java keeps
+/// them: a key or value may hold any code unit, a lone surrogate included.
+pub type Properties = Vec<(Vec<u16>, Vec<u16>)>;
 
 impl<'p, 'w> Machine<'p, 'w> {
     pub fn new(
@@ -210,7 +214,11 @@ impl<'p, 'w> Machine<'p, 'w> {
 
     /// Runs on `host`, with its initial system properties.
     pub fn set_host(&mut self, host: Host) {
-        self.properties = host.initial_properties();
+        self.properties = host
+            .initial_properties()
+            .into_iter()
+            .map(|(k, v)| (k.encode_utf16().collect(), v.encode_utf16().collect()))
+            .collect();
         self.host = host;
     }
 

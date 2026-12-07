@@ -38,7 +38,8 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   zone is refused at run time where it matters, as its DST is not known
   yet. The locale comes from `LC_ALL`/`LC_MESSAGES`/`LANG`; a property the JVM defines from its
   runtime (`java.version`, `os.name`, …) stops the program with
-  `ferro.NotSupportedError` unless the program set it. A call that leaves
+  `ferro.NotSupportedError` unless the program set it; any other unset
+  name gives the default, whatever its prefix. A call that leaves
   out the optional default is refused with a diagnostic that says so.
 - The conformance harnesses run every test in the recordings' settings:
   UTC, `en-US`, `FERRO_TEST_ENV=b4x` and no `FERRO_TEST_UNSET`, whatever

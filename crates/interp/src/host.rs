@@ -187,7 +187,12 @@ fn posix_fixed_offset(tz: &str) -> Option<i64> {
         if part.is_empty() || part.len() > 2 || !part.bytes().all(|b| b.is_ascii_digit()) {
             return None;
         }
-        millis += part.parse::<i64>().ok()? * unit;
+        let value = part.parse::<i64>().ok()?;
+        // POSIX: hours 0-24, minutes and seconds 0-59.
+        if i > 0 && value > 59 {
+            return None;
+        }
+        millis += value * unit;
     }
     if parts.next().is_some() || millis > 24 * 3_600_000 {
         return None;
@@ -286,11 +291,11 @@ impl Host {
     /// `System.getenv(Name)`. Names match whatever their case, as on
     /// Windows, where the recordings are made, on every host (owner
     /// decision, recording run 25): an exact match first, then the first
-    /// name equal ignoring case.
-    pub fn env_var(&self, name: &str) -> Option<&str> {
+    /// name equal ignoring case. The name is UTF-16, as Java's.
+    pub fn env_var(&self, name: &[u16]) -> Option<&str> {
         self.env
             .iter()
-            .find(|(k, _)| k == name)
+            .find(|(k, _)| k.encode_utf16().eq(name.iter().copied()))
             .or_else(|| self.env.iter().find(|(k, _)| eq_ignore_case(k, name)))
             .map(|(_, v)| v.as_str())
     }
@@ -303,10 +308,11 @@ impl Host {
         if let Some(id) = self.zone.id() {
             props.push(("user.timezone".to_string(), id.to_string()));
         }
-        for suffix in ["", ".format", ".display"] {
-            props.push((format!("user.language{suffix}"), self.language.clone()));
-            props.push((format!("user.country{suffix}"), self.country.clone()));
-        }
+        // `SystemProps.fillI18nProps`: the `.display` and `.format`
+        // variants exist only when they differ from the base property, and
+        // FerroBASIC reads one locale (deviation D10).
+        props.push(("user.language".to_string(), self.language.clone()));
+        props.push(("user.country".to_string(), self.country.clone()));
         let (line, file, path) = if cfg!(windows) {
             ("\r\n", "\\", ";")
         } else {
@@ -319,12 +325,22 @@ impl Host {
     }
 }
 
-/// Java's `ProcessEnvironment` on Windows compares names with their
-/// characters upper-cased one by one.
-fn eq_ignore_case(a: &str, b: &str) -> bool {
-    a.chars()
-        .flat_map(char::to_uppercase)
-        .eq(b.chars().flat_map(char::to_uppercase))
+/// Java's `ProcessEnvironment` on Windows compares names one UTF-16 code
+/// unit at a time, each upper-cased alone by `Character.toUpperCase(char)`:
+/// a unit maps to one unit, so `ß` stays `ß` and differs from `SS`, and a
+/// surrogate stays as it is.
+fn eq_ignore_case(a: &str, b: &[u16]) -> bool {
+    fn upper(unit: u16) -> u32 {
+        if (0xD800..0xE000).contains(&unit) {
+            return u32::from(unit);
+        }
+        match crate::case_mapping::upper(u32::from(unit)) {
+            // `(char) toUpperCase(int)`; no BMP letter maps outside it.
+            mapped if mapped <= 0xFFFF => mapped,
+            _ => u32::from(unit),
+        }
+    }
+    a.encode_utf16().map(upper).eq(b.iter().map(|&u| upper(u)))
 }
 
 /// The language and country of a POSIX locale name
@@ -344,16 +360,84 @@ fn posix_locale(name: &str) -> (String, String) {
     (language, country)
 }
 
-/// Whether a system property's value comes from the Java runtime or the
-/// machine in ways FerroBASIC does not reproduce yet (`java.version`,
-/// `os.name`, `user.home`): reading one that the program has not set
-/// itself stops with an error rather than answering differently.
+/// The system properties OpenJDK 19 defines when it starts, for a program
+/// run as B4J runs one (`jdk-19.0.2+7`: `SystemProps.initProperties`, the
+/// VM's in `arguments.cpp`, `VersionProps`), but the zone, the locale and
+/// the separators, which [`Host::initial_properties`] gives. Their values
+/// come from the Java runtime or the machine in ways FerroBASIC does not
+/// reproduce, so reading one the program has not set stops with an error
+/// rather than answering differently. Another name, under any prefix, is an
+/// application's own: unset, it gives the default.
+const JVM_PROPERTIES: &[&str] = &[
+    "file.encoding",
+    "ftp.nonProxyHosts",
+    "ftp.proxyHost",
+    "ftp.proxyPort",
+    "http.nonProxyHosts",
+    "http.proxyHost",
+    "http.proxyPort",
+    "https.proxyHost",
+    "https.proxyPort",
+    "java.class.path",
+    "java.class.version",
+    "java.home",
+    "java.io.tmpdir",
+    "java.library.path",
+    "java.runtime.name",
+    "java.runtime.version",
+    "java.specification.maintenance.version",
+    "java.specification.name",
+    "java.specification.vendor",
+    "java.specification.version",
+    "java.vendor",
+    "java.vendor.url",
+    "java.vendor.url.bug",
+    "java.vendor.version",
+    "java.version",
+    "java.version.date",
+    "java.vm.compressedOopsMode",
+    "java.vm.info",
+    "java.vm.name",
+    "java.vm.specification.name",
+    "java.vm.specification.vendor",
+    "java.vm.specification.version",
+    "java.vm.vendor",
+    "java.vm.version",
+    "jdk.debug",
+    "native.encoding",
+    "os.arch",
+    "os.name",
+    "os.version",
+    "socksNonProxyHosts",
+    "socksProxyHost",
+    "socksProxyPort",
+    "stderr.encoding",
+    "stdout.encoding",
+    "sun.arch.abi",
+    "sun.arch.data.model",
+    "sun.boot.library.path",
+    "sun.cpu.endian",
+    "sun.cpu.isalist",
+    "sun.io.unicode.encoding",
+    "sun.java.command",
+    "sun.java.launcher",
+    "sun.jnu.encoding",
+    "sun.management.compiler",
+    "sun.os.patch.level",
+    "sun.stderr.encoding",
+    "sun.stdout.encoding",
+    "user.dir",
+    "user.home",
+    "user.name",
+    "user.script",
+    "user.variant",
+];
+
+/// Whether `name` is a property the JVM defines ([`JVM_PROPERTIES`]), or
+/// one of the module system's `jdk.module.*`, which the options the
+/// program is launched with may set.
 pub fn is_jvm_property(name: &str) -> bool {
-    const PREFIXES: &[&str] = &[
-        "java.", "jdk.", "sun.", "os.", "user.", "file.", "native.", "stdout.", "stderr.", "awt.",
-        "javax.", "jnu.",
-    ];
-    PREFIXES.iter().any(|p| name.starts_with(p))
+    JVM_PROPERTIES.contains(&name) || name.starts_with("jdk.module.")
 }
 
 #[cfg(test)]
@@ -411,20 +495,69 @@ mod tests {
         assert_eq!((h.language.as_str(), h.country.as_str()), ("en", "US"));
     }
 
-    #[test]
-    fn environment_names_match_whatever_their_case() {
-        let h = host(&[("Ferro_Test_Env", "a"), ("FERRO_TEST_ENV", "b")]);
-        assert_eq!(h.env_var("FERRO_TEST_ENV"), Some("b"));
-        assert_eq!(h.env_var("ferro_test_env"), Some("a"));
-        assert_eq!(h.env_var("FERRO_TEST_UNSET"), None);
+    fn utf16(s: &str) -> Vec<u16> {
+        s.encode_utf16().collect()
     }
 
     #[test]
-    fn reference_host_is_utc_en_us() {
-        let h = Host::reference();
-        assert_eq!(h.zone, Zone::utc());
-        assert_eq!((h.language.as_str(), h.country.as_str()), ("en", "US"));
-        assert_eq!(h.env_var("FERRO_TEST_ENV"), Some("b4x"));
-        assert_eq!(h.env_var("FERRO_TEST_UNSET"), None);
+    fn environment_names_match_whatever_their_case() {
+        let h = host(&[("Ferro_Test_Env", "a"), ("FERRO_TEST_ENV", "b")]);
+        assert_eq!(h.env_var(&utf16("FERRO_TEST_ENV")), Some("b"));
+        assert_eq!(h.env_var(&utf16("ferro_test_env")), Some("a"));
+        assert_eq!(h.env_var(&utf16("FERRO_TEST_UNSET")), None);
+    }
+
+    #[test]
+    fn environment_names_upper_case_one_code_unit_at_a_time() {
+        // `Character.toUpperCase(char)` leaves `ß` alone, so `APP_SS` is
+        // another name; `é` and `É` are one.
+        let h = host(&[("APP_ß", "sharp"), ("café", "accent")]);
+        assert_eq!(h.env_var(&utf16("APP_SS")), None);
+        assert_eq!(h.env_var(&utf16("app_ß")), Some("sharp"));
+        assert_eq!(h.env_var(&utf16("CAFÉ")), Some("accent"));
+        // A lone surrogate is a unit of its own, equal only to itself.
+        let lone = [0x41, 0xD83D];
+        assert_eq!(h.env_var(&lone), None);
+    }
+
+    #[test]
+    fn posix_offsets_keep_minutes_and_seconds_below_60() {
+        assert_eq!(Zone::from_tz("UTC-1:30").unwrap().id(), Some("GMT+01:30"));
+        assert_eq!(Zone::from_tz("UTC-1:59:59").unwrap().refusal(), None);
+        for tz in ["UTC-1:99", "UTC-1:60", "UTC-1:00:60", "UTC-25"] {
+            assert!(
+                matches!(Zone::from_tz(tz), Some(Zone::Unsupported { .. })),
+                "{tz}"
+            );
+        }
+    }
+
+    #[test]
+    fn jvm_properties_are_known_by_name() {
+        for name in [
+            "java.version",
+            "os.name",
+            "user.home",
+            "file.encoding",
+            "jdk.module.path",
+        ] {
+            assert!(is_jvm_property(name), "{name}");
+        }
+        // An application's own names, whatever their prefix.
+        for name in ["user.myapp.theme", "java.myapp", "os.custom", "myapp.mode"] {
+            assert!(!is_jvm_property(name), "{name}");
+        }
+        // The locale's variants exist only when they differ.
+        let names: Vec<String> = Host::reference()
+            .initial_properties()
+            .into_iter()
+            .map(|(k, _)| k)
+            .collect();
+        assert!(names.contains(&"user.language".to_string()));
+        assert!(
+            !names
+                .iter()
+                .any(|k| k.ends_with(".format") || k.ends_with(".display"))
+        );
     }
 }

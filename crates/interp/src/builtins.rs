@@ -37,10 +37,10 @@ fn bool_arg(v: &Value) -> Result<bool, Exc> {
 }
 
 /// `System.checkKey`: a property name must be neither null nor empty.
-fn property_key(v: &Value) -> Result<String, Exc> {
+fn property_key(v: &Value) -> Result<&[u16], Exc> {
     match v {
         Value::Str(s) if s.is_empty() => Err(Exc::new(ILLEGAL_ARGUMENT, "key can't be empty")),
-        Value::Str(s) => Ok(to_rust(s)),
+        Value::Str(s) => Ok(s),
         Value::Null => Err(Exc::new(NULL_POINTER, "key can't be null")),
         _ => Err(Exc::internal("expected a String")),
     }
@@ -424,27 +424,25 @@ impl Machine<'_, '_> {
                 None => Err(Exc::bare(NULL_POINTER).into()),
             },
             // `System.getenv(Key)`, the default only for a missing name.
-            GetEnvironmentVariable => {
-                let key = to_rust(str_arg(a(0)?)?);
-                match self.host.env_var(&key) {
-                    Some(value) => Ok(Value::str(value)),
-                    None => Ok(a(1)?.clone()),
-                }
-            }
+            GetEnvironmentVariable => match self.host.env_var(str_arg(a(0)?)?) {
+                Some(value) => Ok(Value::str(value)),
+                None => Ok(a(1)?.clone()),
+            },
             GetSystemProperty => {
                 let key = property_key(a(0)?)?;
-                match self.properties.iter().find(|(k, _)| *k == key) {
-                    Some((_, value)) => Ok(Value::str(value)),
-                    None if key == "user.timezone" => Err(Exc::new(
+                match self.properties.iter().find(|(k, _)| k == key) {
+                    Some((_, value)) => Ok(text(value.clone())),
+                    None if key == to_utf16("user.timezone") => Err(Exc::new(
                         NOT_SUPPORTED,
                         self.host.zone.refusal().unwrap_or_default(),
                     )
                     .into()),
-                    None if crate::host::is_jvm_property(&key) => Err(Exc::new(
+                    None if crate::host::is_jvm_property(&to_rust(key)) => Err(Exc::new(
                         NOT_SUPPORTED,
                         format!(
-                            "the system property `{key}` is not supported yet: \
-                             its value comes from the Java runtime"
+                            "the system property `{}` is not supported yet: \
+                             its value comes from the Java runtime",
+                            to_rust(key)
                         ),
                     )
                     .into()),
@@ -453,10 +451,10 @@ impl Machine<'_, '_> {
             }
             SetSystemProperty => {
                 let key = property_key(a(0)?)?;
-                let value = to_rust(str_arg(a(1)?)?);
-                match self.properties.iter_mut().find(|(k, _)| *k == key) {
+                let value = str_arg(a(1)?)?.to_vec();
+                match self.properties.iter_mut().find(|(k, _)| k == key) {
                     Some((_, v)) => *v = value,
-                    None => self.properties.push((key, value)),
+                    None => self.properties.push((key.to_vec(), value)),
                 }
                 Ok(Value::Null)
             }

@@ -121,7 +121,7 @@ pub struct SessionState {
     random: Option<number::JavaRandom>,
     last_exception: Option<std::rc::Rc<value::Exc>>,
     /// The system properties, once the first submission has read the host.
-    properties: Option<Vec<(String, String)>>,
+    properties: Option<machine::Properties>,
     host: Option<Host>,
 }
 

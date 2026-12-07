@@ -108,6 +108,42 @@ Log(GetSystemProperty("java.version", "none"))"#,
     assert_eq!(out, "mine\n");
 }
 
+/// An unset property of the application's own gives the default, whatever
+/// its prefix; so do the locale's `.format` and `.display` variants, which
+/// the JVM defines only when they differ from the base property.
+#[test]
+fn application_properties_give_the_default_under_any_prefix() {
+    let out = output(
+        &host(&[]),
+        r#"Log(GetSystemProperty("user.myapp.theme", "light"))
+Log(GetSystemProperty("java.myapp", "d"))
+Log(GetSystemProperty("user.language.format", "f"))
+Log(GetSystemProperty("user.country.display", "d"))"#,
+    );
+    assert_eq!(out, "light\nd\nf\nd\n");
+}
+
+/// Keys and values keep every UTF-16 code unit, a lone surrogate included,
+/// as Java's `Properties` does.
+#[test]
+fn properties_keep_utf16_code_units() {
+    let out = output(
+        &host(&[]),
+        r#"Dim Emoji As String = "😀"
+Dim High As String = Emoji.SubString2(0, 1)
+Dim Low As String = Emoji.SubString2(1, 2)
+SetSystemProperty("app.value", High)
+Dim Back As String = GetSystemProperty("app.value", "none")
+Log(Back = High)
+Log(Back.Length)
+SetSystemProperty(High, "high")
+SetSystemProperty(Low, "low")
+Log(GetSystemProperty(High, "none"))
+Log(GetSystemProperty(Low, "none"))"#,
+    );
+    assert_eq!(out, "true\n1\nhigh\nlow\n");
+}
+
 #[test]
 fn is_dev_tool_names_b4j() {
     let out = output(
