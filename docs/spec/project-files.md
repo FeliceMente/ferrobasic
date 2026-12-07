@@ -96,17 +96,26 @@ above:
 
 ### At Level 0
 
-Level 0 runs a console program in one module. A project file is accepted
-only if:
+Level 0 runs a console program. A project file is accepted only if:
 
 - `AppType` is `StandardJava`;
 - its only library is jCore (`Library<n>=jcore`, in any case);
-- it has no `Module<n>` and no `File<n>`.
+- it has no `File<n>`.
 
-Each other `AppType`, library, module and file is an error at its header
-line, so all of them are reported at once. A project file with no header, or
-no `AppType`, is an error too. The other keys only describe the project in
-the IDE and are ignored at Level 0.
+Each other `AppType`, library and file is an error at its header line, so
+all of them are reported at once. A project file with no header, or no
+`AppType`, is an error too. The other keys only describe the project in the
+IDE and are ignored at Level 0.
+
+`ferro check`, `run` and `bundle` read every module a project names, as
+[Reading a project](#reading-a-project) says, and check each module's
+header as [below](#module-file-bas): a module that cannot be found or read
+is an error at its `Module<n>` line, a class module one at its `Type` line.
+A program of several modules, its modules all code modules, is still
+refused until Level 1's module table lands
+([cli.md](cli.md#inputs)). The language server, which checks one file at a
+time, still reports each `Module<n>` line as "programs with several modules
+arrive at Level 1" ([language-server.md](../language-server.md)).
 
 `ferro bundle` writes a project's program into the project's directory,
 named after the project file: `MyApp/MyApp.b4j` → `MyApp/MyApp`
@@ -170,8 +179,9 @@ The `NumberOfFiles`, `NumberOfLibraries` and `NumberOfModules` counts can be
 compared with the numbered keys; every project of the corpus agrees. What
 the IDE does when they differ is not known, so nothing depends on them yet.
 
-At Level 0, `ferro check`, `run` and `bundle` still accept only a project
-with no module (see [At Level 0](#at-level-0)).
+`ferro check`, `run` and `bundle` read a project this way, and every
+problem found is an error of the program (see [At Level 0](#at-level-0)),
+except an unreadable `.b4j.meta` file, which is left out.
 
 For a Level 1 conformance test of several modules (a folder, see
 [compatibility-testing.md](../compatibility-testing.md#test-file-layout)),
