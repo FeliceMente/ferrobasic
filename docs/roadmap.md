@@ -92,9 +92,11 @@ The tooling plan is in [architecture.md](architecture.md#tooling-repl-lsp-dap-vs
       records the 39 Level 0 probes of
       [#148](https://github.com/FeliceMente/ferrobasic/pull/148), and
       [recording run 25](research/recording-run-25.md) (2026-12-06) the
-      120 probes after them. Both targets now report 478 tests: 369
-      passing, 9 documented deviations, 100 pending (9 Level 0, 83 Level 1
-      and 8 Level 2), no failures or provisional passes.
+      120 probes after them. Both targets now report 478 tests: 357
+      passing, 9 documented deviations, 112 pending (9 Level 0, 94 Level 1
+      and 9 Level 2), no failures or provisional passes. (366 passing
+      before the negative tests of a later level became pending:
+      [refusals](compatibility-testing.md#refusals).)
 
 The conformance gate and the M1 tooling items above are implemented.
 REPL history and line editing are implemented with bounded in-memory multiline
@@ -178,9 +180,11 @@ every refusal of something still open is a "not known yet" diagnostic.
       with `ferro_rejects`, pending until their construct is implemented
       ([the rule](compatibility-testing.md#recorded-tests-of-a-later-level)).
 - [ ] **Several modules** (Level 1), after the run:
-  - `ferro-project`: load a console `.b4j` with its code modules (paths
+  - [x] `ferro-project`: load a console `.b4j` with its code modules (paths
     as [spec/project-files.md](spec/project-files.md) says); `ferro check`,
     `run` and `bundle` on a project, the bundle embedding every module;
+    every harness building a test of several modules as a project, with
+    one rule for refusals ([compatibility-testing.md](compatibility-testing.md#refusals));
   - `ferro-hir`: a module table; `Module2.F` and `Module2.X`; `Public`,
     `Private` and `Dim` visibility of process variables and Subs; the
     same name in two modules; modules' `Type`s; diagnostics for an

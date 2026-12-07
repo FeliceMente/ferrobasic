@@ -27,24 +27,37 @@ stdin/stdout and takes no arguments (see [the language server](../language-serve
 | Input | Meaning |
 | --- | --- |
 | `file.bas` | One code module. Two forms are accepted: the module members alone (as in `tests/conformance`), or a B4J module file with its header (lines `Key=Value` up to `@EndOfDesignText@`). A header must have `Type=StaticCode` or no `Type` at all. |
-| `project.b4j` | A B4J project. The header is read by `ferro-project`; the main module is the text after `@EndOfDesignText@`. A file whose extension is `.b4j`, in any case, is read as a project. |
+| `project.b4j` | A B4J project. The header is read by `ferro-project`; the main module is the text after `@EndOfDesignText@`, and every module its `Module<n>` lines name is read too, in the order of `n` ([project-files.md](project-files.md#reading-a-project)). A file whose extension is `.b4j`, in any case, is read as a project. |
 | `dir/` | A directory containing exactly one `.b4j`. A directory with none, or with several, is a usage error (exit code 2) that says so. |
 
-Level 0 accepts a `.b4j` only if it is a console project
+A `.b4j` is accepted only if it is a console project
 ([project-files.md](project-files.md#at-level-0)):
 
 - `AppType=StandardJava`;
 - the only library is jCore;
-- there are no other modules (`Module<n>`) and no files (`File<n>`).
+- there are no files (`File<n>`);
+- every module it names can be found and read, and is a code module
+  (`Type=StaticCode`). A class module (`Type=Class`) is refused at its
+  `Type` line: classes arrive at Level 1.
 
-Anything else is a compile error (exit code 3) at its header line, naming the
+Anything else is a compile error (exit code 3) at its line, naming the
 cause, for example:
 
 ```text
 App.b4j:4:1: error: the project uses library `jfx`: only jCore is supported at Level 0
+App.b4j:9:1: error: module `Tools`: Tools.bas not found
 ```
 
-Every such problem is reported, together with the program's other errors.
+Every such problem is reported, together with the program's other errors,
+each in the file it is in (`Tools.bas:7:1: error: …`). A project whose code
+modules pass these checks is read and parsed whole, but a program of
+several modules is still refused, at the start of its second module, until
+the module table of Level 1 lands
+([roadmap](../roadmap.md#m2-task-breakdown), "Several modules"):
+
+```text
+Tools.bas:1:1: error: module `Tools`: programs with several modules arrive at Level 1 (not implemented yet)
+```
 
 Source text:
 
@@ -97,7 +110,8 @@ ferro version | help
       followed, so its program goes next to the link;
   - `-o` overrides it. Its directory must already exist;
   - an existing output file is replaced, but `bundle` refuses (exit code 2,
-    nothing written) an output that is the input file itself or the running
+    nothing written) an output that is the input file itself, a module of
+    the project (`it is a module of the project`), or the running
     `ferro`, whether directly, through a symlink or as a hard link, or that
     exists and is not a regular file (a directory, a device such as
     `/dev/null`, a pipe). A directory gets `it is a directory; choose another
@@ -400,10 +414,14 @@ On Linux and Windows the package is appended to the executable. On macOS it
 is embedded with `libsui` instead (see below).
 
 - The **payload** is the checked program as source text. It is the input module,
-  or the project header plus main module, as UTF-8 bytes in a small container:
+  or the project file (header plus main module) and its modules, as UTF-8
+  bytes in a small container:
   - an entry count (u32 LE), then each entry as its name and its bytes, each
     a length (u32 LE) followed by the data; names are UTF-8;
-  - format version 1 has one entry, `main.bas`, the module's source as read.
+  - format version 1 has the entry `main.bas`, the module's or project
+    file's source as read, then one entry `modules/<Name>` for each other
+    module of a project, its file as read, in `Module<n>` order. Other
+    entries are ignored.
   - A payload with trailing bytes, a truncated entry or no `main.bas` is
     corrupt (exit code 2).
 

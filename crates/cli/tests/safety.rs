@@ -221,6 +221,41 @@ fn bundle_never_opens_a_fifo_output() {
     );
 }
 
+/// A project file is read once: from a FIFO, `check` must get the project
+/// a writer supplies and finish, not block opening it a second time.
+#[cfg(unix)]
+#[test]
+fn a_project_from_a_fifo_is_read_once() {
+    let dir = Scratch::new("fifo-project");
+    let fifo = dir.0.join("App.b4j");
+    let made = Command::new("mkfifo").arg(&fifo).status().unwrap();
+    assert!(made.success());
+    let mut child = Command::new(FERRO)
+        .args(["check", "App.b4j"])
+        .current_dir(&dir.0)
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Opening the FIFO to write waits for `ferro` to open it to read.
+    fs::write(
+        &fifo,
+        format!("AppType=StandardJava\nLibrary1=jcore\n@EndOfDesignText@\n{PROGRAM}"),
+    )
+    .unwrap();
+    let start = std::time::Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        if start.elapsed() > std::time::Duration::from_secs(10) {
+            let _ = child.kill();
+            panic!("ferro check blocked for 10 s on a project FIFO");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    assert_eq!(status.code(), Some(0));
+}
+
 /// An input read through a symlink to a FIFO is still the input: `bundle`
 /// must not replace that symlink when it is also the output.
 #[cfg(unix)]

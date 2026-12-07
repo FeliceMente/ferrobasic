@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use common::run_written as run_binary;
+use ferro_corpus::Refusal;
 
 const FERRO: &str = env!("CARGO_BIN_EXE_ferro");
 
@@ -57,6 +58,14 @@ fn conformance_dir() -> PathBuf {
 
 /// Builds `source` and returns the binary, moved into its own empty directory.
 fn build_and_move(source: &Path, dir: &Path) -> PathBuf {
+    let built = bundle_into(source, dir)
+        .unwrap_or_else(|out| panic!("bundle failed: {}", String::from_utf8_lossy(&out.stderr)));
+    move_away(&built, dir)
+}
+
+/// Builds `source` into `dir/build`: the binary, or what `ferro bundle`
+/// gave when it failed.
+fn bundle_into(source: &Path, dir: &Path) -> Result<PathBuf, Output> {
     let built = dir.join("build").join(exe("prog"));
     fs::create_dir_all(built.parent().unwrap()).unwrap();
     let out = ferro(&[
@@ -65,14 +74,18 @@ fn build_and_move(source: &Path, dir: &Path) -> PathBuf {
         "-o",
         built.to_str().unwrap(),
     ]);
-    assert!(
-        out.status.success(),
-        "bundle failed: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    if out.status.success() {
+        Ok(built)
+    } else {
+        Err(out)
+    }
+}
+
+/// Moves the binary `built` into its own empty directory, removing `dir/build`.
+fn move_away(built: &Path, dir: &Path) -> PathBuf {
     let moved = dir.join("elsewhere").join(exe("prog"));
     fs::create_dir_all(moved.parent().unwrap()).unwrap();
-    fs::rename(&built, &moved).unwrap();
+    fs::rename(built, &moved).unwrap();
     fs::remove_dir_all(dir.join("build")).unwrap();
     moved
 }
@@ -82,22 +95,41 @@ fn standalone_binaries_behave_like_ferro_run() {
     let mut checked = 0;
     let mut failures = Vec::new();
     for program in ferro_corpus::programs() {
-        // Tests of several modules wait for M2's track F, and so do recorded
-        // tests of a later level FerroBASIC still refuses (`ferro_rejects`).
-        let Some(expected) = program
-            .expected_output()
-            .filter(|_| program.modules.is_empty() && !program.rejected)
-        else {
+        // Recorded tests of a later level FerroBASIC still refuses
+        // (`ferro_rejects`) wait for their construct.
+        let Some(expected) = program.expected_output().filter(|_| !program.rejected) else {
             continue;
         };
         let name = &program.name;
         // Prefixed, so that no conformance test can share a directory with
         // the other tests here.
         let dir = Scratch::new(&format!("conformance-{}", program.file_name()));
-        let binary = build_and_move(&program.path, &dir);
+        // A test of several modules is bundled from the project the
+        // recorder builds from it.
+        let input = if program.modules.is_empty() {
+            program.path.clone()
+        } else {
+            let project = dir.join("project");
+            fs::create_dir_all(&project).unwrap();
+            program.write_project(&project).unwrap()
+        };
+        let binary = match bundle_into(&input, &dir) {
+            Ok(built) => move_away(&built, &dir),
+            Err(out) => {
+                // Refused: a failure unless the corpus's rule says it waits.
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                let first = stderr.lines().next().unwrap_or_default();
+                let first = first.split_once("error: ").map_or(first, |(_, m)| m);
+                match program.refusal(first) {
+                    Refusal::Pending(_) => {}
+                    _ => failures.push(format!("{name}: bundle failed: {stderr}")),
+                }
+                continue;
+            }
+        };
         // Both in the recordings' settings (owner decision OD5).
         let run = ferro_cli::use_reference_settings(
-            Command::new(FERRO).args(["run", program.path.to_str().unwrap()]),
+            Command::new(FERRO).args(["run", input.to_str().unwrap()]),
         )
         .output()
         .unwrap();

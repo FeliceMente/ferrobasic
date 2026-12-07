@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ferro_corpus::{Program, Status};
+use ferro_corpus::{Program, Refusal, Status};
 
 /// How long one test may take on a target before it fails: generous, as a
 /// program that loops forever is all it guards against.
@@ -104,13 +104,6 @@ enum Run {
 
 /// Runs one test on `target`, for at most `timeout`, and judges it.
 pub fn judge(program: &Program, target: &Target, timeout: Duration) -> Verdict {
-    // Until M2's implementation builds several modules, running `ferro` on
-    // `Main.bas` alone would report errors about the missing modules, or
-    // accept what the whole program may not: such a test is not supported
-    // yet, whatever the original toolchain recorded for it.
-    if !program.modules.is_empty() {
-        return several_modules(program);
-    }
     let run = match target {
         Target::Interp => run_interp(program, timeout),
         Target::Standalone { ferro, work } => run_standalone(program, ferro, work, timeout),
@@ -118,85 +111,15 @@ pub fn judge(program: &Program, target: &Target, timeout: Duration) -> Verdict {
     verdict(program, run)
 }
 
-/// The verdict on a test of several modules, which FerroBASIC refuses for
-/// now: a negative test passes; every other one is pending, once its
-/// metadata and recording agree.
-fn several_modules(program: &Program) -> Verdict {
-    let recorded = program.path.with_extension("expected").exists();
-    match program.status {
-        Status::Negative => Verdict::new(State::Pass, ""),
-        Status::Recorded if !recorded => {
-            Verdict::new(State::Fail, "recorded, but has no .expected output")
-        }
-        Status::PendingRecording if recorded => Verdict::new(
-            State::Fail,
-            "has a recording: set its status to \"recorded\" in its .meta.toml",
-        ),
-        _ => Verdict::new(State::Pending, "several modules: not supported yet"),
-    }
-}
-
-/// The verdict on a recorded test of Level 1 or higher that FerroBASIC
-/// refuses (`ferro_rejects`), with `first` its first diagnostic: the
-/// counterpart of [`several_modules`]. The original toolchain built it, so it
-/// is pending only while FerroBASIC refuses it for a construct of a later
-/// level; any other refusal is a bug.
-fn recorded_later_level(program: &Program, first: &str) -> Verdict {
-    // The recording itself: `expected_output` would fall back to a
-    // `.provisional` file. The corpus checked, when it loaded the test, that
-    // an `.expected` file is readable text.
-    if !program.path.with_extension("expected").is_file() {
-        return Verdict::new(State::Fail, "recorded, but has no .expected output");
-    }
-    if !names_a_later_level(first) {
-        return Verdict::new(
-            State::Fail,
-            format!("rejected, but the original toolchain built it:\n{first}"),
-        );
-    }
-    let level = program.level.unwrap_or_default();
-    Verdict::new(
-        State::Pending,
-        format!("Level {level}: not supported yet (recorded)"),
-    )
-}
-
-/// Whether a diagnostic refuses a construct because it belongs to a later
-/// level, rather than as an error in the program: it names that level, as
-/// "(Level 1)" or "arrive at Level 1" (any level from 1 to 9). The checker has
-/// no diagnostic kind, and `ferro bundle` passes on only its text, so the
-/// text decides. Its later-level diagnostics name the level: keywords,
-/// objects and library types it knows (`builtins::LATER` and `LATER_TYPES`
-/// in `crates/hir`), `Class_Globals`, `Me`, `Wait For`. Those that only say
-/// "at Level 0" do not: "unknown type `X`", which every unresolved type
-/// name gets (a typo included), "has no member `X` at Level 0", directives.
-/// Neither do firm errors such as "is not declared". A recorded test
-/// refused with one of those fails and is looked at.
-fn names_a_later_level(diagnostic: &str) -> bool {
-    ["(Level ", "arrive at Level "].iter().any(|prefix| {
-        diagnostic.match_indices(prefix).any(|(at, _)| {
-            matches!(
-                diagnostic[at + prefix.len()..].chars().next(),
-                Some('1'..='9')
-            )
-        })
-    })
-}
-
 fn verdict(program: &Program, run: Run) -> Verdict {
     let (stdout, error, exit_code) = match run {
         Run::Broken(why) => return Verdict::new(State::Fail, why),
-        Run::Rejected(why) if !program.rejected => {
-            return Verdict::new(State::Fail, format!("rejected, but must build:\n{why}"));
-        }
-        Run::Rejected(why) if program.recorded_later_level() => {
-            return recorded_later_level(program, &why);
-        }
-        Run::Rejected(_) => {
-            return match program.status {
-                Status::Negative => Verdict::new(State::Pass, ""),
-                Status::Deviation => Verdict::new(State::Deviation, "rejected on purpose"),
-                _ => Verdict::new(State::Pending, "rejected until recorded"),
+        Run::Rejected(why) => {
+            return match program.refusal(&why) {
+                Refusal::Right => Verdict::new(State::Pass, ""),
+                Refusal::Pending(why) => Verdict::new(State::Pending, why),
+                Refusal::Deviation => Verdict::new(State::Deviation, "rejected on purpose"),
+                Refusal::Wrong(why) => Verdict::new(State::Fail, why),
             };
         }
         Run::Ran {
@@ -324,7 +247,7 @@ fn output_diff(expected: &str, actual: &str) -> String {
 /// discarded: a thread cannot be stopped, so it keeps a core busy until it
 /// ends or the process does.
 fn run_interp(program: &Program, timeout: Duration) -> Run {
-    let source = program.source();
+    let source = sources(program);
     let (send, receive) = mpsc::channel();
     let stop = Arc::new(AtomicBool::new(false));
     let stopped = Arc::clone(&stop);
@@ -348,18 +271,43 @@ fn run_interp(program: &Program, timeout: Duration) -> Run {
     }
 }
 
-fn interpret(source: &str, stop: &Arc<AtomicBool>) -> Run {
-    let header_errors = ferro_cli::header_errors(source, false);
-    let (module, errors) = ferro_cli::check(source, header_errors);
+/// A test's files, as `ferro` reads them: its `.bas` file, or, for a test of
+/// several modules, the project the recorder builds from it
+/// ([`Program::write_project`]), here in memory.
+fn sources(program: &Program) -> ferro_cli::Sources {
+    let source = program.source();
+    if program.modules.is_empty() {
+        return ferro_cli::Sources::module(&program.path, source);
+    }
+    let names: Vec<&str> = program.modules.iter().map(|m| m.name.as_str()).collect();
+    let modules = program
+        .modules
+        .iter()
+        .map(|m| ferro_cli::SourceFile {
+            name: m.name.clone(),
+            path: m.path.clone(),
+            text: m.source(),
+        })
+        .collect();
+    ferro_cli::Sources::project(
+        &program.path.with_extension("b4j"),
+        ferro_corpus::project_file(&source, &names),
+        modules,
+    )
+}
+
+fn interpret(sources: &ferro_cli::Sources, stop: &Arc<AtomicBool>) -> Run {
+    let (module, errors) = ferro_cli::check_program(sources);
     let Some(module) = module else {
-        let first = errors.into_iter().next().map(|(_, message)| message);
+        let first = errors.into_iter().next().map(|e| e.message);
         return Run::Rejected(first.unwrap_or_default());
     };
     let mut stdout = Capture::new(stop);
     let mut stderr = Capture::new(stop);
+    let main = &sources.main().text;
     // The recordings' zone, locale and environment (owner decision OD5).
     let host = ferro_cli::Host::reference();
-    let outcome = ferro_cli::run(&host, source, &module, &[], &mut stdout, &mut stderr);
+    let outcome = ferro_cli::run(&host, main, &module, &[], &mut stdout, &mut stderr);
     if stdout.overflowed || stderr.overflowed {
         return Run::Broken(too_much());
     }
@@ -439,12 +387,22 @@ fn run_standalone(program: &Program, ferro: &Path, work: &Path, timeout: Duratio
         return Run::Broken(format!("{}: {e}", dir.display()));
     }
     let binary = dir.join(format!("prog{}", std::env::consts::EXE_SUFFIX));
+    // A test of several modules is bundled from the project the recorder
+    // builds from it, written beside the binary.
+    let input = if program.modules.is_empty() {
+        program.path.clone()
+    } else {
+        let project = dir.join("project");
+        match fs::create_dir(&project).and_then(|()| program.write_project(&project)) {
+            Ok(path) => path,
+            Err(e) => {
+                let _ = fs::remove_dir_all(&dir);
+                return Run::Broken(format!("{}: {e}", project.display()));
+            }
+        }
+    };
     let mut bundle = Command::new(ferro);
-    bundle
-        .arg("bundle")
-        .arg(&program.path)
-        .arg("-o")
-        .arg(&binary);
+    bundle.arg("bundle").arg(&input).arg("-o").arg(&binary);
     let run = match output(&mut bundle, timeout) {
         Err(e) => Run::Broken(format!("{}: {e}", ferro.display())),
         Ok(None) => Run::Broken(format!("ferro bundle {}", timed_out(timeout))),
