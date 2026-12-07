@@ -2321,7 +2321,6 @@ impl Parser<'_> {
                     return Err(self.error("Illegal repetition"));
                 }
                 let mut cmin: i32 = 0;
-                let cmax: i32;
                 let overflow = |p: &Parser| p.error("Illegal repetition range");
                 loop {
                     cmin = cmin
@@ -2333,7 +2332,7 @@ impl Parser<'_> {
                         break;
                     }
                 }
-                if ch == ',' as i32 {
+                let cmax = if ch == ',' as i32 {
                     ch = self.read();
                     if ch == '}' as i32 {
                         self.unread();
@@ -2347,10 +2346,10 @@ impl Parser<'_> {
                             .ok_or_else(|| overflow(self))?;
                         ch = self.read();
                     }
-                    cmax = max;
+                    max
                 } else {
-                    cmax = cmin;
-                }
+                    cmin
+                };
                 if ch != '}' as i32 {
                     return Err(self.error("Unclosed counted closure"));
                 }
