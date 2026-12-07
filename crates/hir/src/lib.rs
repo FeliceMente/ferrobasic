@@ -17,6 +17,9 @@ use ferro_syntax::{SyntaxNode, TextRange};
 /// A semantic error, with its location in the source text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {
+    /// The module it is in: its index in what [`check_program`] was given;
+    /// always 0 from [`check`].
+    pub module: usize,
     pub range: TextRange,
     pub message: String,
 }
@@ -24,6 +27,41 @@ pub struct Diagnostic {
 /// Resolves names and types of a parsed module.
 pub fn check(root: &SyntaxNode) -> (Module, Vec<Diagnostic>) {
     lower::lower(root)
+}
+
+/// A parsed module of a program, for [`check_program`].
+#[derive(Debug, Clone, Copy)]
+pub struct Source<'a> {
+    /// Its name: `Main` for the main module, else its file's or its
+    /// `Module<n>` line's (names are case-insensitive).
+    pub name: &'a str,
+    pub root: &'a SyntaxNode,
+}
+
+/// Resolves names and types of a program: its main module first, then its
+/// other code modules, in the project's `Module<n>` order. Every tree is
+/// free of syntax errors. Panics on an empty list.
+///
+/// Only the main module alone is checked so far: a program of several
+/// modules is refused, with a diagnostic that names Level 1, until the
+/// module table lands (track F of M2, `docs/roadmap.md`).
+pub fn check_program(modules: &[Source<'_>]) -> (Module, Vec<Diagnostic>) {
+    match modules {
+        [main] => check(main.root),
+        [_, second, ..] => {
+            let diagnostic = Diagnostic {
+                module: 1,
+                range: TextRange::default(),
+                message: format!(
+                    "module `{}`: programs with several modules arrive at Level 1 \
+                     (not implemented yet)",
+                    second.name
+                ),
+            };
+            (Module::default(), vec![diagnostic])
+        }
+        [] => panic!("check_program needs at least the main module"),
+    }
 }
 
 #[cfg(test)]

@@ -151,7 +151,8 @@ fn interpreted(body: &str) -> Run {
 }
 
 fn run_text(source: &str) -> Run {
-    interpret(source, &Arc::new(AtomicBool::new(false)))
+    let sources = ferro_cli::Sources::module(Path::new("t.bas"), source.to_string());
+    interpret(&sources, &Arc::new(AtomicBool::new(false)))
 }
 
 #[test]
@@ -415,51 +416,124 @@ fn the_corpus_passes_on_the_interpreter() {
     );
 }
 
-/// A test of several modules is not supported yet, on both targets, without
-/// running `ferro` on `Main.bas` alone: pending whatever its status, once
-/// its metadata and recording agree.
+/// A test of several modules is checked and run as the project the
+/// recorder builds from it. Refused with a diagnostic that names a later
+/// level, it is pending, whatever its status; refused with any other, a
+/// recorded one fails.
 #[test]
-fn a_test_of_several_modules_is_not_run() {
-    let with_module = |mut fixture: Fixture| {
-        let module = fixture.dir.join("Counter.bas");
+fn a_test_of_several_modules_is_built_as_a_project() {
+    const MAIN: &str =
+        "Sub Process_Globals\nEnd Sub\n\nSub AppStart (Args() As String)\n    Log(1)\nEnd Sub\n";
+    let with_module = |mut fixture: Fixture, kind: ferro_corpus::ModuleKind, code: &str| {
+        fs::write(&fixture.path, MAIN).unwrap();
+        let path = fixture.dir.join("Module2.bas");
+        let header = match kind {
+            ferro_corpus::ModuleKind::StaticCode => "StaticCode",
+            ferro_corpus::ModuleKind::Class => "Class",
+        };
+        fs::write(
+            &path,
+            format!("B4J=true\nType={header}\nVersion=10\n@EndOfDesignText@\n{code}"),
+        )
+        .unwrap();
+        fixture.level = Some(1);
         fixture.modules.push(ferro_corpus::Module {
-            name: "Counter".into(),
-            kind: ferro_corpus::ModuleKind::Class,
-            path: module,
+            name: "Module2".into(),
+            kind,
+            path,
         });
         fixture
     };
-    let pending = with_module(program("several", Status::PendingRecording, false, None));
-    let recorded = with_module(program(
+    let code = |fixture| {
+        with_module(
+            fixture,
+            ferro_corpus::ModuleKind::StaticCode,
+            "Sub Process_Globals\nEnd Sub\n",
+        )
+    };
+    let recorded = code(program(
         "several-rec",
         Status::Recorded,
         false,
         Some(("expected", "1\n")),
     ));
-    // A `ferro` that does not exist: running it would be a failure.
-    let standalone = Target::Standalone {
-        ferro: pending.dir.join("no-such-ferro"),
-        work: pending.dir.join("work"),
-    };
-    for target in [Target::Interp, standalone] {
-        for test in [&pending, &recorded] {
-            let verdict = judge(test, &target, DEFAULT_TIMEOUT);
-            assert_eq!(verdict.state, State::Pending, "{}", test.name);
-            assert_eq!(verdict.detail, "several modules: not supported yet");
-        }
-    }
-    let negative = with_module(program("several-neg", Status::Negative, true, None));
+    let v = judge(&recorded, &Target::Interp, DEFAULT_TIMEOUT);
     assert_eq!(
-        judge(&negative, &Target::Interp, DEFAULT_TIMEOUT).state,
+        (v.state, v.detail.as_str()),
+        (State::Pending, "Level 1: not supported yet (recorded)")
+    );
+    // Nor does one that must build, whatever its status: it never ran.
+    for (name, status) in [
+        ("several", Status::PendingRecording),
+        ("several-dev", Status::Deviation),
+    ] {
+        let test = code(program(name, status, false, None));
+        let v = judge(&test, &Target::Interp, DEFAULT_TIMEOUT);
+        assert_eq!(
+            (v.state, v.detail.as_str()),
+            (State::Pending, "Level 1: not supported yet"),
+            "{name}"
+        );
+    }
+    let class = with_module(
+        program(
+            "several-class",
+            Status::Recorded,
+            false,
+            Some(("expected", "1\n")),
+        ),
+        ferro_corpus::ModuleKind::Class,
+        "Sub Class_Globals\nEnd Sub\n",
+    );
+    let v = judge(&class, &Target::Interp, DEFAULT_TIMEOUT);
+    assert_eq!(v.state, State::Pending, "{}", v.detail);
+    // A negative test passes only when it is refused for an error in the
+    // program, not for a construct FerroBASIC does not build yet.
+    let negative = code(program("several-neg", Status::Negative, true, None));
+    let v = judge(&negative, &Target::Interp, DEFAULT_TIMEOUT);
+    assert_eq!(
+        (v.state, v.detail.as_str()),
+        (
+            State::Pending,
+            "refused only as Level 1: not checked yet (negative)"
+        )
+    );
+    let firm = with_module(
+        program("several-neg-firm", Status::Negative, true, None),
+        ferro_corpus::ModuleKind::StaticCode,
+        "Sub Process_Globals\n    Log((\nEnd Sub\n",
+    );
+    assert_eq!(
+        judge(&firm, &Target::Interp, DEFAULT_TIMEOUT).state,
         State::Pass
     );
-    // Metadata that disagrees with the recording still fails.
-    let unrecorded = with_module(program("several-unrec", Status::Recorded, false, None));
-    assert_eq!(
-        judge(&unrecorded, &Target::Interp, DEFAULT_TIMEOUT).state,
-        State::Fail
+    // Any other refusal of a recorded test is a failure: a syntax error in
+    // a module, here.
+    let broken = with_module(
+        program(
+            "several-broken",
+            Status::Recorded,
+            false,
+            Some(("expected", "1\n")),
+        ),
+        ferro_corpus::ModuleKind::StaticCode,
+        "Sub Process_Globals\n    Log((\nEnd Sub\n",
     );
-    let stale = with_module(program(
+    let v = judge(&broken, &Target::Interp, DEFAULT_TIMEOUT);
+    assert_eq!(v.state, State::Fail);
+    assert!(
+        v.detail
+            .starts_with("rejected, but the original toolchain built it:\n"),
+        "{}",
+        v.detail
+    );
+    // Metadata that disagrees with the recording still fails.
+    let unrecorded = code(program("several-unrec", Status::Recorded, false, None));
+    assert_eq!(
+        judge(&unrecorded, &Target::Interp, DEFAULT_TIMEOUT).detail,
+        "recorded, but has no .expected output"
+    );
+    let stale = code(program(
         "several-stale",
         Status::PendingRecording,
         false,
@@ -594,29 +668,4 @@ fn a_recorded_test_of_a_later_level_waits_for_its_construct() {
         "{}",
         v.detail
     );
-}
-
-#[test]
-fn which_diagnostics_name_a_later_level() {
-    for later in [
-        "`Sleep` is not supported at Level 0: it needs resumable subs (Level 2)",
-        "`Timer` is not supported at Level 0: it needs timers and events (Level 1)",
-        "inline Java (`#If Java`) is not supported at Level 0: it needs Java interop (Level 3)",
-        "`Me` refers to a class instance: classes arrive at Level 1",
-        "classes (`Class_Globals`) are not supported at Level 0: they arrive at Level 1",
-        "`Wait For` is not supported at Level 0: it needs resumable subs (Level 2)",
-    ] {
-        assert!(names_a_later_level(later), "{later}");
-    }
-    for firm in [
-        "`Initialized` is not declared",
-        "Int has no member `Length` at Level 0",
-        "undeclared variable `x` is used before it was assigned any value",
-        "type tests (`Is`) are not supported yet",
-        "unknown type `Innt`: library types are not supported at Level 0",
-        "this directive is not supported at Level 0",
-        "`x` is not supported (Level 0)",
-    ] {
-        assert!(!names_a_later_level(firm), "{firm}");
-    }
 }

@@ -259,15 +259,8 @@ fn record_one(
     }
     fs::create_dir_all(&work)?;
     let project = format!("{stem}.b4j");
-    let names: Vec<&str> = program.modules.iter().map(|m| m.name.as_str()).collect();
-    fs::write(
-        work.join(&project),
-        project::project_file(&program.source(), &names),
-    )?;
-    // The other modules, byte for byte, beside the project file.
-    for module in &program.modules {
-        fs::copy(&module.path, work.join(format!("{}.bas", module.name)))?;
-    }
+    // The project file, and the other modules byte for byte beside it.
+    program.write_project(&work)?;
 
     // Build.
     let mut args = vec!["-Task=Build".to_string()];

@@ -59,15 +59,31 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   17 probes B4J refused are negative tests but one, whose question a
   new probe asks again. Level 0 recordings that need FerroBASIC changes
   land with them.
-- 476 conformance tests: 366 pass in the interpreter and as standalone
-  binaries, 9 are documented deviations (D1, D3–D7, D9) and 101 are
-  pending (9 Level 0, 84 Level 1, 8 Level 2).
+- 481 conformance tests: 359 pass in the interpreter and as standalone
+  binaries, 9 are documented deviations (D1, D3–D7, D9) and 113 are
+  pending (11 Level 0, 93 Level 1, 9 Level 2).
+
+### Command line
+
+- `ferro check`, `run` and `bundle` read the modules a project's
+  `Module<n>` lines name, local or `|relative|`, and report an error in a
+  module at its own file and line; a module that cannot be found is an
+  error at its `Module<n>` line, a class module one at its `Type` line.
+  `ferro bundle` embeds every module. A program of several modules is
+  still refused, as arriving at Level 1, until the module table lands
+  (task F of #146).
 
 ### Testing and tools
 
 - Every pull request into `dev` runs the full `scripts/check-all.sh` on
   Linux, including the static binary check; release PRs keep the six-platform
   matrix (#146).
+- Every harness builds a test of several modules as the project the
+  recorder builds from it, and judges a refusal by one rule
+  (`docs/compatibility-testing.md`, "Refusals"). A negative test refused
+  only with a diagnostic that names a later level is pending, not passing:
+  the 6 module and 5 class negative tests of several modules, and
+  `level1/resumable_as_int` (#146).
 
 ## 0.1.2 (pre-alpha)
 

@@ -213,9 +213,11 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-After recording run 25 ([report](research/recording-run-25.md)), 101
+After recording run 25 ([report](research/recording-run-25.md)), 113
 tests are pending and none has a provisional result: 84 recorded Level 1
-and 2 tests FerroBASIC does not build yet (76 Level 1, 8 Level 2), and
+and 2 tests FerroBASIC does not build yet (76 Level 1, 8 Level 2), 12
+negative Level 1 and 2 tests it refuses only as a later level
+([refusals](compatibility-testing.md#refusals)), and
 17 probes for the next run: 11 Level 0
 (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
 `_string` and `_map`, `level0/process_globals_undeclared_read_before_assign`,
@@ -914,7 +916,9 @@ single-file test it refuses
 ([later level](compatibility-testing.md#recorded-tests-of-a-later-level)),
 as pending until task F of
 [#146](https://github.com/FeliceMente/ferrobasic/issues/146) implements it.
-B4J's refusals are negative tests, which FerroBASIC refuses too.
+B4J's refusals are negative tests, which FerroBASIC refuses too; while it
+refuses one only as a later level, it is pending as well
+([refusals](compatibility-testing.md#refusals)).
 
 - [x] **Q1 — Order of `Process_Globals`.** Recording run 25,
   `level1/process_globals_order`: Main's `Process_Globals` runs first, then
