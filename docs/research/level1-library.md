@@ -341,8 +341,10 @@ continuation and invalid bytes, and 200,000 random ones of up to seven.
 Only UTF-8, US-ASCII and ISO-8859-1 are decoded, with the JDK's aliases;
 the names of OpenJDK 19's other charsets
 (`make/data/charsetmapping/charsets`, kept in
-`crates/interp/src/charset_names.txt`) are refused, and any other legal
-name raises `UnsupportedEncodingException`, as in Java. Probes for the next run:
+`crates/interp/src/charset_names.txt`) pass the lookup and the null and
+range checks, as in Java, and only bytes to decode with them are
+refused; any other legal name raises `UnsupportedEncodingException`, as
+in Java. Probes for the next run:
 `level1/bytes_utf8_replacement` (the other malformed shapes),
 `level1/bytes_charset_names` and `level1/bytes_bounds_message`.
 

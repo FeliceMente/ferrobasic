@@ -512,7 +512,7 @@ impl Machine<'_, '_> {
                         _ => 0,
                     },
                 )?;
-                Ok(text(charsets::decode(charset, &bytes)?))
+                Ok(text(charsets::decode(&charset, &bytes)?))
             }
             // `new String(Chars, StartOffset, Length)`: UTF-16 units copied.
             CharsToString => {

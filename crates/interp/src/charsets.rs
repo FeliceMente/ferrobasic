@@ -6,8 +6,10 @@
 //! Only the three charsets `String` decodes itself are known: UTF-8,
 //! US-ASCII and ISO-8859-1, under their JDK names and aliases
 //! (`make/data/charsetmapping/charsets`). Another charset of the JDK
-//! (`charset_names.txt`) is refused at run time rather than decoded
-//! differently; any other legal name is unknown to Java too.
+//! (`charset_names.txt`) passes the lookup, as in Java, and the array
+//! and range are checked; then a slice with bytes stops the program
+//! rather than being decoded differently, and an empty one is `""`. Any
+//! other legal name is unknown to Java too.
 //!
 //! The UTF-8 decoder is FerroBASIC's own, written from the Unicode
 //! standard's well-formed sequences (Table 3-7) and its practice of one
@@ -18,11 +20,14 @@
 use crate::value::{Exc, NOT_SUPPORTED, UNSUPPORTED_ENCODING, try_grow_text};
 
 /// A charset `String` decodes itself.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Charset {
     Utf8,
     UsAscii,
     Latin1,
+    /// Another charset of the JDK, by the name the program gave: Java
+    /// would decode with it, which FerroBASIC cannot do yet.
+    Jdk(String),
 }
 
 const UTF_8: &[&str] = &["UTF-8", "UTF8", "unicode-1-1-utf-8"];
@@ -81,13 +86,7 @@ pub fn lookup(name: &str) -> Result<Charset, Exc> {
     } else if !is_legal_name(name) || !in_jdk() {
         Err(Exc::new(UNSUPPORTED_ENCODING, name))
     } else {
-        Err(Exc::new(
-            NOT_SUPPORTED,
-            format!(
-                "the charset `{name}` is not supported yet: BytesToString knows \
-                 UTF-8, US-ASCII and ISO-8859-1"
-            ),
-        ))
+        Ok(Charset::Jdk(name.to_string()))
     }
 }
 
@@ -103,8 +102,13 @@ const REPL: u16 = 0xfffd;
 
 /// Decodes `bytes` as `new String(bytes, …, charset)` does: malformed
 /// input becomes U+FFFD (recorded: `level1/bytes_invalid_sequences`).
-pub fn decode(charset: Charset, bytes: &[i8]) -> Result<Vec<u16>, Exc> {
+/// Another JDK charset decodes nothing to `""`, and stops the program on
+/// any byte.
+pub fn decode(charset: &Charset, bytes: &[i8]) -> Result<Vec<u16>, Exc> {
     let mut out = Vec::new();
+    if bytes.is_empty() {
+        return Ok(out);
+    }
     try_grow_text(&mut out, bytes.len())?;
     match charset {
         Charset::Latin1 => out.extend(bytes.iter().map(|&b| b as u8 as u16)),
@@ -114,6 +118,15 @@ pub fn decode(charset: Charset, bytes: &[i8]) -> Result<Vec<u16>, Exc> {
         })),
         // UTF-8 never gives more UTF-16 units than bytes.
         Charset::Utf8 => decode_utf8(bytes, &mut out),
+        Charset::Jdk(name) => {
+            return Err(Exc::new(
+                NOT_SUPPORTED,
+                format!(
+                    "the charset `{name}` is not supported yet: BytesToString knows \
+                     UTF-8, US-ASCII and ISO-8859-1"
+                ),
+            ));
+        }
     }
     Ok(out)
 }
@@ -136,10 +149,9 @@ fn lead(b: u8) -> Option<(usize, std::ops::RangeInclusive<u8>, u32)> {
 }
 
 fn decode_utf8(bytes: &[i8], out: &mut Vec<u16>) {
-    let bytes: Vec<u8> = bytes.iter().map(|&b| b as u8).collect();
+    let byte = |k: usize| bytes.get(k).map(|&b| b as u8);
     let mut i = 0;
-    while i < bytes.len() {
-        let first = bytes[i];
+    while let Some(first) = byte(i) {
         if first < 0x80 {
             out.push(u16::from(first));
             i += 1;
@@ -154,7 +166,7 @@ fn decode_utf8(bytes: &[i8], out: &mut Vec<u16>) {
         // stands for it when it is cut short.
         let mut taken = 1;
         while taken <= needed {
-            let Some(&b) = bytes.get(i + taken) else {
+            let Some(b) = byte(i + taken) else {
                 break;
             };
             let fits = if taken == 1 {
@@ -185,7 +197,7 @@ mod tests {
 
     fn utf8(bytes: &[u8]) -> Vec<u16> {
         decode(
-            Charset::Utf8,
+            &Charset::Utf8,
             &bytes.iter().map(|&b| b as i8).collect::<Vec<_>>(),
         )
         .unwrap()
@@ -217,7 +229,14 @@ mod tests {
             "x-UTF-16LE-BOM",
             "Shift_JIS",
         ] {
-            assert_eq!(lookup(name).unwrap_err().kind, NOT_SUPPORTED, "{name}");
+            let charset = lookup(name).unwrap();
+            assert_eq!(charset, Charset::Jdk(name.into()));
+            assert_eq!(decode(&charset, &[]).unwrap(), []);
+            assert_eq!(
+                decode(&charset, &[65]).unwrap_err().kind,
+                NOT_SUPPORTED,
+                "{name}"
+            );
         }
     }
 
@@ -247,7 +266,7 @@ mod tests {
     #[test]
     fn single_byte_charsets() {
         let bytes = [0x41i8, -1];
-        assert_eq!(decode(Charset::UsAscii, &bytes).unwrap(), [0x41, 0xfffd]);
-        assert_eq!(decode(Charset::Latin1, &bytes).unwrap(), [0x41, 0xff]);
+        assert_eq!(decode(&Charset::UsAscii, &bytes).unwrap(), [0x41, 0xfffd]);
+        assert_eq!(decode(&Charset::Latin1, &bytes).unwrap(), [0x41, 0xff]);
     }
 }

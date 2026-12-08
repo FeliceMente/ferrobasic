@@ -41,18 +41,39 @@ End Try"#,
     );
 }
 
-/// A charset of the JDK that FerroBASIC does not decode stops the program.
+/// A charset of the JDK that FerroBASIC does not decode passes the lookup:
+/// a null array and a bad range raise as in Java, an empty slice is `""`,
+/// and only bytes to decode stop the program.
 #[test]
 fn jdk_charsets_not_decoded_yet_stop() {
     let (stdout, outcome) = run(&app_start(
         r#"Dim B() As Byte = Array As Byte(65)
+Dim Nothing() As Byte
+Dim O As Object = Null
+Nothing = O
+Try
+    Log(BytesToString(B, 1, 1, "windows-1252"))
+Catch
+    Log(LastException.Message)
+End Try
+Try
+    Log(BytesToString(Nothing, 0, 1, "windows-1252"))
+Catch
+    Log(LastException.Message)
+End Try
+Log(BytesToString(B, 1, 0, "windows-1252") & "|")
 Try
     Log(BytesToString(B, 0, 1, "windows-1252"))
 Catch
     Log("caught")
 End Try"#,
     ));
-    assert_eq!(stdout, "");
+    assert_eq!(
+        stdout,
+        "java.lang.StringIndexOutOfBoundsException: Range [1, 1 + 1) out of bounds for length 1\n\
+         java.lang.NullPointerException\n\
+         |\n"
+    );
     assert_eq!(outcome.error.unwrap().kind, "ferro.NotSupportedError");
 }
 
