@@ -313,7 +313,9 @@ neither). On Windows the settings `TZ`, `LC_ALL`, `LC_MESSAGES` and `LANG`
 are found whatever their case, as the system finds them. In any other zone, a named one or one FerroBASIC cannot
 read (Windows without `TZ`), what depends on the zone stops the program
 with `ferro.NotSupportedError`: its DST is not known yet (L1L9 in
-[open-questions.md](../open-questions.md#level-1-library)). Where
+[open-questions.md](../open-questions.md#level-1-library)). Reading
+`user.timezone` stops it too, since Java keeps a name's spelling only
+when its own tz database knows the name, which FerroBASIC cannot tell yet. Where
 FerroBASIC reads the locale differently from the JVM, see deviation D10
 in [deviations.md](../deviations.md). A system property the JVM
 defines from its own runtime or the machine (`java.version`, `os.name`,

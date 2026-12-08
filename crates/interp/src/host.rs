@@ -34,10 +34,13 @@ pub enum Zone {
     /// system names it when Java knows it, else the `GMT+03:00` form
     /// (`GMT` for no offset) of the offset the C library derives.
     Fixed { id: String, offset_millis: i64 },
-    /// A real zone (`Europe/Rome`, or the system's when it is not UTC).
+    /// Any other zone: a real one (`Europe/Rome`, or the system's when it
+    /// is not UTC), or a value whose name Java takes from the time of day.
     /// Its rules, DST included, are not known yet (L1L9): the members that
     /// depend on the zone refuse to run in it. `name` is what `TZ` or the
-    /// system names, the zone's ID.
+    /// system names. It is not the zone's ID: Java keeps that spelling
+    /// only when its tz database knows it, which FerroBASIC cannot tell
+    /// yet, so `user.timezone` refuses to run too.
     Unsupported { name: String },
     /// The system's zone, which FerroBASIC cannot read on this host
     /// (Windows, or a Unix `/etc/localtime` that is a copy, not a link):
@@ -59,8 +62,7 @@ impl Zone {
     pub fn id(&self) -> Option<&str> {
         match self {
             Zone::Fixed { id, .. } => Some(id),
-            Zone::Unsupported { name } => Some(name),
-            Zone::Unknown => None,
+            Zone::Unsupported { .. } | Zone::Unknown => None,
         }
     }
 
@@ -71,8 +73,8 @@ impl Zone {
         match self {
             Zone::Fixed { .. } => None,
             Zone::Unsupported { name } => Some(format!(
-                "the rules of the time zone `{name}` are not known yet: \
-                 its DST is an open question (L1L9); {fix}"
+                "the time zone `{name}` is not supported yet: FerroBASIC knows \
+                 only fixed offsets, and the DST of a real zone is an open question (L1L9); {fix}"
             )),
             Zone::Unknown => Some(format!(
                 "the system time zone is not known yet: FerroBASIC cannot read it \

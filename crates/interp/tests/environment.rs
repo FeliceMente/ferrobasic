@@ -175,3 +175,28 @@ Log(GetSystemProperty("user.timezone", "none"))"#,
     assert_eq!(error.kind, "ferro.NotSupportedError");
     assert!(error.message.contains("L1L9"), "{}", error.message);
 }
+
+/// A `TZ` whose ID Java would take from its tz database or from the time
+/// of day does not become `user.timezone` under its own spelling: reading
+/// it refuses to run, while a fixed offset Java names keeps its ID.
+#[test]
+fn a_zone_id_java_may_not_know_is_refused() {
+    for tz in ["UTC+0:0:30", "GMT+é", "Europe/Rome", "Not/AZone"] {
+        let (stdout, outcome) = run_on(
+            &host(&[("TZ", tz)]),
+            &app_start(
+                r#"Log(GetSystemProperty("user.language", "none"))
+Log(GetSystemProperty("user.timezone", "none"))"#,
+            ),
+        );
+        assert_eq!(stdout, "en\n", "{tz}");
+        let error = outcome.error.unwrap();
+        assert_eq!(error.kind, "ferro.NotSupportedError", "{tz}");
+        assert!(error.message.contains("L1L9"), "{tz}: {}", error.message);
+    }
+    let out = output(
+        &host(&[("TZ", "GMT+3:5")]),
+        r#"Log(GetSystemProperty("user.timezone", "none"))"#,
+    );
+    assert_eq!(out, "GMT-03:05\n");
+}
