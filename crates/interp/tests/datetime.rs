@@ -235,3 +235,28 @@ End Try"#,
          java.text.ParseException: Unparseable date: \"12\"\n"
     );
 }
+
+#[test]
+fn adding_months_in_1582() {
+    // In a year numbered 1582, `Calendar.add` does not pin the day to the
+    // month's length: it overflows into the next month, and October's
+    // longest day is the 31st, though the month has 21 days.
+    let out = output(
+        r#"DateTime.DateFormat = "yyyy-MM-dd G"
+For Each d As String In Array As String("1582-09-30 AD", "1582-01-31 AD", "1581-01-31 AD", "1582-01-31 BC", "1583-01-31 AD", "1581-10-10 AD")
+    Log(DateTime.Date(DateTime.Add(DateTime.DateParse(d), 0, 1, 0)) & " " & DateTime.Date(DateTime.Add(DateTime.DateParse(d), 1, 0, 0)))
+Next"#,
+    );
+    assert_eq!(
+        out,
+        "1582-10-30 AD 1583-09-30 AD
+1582-03-03 AD 1583-01-31 AD
+\
+         1581-02-28 AD 1582-01-31 AD
+1582-03-03 BC 1581-01-31 BC
+\
+         1583-02-28 AD 1584-01-31 AD
+1581-11-10 AD 1582-10-20 AD
+"
+    );
+}

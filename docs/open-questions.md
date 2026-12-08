@@ -1404,8 +1404,9 @@ initialization keywords, rather than changed as part of research.
   - `level1/datetime_parse_strict`: strict parsing: a prefix, blanks, the
     width of adjacent numbers, invalid dates, a two-digit year and a week
     date.
-  - `level1/datetime_add_calendar`: `Add` at a month's end and across the
-    Julian to Gregorian change of 1582, and its fields.
+  - `level1/datetime_add_calendar`: `Add` at a month's end, across the
+    Julian to Gregorian change of 1582 and within 1582, where a day past
+    the month's end overflows, and its fields.
 
   FerroBASIC runs them with JDK 19's rules meanwhile. A recording that
   differs reopens the rule it shows. The formats of a locale other than

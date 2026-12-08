@@ -340,7 +340,17 @@ fn add_months(millis: i64, offset: i64, years: i32, months: i32) -> i64 {
         1 - i64::from(year)
     };
     let month = i64::from(month) + 1;
-    let day = f.day_of_month.min(month_length(proleptic, month));
+    // `pinDayOfMonth`: the day is kept within the month's length, but in a
+    // year numbered 1582 (AD or BC) Java takes the length from a lenient
+    // copy of the calendar, where a day past the month's end has already
+    // moved into the next month, whose length it never exceeds: the day
+    // then overflows (31 January + 1 month is 3 March), and October 1582's
+    // longest day is the 31st, not the 21st.
+    let day = if year == CUTOVER_YEAR as i32 {
+        f.day_of_month
+    } else {
+        f.day_of_month.min(month_length(proleptic, month))
+    };
     let fixed = fixed(proleptic, month, day);
     (fixed - EPOCH)
         .wrapping_mul(DAY)

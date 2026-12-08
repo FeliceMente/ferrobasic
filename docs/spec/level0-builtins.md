@@ -217,7 +217,7 @@ Ticks are milliseconds since 1970-01-01T00:00:00Z, as a `Long`.
 | `SetTimeZone(OffsetHours As Double)` | a fixed zone, the offset rounded to the millisecond |
 | `TimeZoneOffset As Double`, `GetTimeZoneOffsetAt(Ticks) As Double` | the zone's offset in hours |
 | `GetYear`, `GetMonth`, `GetDayOfMonth`, `GetDayOfYear`, `GetDayOfWeek`, `GetHour`, `GetMinute`, `GetSecond` (`Ticks`) `As Int` | the calendar's fields; months 1–12, Sunday 1 |
-| `Add(Ticks, Years, Months, Days) As Long` | `Calendar.add` on the years, the months, then the days, the day of the month pinned to the month's length |
+| `Add(Ticks, Years, Months, Days) As Long` | `Calendar.add` on the years, the months, then the days, the day of the month pinned to the month's length but in a year numbered 1582 (AD or BC), where it overflows into the next month as Java's lenient calendar does (31 January 1582 + 1 month is 3 March) |
 
 A zone name `DateParse` reads (`z` or `Z`: `UTC`, `Greenwich Mean
 Time`, not `GMT` alone or an offset) becomes the date format's own zone,
