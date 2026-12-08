@@ -18,6 +18,14 @@ impl Lowerer {
         }
         let message = match &expr.ty {
             Ty::Void => "this call does not return a value".to_string(),
+            Ty::Matcher => format!(
+                "converting a Matcher to {} is not supported yet: what B4J does with it is not known",
+                self.ty_name(to)
+            ),
+            from if *to == Ty::Matcher => format!(
+                "converting {} to a Matcher is not supported yet: what B4J does with it is not known",
+                self.ty_name(from)
+            ),
             Ty::Iterable => "`Keys` and `Values` can only be used in `For Each`".to_string(),
             Ty::Array(_, rank) if *to == Ty::List => format!(
                 "an array of {rank} dimensions cannot be used as a List: only a one-dimensional array converts to one"
@@ -273,6 +281,8 @@ impl Lowerer {
             format!("`{name}` is not supported at Level 0: it needs {what}")
         } else if name.eq_ignore_ascii_case("Bit") {
             "`Bit` is used through its functions, e.g. `Bit.And(a, b)`".to_string()
+        } else if name.eq_ignore_ascii_case("Regex") {
+            "`Regex` is used through its members, e.g. `Regex.IsMatch(Pattern, Text)`".to_string()
         } else if self.records.contains_key(&key(&name)) || builtin_type(&name).is_some() {
             format!("`{name}` is a type, not a value")
         } else if args.is_none() && !self.assigned_or_looped(node, &name) {
@@ -456,14 +466,23 @@ impl Lowerer {
             return error_expr(at);
         }
         let name = name_of(member);
-        let receiver_is_bit = receiver.kind() == NAME_REF
-            && name_of(receiver).eq_ignore_ascii_case("Bit")
-            && self.lookup_var("Bit").is_none();
-        if receiver_is_bit {
-            return match builtins::lookup(Owner::Bit, &name) {
+        let static_object = if receiver.kind() == NAME_REF {
+            let object = name_of(receiver);
+            builtins::static_object(&object).filter(|_| self.lookup_var(&object).is_none())
+        } else {
+            None
+        };
+        if let Some(owner) = static_object {
+            return match builtins::lookup(owner, &name) {
                 Some(sig) => self.builtin(sig, None, args.unwrap_or(&[]), at),
                 None => {
-                    self.error(range(member), format!("`Bit` has no function `{name}`"));
+                    let what = if owner == Owner::Bit {
+                        "function"
+                    } else {
+                        "member"
+                    };
+                    let object = if owner == Owner::Bit { "Bit" } else { "Regex" };
+                    self.error(range(member), format!("`{object}` has no {what} `{name}`"));
                     error_expr(at)
                 }
             };

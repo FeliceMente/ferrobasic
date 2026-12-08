@@ -23,6 +23,7 @@ mod case_mapping;
 mod charsets;
 mod convert;
 pub mod host;
+mod java_regex;
 mod java_words;
 mod machine;
 mod number;

@@ -274,15 +274,15 @@ file: its expected stdout, derived by hand from the sources in
 
 [Run 25](research/recording-run-25.md) (2026-12-06) recorded 223 tests:
 the 97 negative and 6 deviation tests, and 120 probes (18 Level 0, 93
-Level 1, 9 Level 2). Both conformance targets report **483 tests, 362
-passing, 9 documented deviations, 0 failures, 112 pending and 0 passes
+Level 1, 9 Level 2). Both conformance targets report **491 tests, 363
+passing, 9 documented deviations, 0 failures, 119 pending and 0 passes
 against provisional output**. Passes include negative tests rejected as
 expected. By level:
 
 | Level | pass | fail | deviation | pending |
 | --- | ---: | ---: | ---: | ---: |
 | 0 | 354 | 0 | 9 | 11 |
-| 1 | 8 | 0 | 0 | 92 |
+| 1 | 9 | 0 | 0 | 99 |
 | 2 | 0 | 0 | 0 | 9 |
 
 Of the 120 probes, 17 were refused: 16 are negative tests, and
@@ -300,8 +300,10 @@ source-backed rules of members task F implements:
 `level1/system_property_set`, `level1/is_dev_tool`,
 `level0/uninitialized_list_to_object`,
 `level0/uninitialized_list_compare_null`, `level1/bytes_utf8_replacement`,
-`level1/bytes_charset_names` and `level1/bytes_bounds_message`. The 81
-recorded Level 1 and 2 tests still waiting are
+`level1/bytes_charset_names` and `level1/bytes_bounds_message`. Eight
+more, the Regex probes of L1L11 in
+[open-questions.md](open-questions.md#level-1-library), check JDK 19's
+rules on B4J. The 80 recorded Level 1 and 2 tests still waiting are
 pending until FerroBASIC implements them (the
 [folder rule](#test-file-layout) and
 [recorded tests of a later level](#recorded-tests-of-a-later-level)), and

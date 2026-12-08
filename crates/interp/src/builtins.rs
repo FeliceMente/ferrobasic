@@ -9,6 +9,7 @@ use ferro_mir::{Builtin, RecordId, Ty};
 
 use crate::charsets;
 use crate::convert::checked_store;
+use crate::java_regex;
 use crate::machine::{Machine, Signal, as_array, int_of};
 use crate::number::{JavaRandom, number_format, parse_java_double};
 use crate::strings::{self, compare_ignore_case, compare_to, to_rust, to_utf16};
@@ -86,7 +87,7 @@ fn check_from_index_size(
 }
 
 /// jCore's `Common.NotInitialized`: true for `Null`; for a wrapper
-/// (`List`, `Map`, `StringBuilder`, `Exception`), whether it wraps
+/// (`List`, `Map`, `StringBuilder`, `Exception`, `Matcher`), whether it wraps
 /// nothing; for a `Type` record, its `IsInitialized` field negated
 /// (recorded: `level1/initialized_record`); any other object is
 /// initialized, having no `IsInitialized` member (arrays, recorded:
@@ -99,6 +100,7 @@ fn not_initialized(v: &Value) -> bool {
         Value::Sb(w) => w.borrow().is_none(),
         Value::Exc(e) => e.is_none(),
         Value::Record(r) => !r.initialized.get(),
+        Value::Matcher(m) => m.is_none(),
         _ => false,
     }
 }
@@ -639,7 +641,89 @@ impl Machine<'_, '_> {
                 Value::Record(r) => Ok(Value::Bool(r.initialized.get())),
                 _ => Err(Exc::bare(NULL_POINTER).into()),
             },
+
+            RegexCaseInsensitive | RegexMultiline | RegexIsMatch | RegexIsMatch2 | RegexReplace
+            | RegexReplace2 | RegexSplit | RegexSplit2 | RegexMatcher | RegexMatcher2 => {
+                Ok(self.regex_member(b, &args)?)
+            }
+
+            MatcherFind | MatcherGroup | MatcherGroupCount | MatcherMatch | MatcherGetStart
+            | MatcherGetEnd | MatcherIsInitialized => Ok(matcher_member(b, &recv()?, &args)?),
         }
+    }
+
+    /// jCore's `Regex`: the methods without `2` pass options 0.
+    fn regex_member(&mut self, b: Builtin, args: &[Value]) -> Result<Value, Exc> {
+        use Builtin::*;
+        let (options, rest) = match b {
+            RegexCaseInsensitive => return Ok(Value::Int(java_regex::CASE_INSENSITIVE)),
+            RegexMultiline => return Ok(Value::Int(java_regex::MULTILINE)),
+            RegexIsMatch2 | RegexReplace2 | RegexSplit2 | RegexMatcher2 => {
+                (int_of(arg(args, 1)?)?, 2)
+            }
+            _ => (0, 1),
+        };
+        let pattern = self.pattern(arg(args, 0)?, options)?;
+        let text = match arg(args, rest)? {
+            Value::Str(s) => s.clone(),
+            Value::Null => return Err(Exc::bare(NULL_POINTER)),
+            _ => return Err(Exc::internal("expected a String")),
+        };
+        Ok(match b {
+            RegexIsMatch | RegexIsMatch2 => Value::Bool(java_regex::matches(pattern, text)?),
+            RegexReplace | RegexReplace2 => {
+                // A Null template raises only once there is a match to
+                // replace, as `Matcher.replaceAll` reads it then.
+                let template = match arg(args, rest + 1)? {
+                    Value::Str(t) => Some(t.clone()),
+                    _ => None,
+                };
+                match template {
+                    Some(t) => Value::from_utf16(java_regex::replace_all(pattern, text, &t)?),
+                    None => {
+                        let mut m = java_regex::Matcher::new(pattern, text.clone());
+                        if m.find()? {
+                            return Err(Exc::bare(NULL_POINTER));
+                        }
+                        Value::Str(text)
+                    }
+                }
+            }
+            RegexSplit | RegexSplit2 => {
+                let items = java_regex::split(pattern, text)?
+                    .into_iter()
+                    .map(Value::from_utf16)
+                    .collect();
+                Value::new_array(Ty::String, 1, items)
+            }
+            _ => Value::Matcher(Some(Rc::new(RefCell::new(java_regex::Matcher::new(
+                pattern, text,
+            ))))),
+        })
+    }
+
+    /// `Regex.getPattern`: patterns compile once per text and options.
+    /// Which ones jCore keeps is not observable.
+    fn pattern(&mut self, pattern: &Value, options: i32) -> Result<Rc<java_regex::Pattern>, Exc> {
+        let text = match pattern {
+            Value::Str(s) => s.clone(),
+            // `Pattern.compile(null, options)` checks the options first.
+            Value::Null => {
+                java_regex::check_flags(options)?;
+                return Err(Exc::bare(NULL_POINTER));
+            }
+            _ => return Err(Exc::internal("expected a String")),
+        };
+        let key = (text, options);
+        if let Some(p) = self.patterns.get(&key) {
+            return Ok(p.clone());
+        }
+        let compiled = Rc::new(java_regex::compile(&key.0, options)?);
+        if self.patterns.len() >= 100 {
+            self.patterns.clear();
+        }
+        self.patterns.insert(key, compiled.clone());
+        Ok(compiled)
     }
 
     fn string_member(&self, b: Builtin, recv: &Value, args: &[Value]) -> Result<Value, Exc> {
@@ -1100,6 +1184,33 @@ impl Machine<'_, '_> {
             _ => return Err(Exc::internal("not a Map member")),
         })
     }
+}
+
+/// jCore's `Regex.MatcherWrapper`.
+fn matcher_member(b: Builtin, recv: &Value, args: &[Value]) -> Result<Value, Exc> {
+    use Builtin::*;
+    let m = match recv {
+        Value::Matcher(m) => m.as_ref(),
+        Value::Null => None,
+        _ => return Err(Exc::internal("not a Matcher")),
+    };
+    if b == MatcherIsInitialized {
+        return Ok(Value::Bool(m.is_some()));
+    }
+    let m = m.ok_or_else(|| Exc::not_initialized("Matcher"))?;
+    let n = |i| arg(args, i).and_then(int_of);
+    let group = |m: &java_regex::Matcher, g| {
+        Ok::<_, Exc>(m.group(g)?.map_or(Value::Null, Value::from_utf16))
+    };
+    Ok(match b {
+        MatcherFind => Value::Bool(m.borrow_mut().find()?),
+        MatcherGroup => group(&m.borrow(), n(0)?)?,
+        MatcherMatch => group(&m.borrow(), 0)?,
+        MatcherGroupCount => Value::Int(m.borrow().group_count()),
+        MatcherGetStart => Value::Int(m.borrow().start(n(0)?)?),
+        MatcherGetEnd => Value::Int(m.borrow().end(n(0)?)?),
+        _ => return Err(Exc::internal("not a Matcher member")),
+    })
 }
 
 #[cfg(test)]

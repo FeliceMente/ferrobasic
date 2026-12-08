@@ -54,12 +54,27 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   U+FFFD; an unknown charset name raises `UnsupportedEncodingException`,
   and bytes to decode with another OpenJDK 19 charset stop the program. Leaving out its
   optional arguments is refused with a diagnostic that says so.
+- `Regex` and `Matcher` (task F of #146), on FerroBASIC's own regular
+  expression engine, written from `java.util.regex`'s documented and
+  observed behaviour and checked against a JDK, with no new dependency:
+  Java's pattern syntax, options and error messages, `replaceAll`
+  templates and `split` rules. What it does not have (the
+  `UNICODE_CHARACTER_CLASS` and `CANON_EQ` options, Unicode scripts, blocks and binary properties,
+  `\N{…}`, `\X`, `\b{g}`) stops the program with
+  `ferro.NotSupportedError`. Converting a `Matcher` to another type is
+  refused as not known yet. Eight probes record JDK 19's rules on B4J in
+  the next run.
 
 ### Known deviations
 
 - D10: on a host without `LC_ALL`, `LC_MESSAGES` or `LANG` whose locale
   the JVM would read otherwise (Windows), the locale is `en-US`;
   `user.timezone` always holds the zone's ID when it is known.
+
+- D11: a regular expression that leaves more than 3,000 iterations of a
+  backtracking group pending raises `StackOverflowError`; Java's depth
+  depends on the thread's stack
+  (probe `level1/regex_deep_backtracking`).
 
 - D9: `LastException.Message` of a null dereference and of reflection's
   IllegalArgumentException has no JDK detail text, and `SubString2` past
@@ -76,9 +91,9 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   17 probes B4J refused are negative tests but one, whose question a
   new probe asks again. Level 0 recordings that need FerroBASIC changes
   land with them.
-- 483 conformance tests: 362 pass in the interpreter and as standalone
-  binaries, 9 are documented deviations (D1, D3–D7, D9) and 112 are
-  pending (11 Level 0, 92 Level 1, 9 Level 2).
+- 491 conformance tests: 363 pass in the interpreter and as standalone
+  binaries, 9 are documented deviations (D1, D3–D7, D9) and 119 are
+  pending (11 Level 0, 99 Level 1, 9 Level 2).
 
 ### Command line
 

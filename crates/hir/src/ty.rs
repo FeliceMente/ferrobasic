@@ -24,6 +24,8 @@ pub enum Ty {
     StringBuilder,
     /// The type of `LastException`.
     Exception,
+    /// A `Matcher`, which `Regex.Matcher` returns.
+    Matcher,
     /// What `Map.Keys` and `Map.Values` return: only usable in `For Each`.
     Iterable,
     /// An array with element type and rank (`Dim m(3, 4) As Double` has rank 2).
@@ -98,6 +100,10 @@ pub fn can_convert(from: &Ty, to: &Ty) -> bool {
     }
     match (from, to) {
         (Void, _) | (_, Void) | (Iterable, _) | (_, Iterable) | (_, Null) => false,
+        // What a Matcher converts to is not known yet (`ferro check`
+        // refuses it with its own message); `Null` empties one.
+        (Null, Matcher) => true,
+        (Matcher, _) | (_, Matcher) => false,
         (_, Object) | (Object, _) => true,
         (Null, to) => to.is_reference(),
         (f, t) if f.is_numeric() && t.is_numeric() => true,
@@ -130,6 +136,7 @@ impl fmt::Display for Ty {
             Ty::Map => f.write_str("Map"),
             Ty::StringBuilder => f.write_str("StringBuilder"),
             Ty::Exception => f.write_str("Exception"),
+            Ty::Matcher => f.write_str("Matcher"),
             Ty::Iterable => f.write_str("Map keys/values"),
             Ty::Array(elem, rank) => {
                 write!(f, "{elem}(")?;
@@ -163,6 +170,7 @@ pub fn builtin_type(name: &str) -> Option<Ty> {
         ("map", Ty::Map),
         ("stringbuilder", Ty::StringBuilder),
         ("exception", Ty::Exception),
+        ("matcher", Ty::Matcher),
     ];
     TYPES
         .iter()

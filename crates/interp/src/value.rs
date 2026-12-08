@@ -241,6 +241,8 @@ pub const OUT_OF_MEMORY: &str = "java.lang.OutOfMemoryError";
 pub const NO_SUCH_FIELD: &str = "java.lang.NoSuchFieldException";
 pub const NO_SUCH_ELEMENT: &str = "java.util.NoSuchElementException";
 pub const UNSUPPORTED_ENCODING: &str = "java.io.UnsupportedEncodingException";
+pub const ILLEGAL_STATE: &str = "java.lang.IllegalStateException";
+pub const PATTERN_SYNTAX: &str = "java.util.regex.PatternSyntaxException";
 /// Not a Java exception: the program broke the MIR contract.
 pub const INTERNAL: &str = "ferro.InternalError";
 /// Not a Java exception: a run-time refusal of something FerroBASIC does
@@ -397,6 +399,10 @@ pub enum Value {
     /// A plain `java.lang.Object`, which `Dim o As Object` creates: it has
     /// only an identity.
     Plain(Rc<()>),
+    /// A `Matcher` wrapper; `None` until `Regex.Matcher` assigns one. Only
+    /// the Matcher inside changes (at `Find`), so copies of the wrapper
+    /// share it as in Java.
+    Matcher(Option<Rc<RefCell<crate::java_regex::Matcher>>>),
 }
 
 impl Value {
@@ -1059,6 +1065,7 @@ impl HKey {
             Value::Plain(p) => HKey::Ref(ptr(p)),
             Value::Record(r) => HKey::Ref(ptr(r)),
             Value::View(m, keys, _) => HKey::Ref(ptr(m) + *keys as usize),
+            Value::Matcher(m) => m.as_ref().map_or(HKey::Null, |m| HKey::Ref(ptr(m))),
         }
     }
 }
@@ -1193,6 +1200,10 @@ pub fn java_class_name(v: &Value, program: &Program) -> Option<String> {
         Value::Record(r) => record_class_name(r.id, program),
         Value::View(_, true, _) => "java.util.LinkedHashMap$LinkedKeySet".into(),
         Value::View(_, false, _) => "java.util.LinkedHashMap$LinkedValues".into(),
+        Value::Matcher(m) => {
+            m.as_ref()?;
+            "java.util.regex.Matcher".into()
+        }
     })
 }
 
@@ -1516,6 +1527,14 @@ impl<'p, 'o> Printer<'p, 'o> {
                 self.put(&format!("java.lang.Object@{:x}", identity_hash(ptr(p))))?;
             }
             Value::Record(r) => self.record(r)?,
+            // What B4J prints for a Matcher is not known yet. The checker
+            // refuses converting one, but a record can still hold one.
+            Value::Matcher(_) => {
+                return Err(Exc::new(
+                    NOT_SUPPORTED,
+                    "printing a Matcher is not supported yet: what B4J prints for it is not known",
+                ));
+            }
             Value::View(m, keys, _) => {
                 let items = m
                     .borrow()

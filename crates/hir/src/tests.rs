@@ -1100,6 +1100,37 @@ fn records_and_arrays() {
 }
 
 #[test]
+fn regex_and_matcher_members() {
+    let m = ok(&program(
+        "Dim m As Matcher = Regex.Matcher2(\"(a)\", Regex.CASE_INSENSITIVE, \"A\")\n\
+         Dim found As Boolean = m.Find\n\
+         Dim parts() As String = Regex.Split(\",\", \"a,b\")\n\
+         Dim g As String = m.Group(1)",
+    ));
+    assert_eq!(last_value(&m).ty, Ty::String);
+    // Regex is used through its members; a variable may not take its name.
+    let d = errors(&program("Log(Regex)"));
+    assert_eq!(
+        d,
+        ["`Regex` is used through its members, e.g. `Regex.IsMatch(Pattern, Text)`"]
+    );
+    let d = errors(&program("Log(Regex.Find(\"a\"))"));
+    assert_eq!(d, ["`Regex` has no member `Find`"]);
+    // What a Matcher converts to is not known yet.
+    let d = errors(&program("Dim m As Matcher\nLog(m)"));
+    assert_eq!(
+        d,
+        ["converting a Matcher to String is not supported yet: what B4J does with it is not known"]
+    );
+    let d = errors(&program("Dim m As Matcher\nDim o As Object = m"));
+    assert!(has(&d, "converting a Matcher to Object"), "{d:?}");
+    let d = errors(&program("Dim o As Object\nDim m As Matcher = o"));
+    assert!(has(&d, "converting Object to a Matcher"), "{d:?}");
+    // Null empties one.
+    ok(&program("Dim m As Matcher = Null"));
+}
+
+#[test]
 fn smart_string_formatters() {
     ok(&program(
         "Dim x As Double = 2.5\nLog($\"${x} $1.2{x} $XML{\"<\"}\"$)",

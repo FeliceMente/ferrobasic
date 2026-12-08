@@ -166,6 +166,8 @@ pub struct Machine<'p, 'w> {
     pub out: Output<'w>,
     /// String constants, converted to UTF-16 once (keyed by address).
     strings: HashMap<usize, Str>,
+    /// Compiled regular expressions, by pattern and options.
+    pub(crate) patterns: HashMap<(Str, i32), Rc<crate::java_regex::Pattern>>,
     /// The machine the program runs on.
     pub host: Host,
     /// The JVM's system properties: the host's initial ones, then what
@@ -203,6 +205,7 @@ impl<'p, 'w> Machine<'p, 'w> {
             frames: Vec::new(),
             last_exception: None,
             random: None,
+            patterns: HashMap::new(),
             out: Output {
                 stdout,
                 stderr,

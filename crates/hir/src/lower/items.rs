@@ -670,7 +670,7 @@ impl Lowerer {
                 // process_globals_for_each_untyped_named_like_type).
                 && !self.subs.contains_key(&k)
                 && builtins::lookup(Owner::Global, &text).is_none()
-                && !text.eq_ignore_ascii_case("Bit")
+                && builtins::static_object(&text).is_none()
             {
                 self.declare_global(text, Ty::Object, range(&name), Origin::UntypedForEach);
             }

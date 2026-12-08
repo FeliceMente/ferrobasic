@@ -44,7 +44,7 @@ A member not listed here gets a precise diagnostic. For example:
 | `Bit.And`, `Bit.Or`, `Bit.Xor`, `Bit.Not`, `Bit.ShiftLeft`, `Bit.ShiftRight`, `Bit.UnsignedShiftRight`, `Bit.ToHexString`, `Bit.ToBinaryString`, `Bit.ToOctalString`, `Bit.ParseInt(Value, Radix)` | Java `int` semantics; `ParseInt` accepts any Unicode decimal digit, as `Integer.parseInt` does |
 
 Not in Level 0: `Sleep`, `CallSub*`, `CallSubDelayed*`, `Sender`, `Me`,
-`StartMessageLoop`/`StopMessageLoop`, `File`, `DateTime`, `Regex`, `Matcher`, `Timer`,
+`StartMessageLoop`/`StopMessageLoop`, `File`, `DateTime`, `Timer`,
 `ResumableSub`,
 `SubExists`,
 `Density`, `DipToCurrent`.
@@ -151,6 +151,50 @@ case-sensitive, and boxes of different numeric types are different keys.
 | `Remove(Key) As Object`, `ContainsKey(Key) As Boolean`, `Clear`, `Size As Int` | |
 | `Keys`, `Values` | for `For Each`, live views of the map: setting an existing key's value during the loop completes, and `Values` shows the new value (recording run 24: `map_keys_set_in_for_each`, `map_values_set_in_for_each`). Adding or removing a key raises `java.util.ConcurrentModificationException` at the next item (recording run 24: `map_keys_add_in_for_each`, `map_keys_remove_in_for_each`, `map_values_add_in_for_each`, `map_values_remove_in_for_each`), as Java's iterator checks the map's `modCount`. Two more cases follow the same rule: `Clear` during the loop raises it too, and an addition at the last item ends the loop, as no item follows (recording run 25: `map_keys_clear_in_for_each`, `map_keys_add_at_last_in_for_each`) |
 | `GetKeyAt(Index)`, `GetValueAt(Index)` | deprecated but supported; positional, in insertion order. Past the end: `NoSuchElementException`; the cached position behind them shows through on bad indices ([research](../research/level0-semantics.md#map-source)) |
+
+## Regex and Matcher (Level 1)
+
+`Regex` is a predefined object; its patterns are Java's
+(`java.util.regex`, JDK 19), which FerroBASIC's own engine reproduces
+([research](../research/level1-library.md#matcher-members)). Patterns are
+cached by text and options, as in jCore. The `2` variants take Java's
+option bits: `Regex.CASE_INSENSITIVE` (2), `Regex.MULTILINE` (8), or any
+other flag of `java.util.regex.Pattern` (`COMMENTS` 4, `DOTALL` 32,
+`UNICODE_CASE` 64, `UNIX_LINES` 1, `LITERAL` 16); unknown bits raise
+`IllegalArgumentException`.
+
+| Member | Behaviour |
+| --- | --- |
+| `CASE_INSENSITIVE As Int`, `MULTILINE As Int` | 2 and 8 |
+| `IsMatch(Pattern, Text) As Boolean`, `IsMatch2(Pattern, Options, Text)` | `matches`: the whole text must match |
+| `Replace(Pattern, Text, Template) As String`, `Replace2(Pattern, Options, Text, Template)` | `replaceAll`; the template takes `$n`, `${name}` and `\` escapes |
+| `Split(Pattern, Text) As String()`, `Split2(Pattern, Options, Text)` | `split` with limit 0: trailing empty fields are dropped |
+| `Matcher(Pattern, Text) As Matcher`, `Matcher2(Pattern, Options, Text)` | a new `Matcher` over the text |
+
+A `Null` pattern or text raises `NullPointerException`, and an invalid
+pattern `PatternSyntaxException` with the JDK's message. What FerroBASIC
+does not have stops the program with `ferro.NotSupportedError`: the
+`UNICODE_CHARACTER_CLASS` and `CANON_EQ` options, Unicode scripts, blocks
+and binary properties, `\N{…}`, `\X` and `\b{g}`. A match that
+backtracks very deep raises `StackOverflowError`
+([D11](../deviations.md)).
+
+| `Matcher` member | Behaviour |
+| --- | --- |
+| `Find As Boolean` | the next match |
+| `Match As String`, `Group(Index) As String` | the match, or a group's text; `Null` for a group that did not take part |
+| `GetStart(Index) As Int`, `GetEnd(Index) As Int` | UTF-16 offsets, end exclusive; -1 for a group that did not take part |
+| `GroupCount As Int` | the pattern's groups, without group 0 |
+| `IsInitialized As Boolean` | `False` until a `Regex.Matcher` is assigned |
+
+Match state before a successful `Find` raises `IllegalStateException`, a
+bad group index `IndexOutOfBoundsException`, and any member but
+`IsInitialized` on an uninitialised `Matcher` raises "Object should first
+be initialized (Matcher).". A `Matcher` converts to no other type yet,
+and printing a `Type` that holds one stops the program with
+`ferro.NotSupportedError`. `Initialized` and `NotInitialized` treat an
+unassigned `Matcher` as uninitialised, and a `Matcher()` array holds
+Matchers.
 
 ## Printing collections
 
