@@ -301,8 +301,12 @@ Windows), the default time zone and the default locale (`LC_ALL`,
 `TZ` when it names a zone with a fixed offset, read as OpenJDK 19 reads
 it: an ID Java knows keeps its spelling in `user.timezone` (`UTC`,
 `Etc/UTC`, `GMT`, `Etc/GMT+3`, and Java's custom `GMT+3` or `GMT-03:30`,
-counted east), and a POSIX value Java does not know takes the C library's
-offset as a `GMT+hh:mm` ID (`UTC-3` is `GMT+03:00`; `UTC0` is `GMT`).
+counted east), and a POSIX value Java does not know, even a `GMT` one it
+cannot parse, takes the C library's offset as a `GMT+hh:mm` ID in whole
+minutes (`UTC-3` is `GMT+03:00`, `GMT+3:5` is `GMT-03:05`; `UTC0` is
+`GMT`, and on Linux so is a whole day's offset, `UTC-24`). An offset
+with seconds within a minute of none or of a whole day, whose ID Java
+takes from the time of day, is refused like a named zone.
 Without `TZ`, the system's zone when it has a fixed offset (on Linux
 `/etc/timezone`, then a Unix `/etc/localtime` link, or `GMT` with
 neither). On Windows the settings `TZ`, `LC_ALL`, `LC_MESSAGES` and `LANG`

@@ -100,11 +100,10 @@ impl Zone {
         if let Some(zone) = java_fixed_zone(tz) {
             return Some(zone);
         }
-        // A `GMT` ID Java cannot parse: what it falls back to is not known.
-        if !tz.starts_with("GMT+") && !tz.starts_with("GMT-") {
-            if let Some(offset) = posix_fixed_offset(tz) {
-                return Some(gmt_offset_zone(offset));
-            }
+        // Else, even for a `GMT` ID Java cannot parse (`GMT+3:5`), the C
+        // library's offset names it.
+        if let Some(zone) = posix_fixed_offset(tz).and_then(c_library_zone) {
+            return Some(zone);
         }
         Some(Zone::Unsupported {
             name: tz.to_string(),
@@ -161,14 +160,14 @@ fn java_fixed_zone(id: &str) -> Option<Zone> {
     ) {
         return zone(0);
     }
-    if id.len() > "Etc/GMT".len() && id.starts_with("Etc/GMT") {
-        let (sign, hours) = id["Etc/GMT".len()..].split_at(1);
+    if let Some(rest) = id.strip_prefix("Etc/GMT").filter(|r| !r.is_empty()) {
+        let (west, hours) = split_sign(rest)?;
         let hours: i64 = (!hours.starts_with('0'))
             .then(|| hours.parse().ok())
             .flatten()?;
-        return match sign {
-            "+" if (1..=12).contains(&hours) => zone(-hours * 3_600_000),
-            "-" if (1..=14).contains(&hours) => zone(hours * 3_600_000),
+        return match west {
+            true if (1..=12).contains(&hours) => zone(-hours * 3_600_000),
+            false if (1..=14).contains(&hours) => zone(hours * 3_600_000),
             _ => None,
         };
     }
@@ -179,16 +178,7 @@ fn java_fixed_zone(id: &str) -> Option<Zone> {
 /// `h:mm`, `hh:mm` or `hh:mm:ss`, hours at most 23 and minutes and seconds
 /// at most 59; the offset east of UTC, in milliseconds.
 fn java_custom_offset(id: &str) -> Option<i64> {
-    let rest = id.strip_prefix("GMT")?;
-    if rest.len() < 2 {
-        return None;
-    }
-    let (sign, digits) = rest.split_at(1);
-    let negative = match sign {
-        "-" => true,
-        "+" => false,
-        _ => return None,
-    };
+    let (east, digits) = split_sign(id.strip_prefix("GMT")?)?;
     let parts: Vec<&str> = digits.split(':').collect();
     if parts.iter().any(|p| !p.bytes().all(|b| b.is_ascii_digit())) {
         return None;
@@ -207,7 +197,17 @@ fn java_custom_offset(id: &str) -> Option<i64> {
         return None;
     }
     let millis = (hours * 3_600 + minutes * 60 + seconds) * 1_000;
-    Some(if negative { -millis } else { millis })
+    Some(if east { millis } else { -millis })
+}
+
+/// An ID's ASCII sign and what follows it: `true` for `+`, `false` for
+/// `-`.
+fn split_sign(text: &str) -> Option<(bool, &str)> {
+    match (text.strip_prefix('+'), text.strip_prefix('-')) {
+        (Some(rest), _) => Some((true, rest)),
+        (_, Some(rest)) => Some((false, rest)),
+        _ => None,
+    }
 }
 
 #[cfg(unix)]
@@ -264,6 +264,24 @@ fn posix_fixed_offset(tz: &str) -> Option<i64> {
         return None;
     }
     Some(-sign * millis)
+}
+
+/// The zone Java names from the C library's offset, as OpenJDK 19 does on
+/// Linux (`getGMTOffsetID`): `GMT` when the local hour and minute equal
+/// UTC's, else the offset in whole minutes. An offset of a whole day thus
+/// reads as `GMT`. `None` when the name depends on the time of day: an
+/// offset with seconds within a minute of none or of a whole day. Other
+/// hosts compare the offset itself, which is not followed yet.
+fn c_library_zone(offset_millis: i64) -> Option<Zone> {
+    const DAY: i64 = 86_400_000;
+    let size = offset_millis.abs();
+    let whole_day = size == DAY && cfg!(target_os = "linux");
+    let near_a_day = size % 60_000 != 0 && !(60_000..=DAY - 60_000).contains(&size);
+    match () {
+        _ if whole_day => Some(gmt_offset_zone(0)),
+        _ if near_a_day || size >= DAY => None,
+        _ => Some(gmt_offset_zone(offset_millis)),
+    }
 }
 
 /// The zone Java falls back to for a zone it does not know by name
@@ -586,52 +604,66 @@ mod tests {
         )
     }
 
-    /// `(TZ, user.timezone, offset in hours)`, as OpenJDK 21 (whose zone
+    /// `(TZ, user.timezone, offset in minutes)`, as OpenJDK 21 (whose zone
     /// lookup is JDK 19's) answers on Linux.
-    const JAVA_ZONES: &[(&str, &str, f64)] = &[
-        ("UTC", "UTC", 0.0),
-        (":UTC", "UTC", 0.0),
-        ("GMT", "GMT", 0.0),
-        ("Etc/UTC", "Etc/UTC", 0.0),
-        (":Etc/UTC", "Etc/UTC", 0.0),
-        ("Etc/GMT", "Etc/GMT", 0.0),
-        ("UCT", "UCT", 0.0),
-        ("Zulu", "Zulu", 0.0),
-        ("Universal", "Universal", 0.0),
-        ("Greenwich", "Greenwich", 0.0),
-        ("GMT0", "GMT0", 0.0),
-        ("GMT+0", "GMT+0", 0.0),
-        ("GMT-0", "GMT-0", 0.0),
-        ("Etc/GMT+0", "Etc/GMT+0", 0.0),
-        ("GMT+00:00", "GMT+00:00", 0.0),
-        ("UTC0", "GMT", 0.0),
-        ("GMT+03:00", "GMT+03:00", 3.0),
-        ("GMT-3", "GMT-3", -3.0),
-        ("GMT+0300", "GMT+0300", 3.0),
-        ("GMT+3:30", "GMT+3:30", 3.5),
-        ("GMT+3", "GMT+3", 3.0),
-        ("Etc/GMT+3", "Etc/GMT+3", -3.0),
-        ("Etc/GMT-14", "Etc/GMT-14", 14.0),
-        ("Etc/GMT+12", "Etc/GMT+12", -12.0),
-        ("UTC-3", "GMT+03:00", 3.0),
-        ("<+03>-3", "GMT+03:00", 3.0),
-        ("EST5", "GMT-05:00", -5.0),
-        ("UTC-1:30", "GMT+01:30", 1.5),
+    const JAVA_ZONES: &[(&str, &str, i64)] = &[
+        ("UTC", "UTC", 0),
+        (":UTC", "UTC", 0),
+        ("GMT", "GMT", 0),
+        ("Etc/UTC", "Etc/UTC", 0),
+        (":Etc/UTC", "Etc/UTC", 0),
+        ("Etc/GMT", "Etc/GMT", 0),
+        ("UCT", "UCT", 0),
+        ("Zulu", "Zulu", 0),
+        ("Universal", "Universal", 0),
+        ("Greenwich", "Greenwich", 0),
+        ("GMT0", "GMT0", 0),
+        ("GMT+0", "GMT+0", 0),
+        ("GMT-0", "GMT-0", 0),
+        ("Etc/GMT+0", "Etc/GMT+0", 0),
+        ("GMT+00:00", "GMT+00:00", 0),
+        ("UTC0", "GMT", 0),
+        ("GMT+03:00", "GMT+03:00", 180),
+        ("GMT-3", "GMT-3", -180),
+        ("GMT+0300", "GMT+0300", 180),
+        ("GMT+3:30", "GMT+3:30", 210),
+        ("GMT+3", "GMT+3", 180),
+        ("Etc/GMT+3", "Etc/GMT+3", -180),
+        ("Etc/GMT-14", "Etc/GMT-14", 840),
+        ("Etc/GMT+12", "Etc/GMT+12", -720),
+        ("UTC-3", "GMT+03:00", 180),
+        ("<+03>-3", "GMT+03:00", 180),
+        ("EST5", "GMT-05:00", -300),
+        ("UTC-1:30", "GMT+01:30", 90),
+        // Java cannot parse these IDs, so the C library's offset names them.
+        ("GMT+3:5", "GMT-03:05", -185),
+        ("GMT-3:5", "GMT+03:05", 185),
+        ("GMT+3:5:7", "GMT-03:05", -185),
+        ("GMT+24:00", "GMT", 0),
+        ("UTC-23:59", "GMT+23:59", 1439),
+        ("UTC-14:59:59", "GMT+14:59", 899),
     ];
 
     #[test]
     fn tz_names_as_java_reads_them() {
-        for &(tz, id, hours) in JAVA_ZONES {
+        for &(tz, id, minutes) in JAVA_ZONES {
+            if tz == "GMT+24:00" && !cfg!(target_os = "linux") {
+                continue;
+            }
             let zone = Zone::from_tz(tz).unwrap();
             assert_eq!(
                 zone,
                 Zone::Fixed {
                     id: id.into(),
-                    offset_millis: (hours * 3_600_000.0) as i64
+                    offset_millis: minutes * 60_000
                 },
                 "{tz}"
             );
             assert_eq!(zone.refusal(), None);
+            let host = Host::from_env(vec![("TZ".into(), tz.into())]);
+            let props = host.initial_properties();
+            let user_timezone = props.iter().find(|(k, _)| k == "user.timezone");
+            assert_eq!(user_timezone.map(|(_, v)| v.as_str()), Some(id), "{tz}");
         }
         assert_eq!(Zone::from_tz(""), None);
         let rome = Zone::from_tz("Europe/Rome").unwrap();
@@ -643,15 +675,23 @@ mod tests {
                 name: "Europe/Rome".into()
             })
         );
-        // A DST rule makes it a real zone; a `GMT` ID Java cannot parse,
-        // and an `Etc/GMT` one the tz database lacks, are not known.
+        // A DST rule makes it a real zone; an `Etc/GMT` ID the tz database
+        // lacks, and a name the C library rejects, are not known.
         for tz in [
             "CET-1CEST,M3.5.0,M10.5.0/3",
-            "GMT+24:00",
-            "GMT+3:5",
             "Etc/GMT+13",
             "Etc/GMT-15",
             "Etc/GMT+03",
+            // A character that is not ASCII right after the prefix.
+            "GMTé",
+            "GMT+é",
+            "GMT-€3",
+            "Etc/GMTé",
+            "Etc/GMT+é",
+            // A name that depends on the time of day.
+            "UTC-23:59:59",
+            "UTC+0:0:30",
+            "UTC-24:00:01",
         ] {
             assert!(
                 matches!(Zone::from_tz(tz), Some(Zone::Unsupported { .. })),
