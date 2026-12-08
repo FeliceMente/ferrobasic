@@ -170,6 +170,9 @@ pub fn parse(
     if pos == 0 {
         return Err(ParseError::Unparseable);
     }
+    // A name read sets no offset: the format's zone, as the parse leaves
+    // it, gives the offset when no field set one.
+    let zone = named.as_ref().unwrap_or(zone);
     let millis = resolve(&set, zone).ok_or(ParseError::Unparseable)?;
     if let Some(field) = ambiguous_year
         && millis < century.start
@@ -394,7 +397,9 @@ fn field(
             if name.is_some() {
                 *named = name;
             }
-            set.set(ZONE_OFFSET, offset);
+            if let Some(offset) = offset {
+                set.set(ZONE_OFFSET, offset);
+            }
             end
         }
         b'X' => {
@@ -425,33 +430,34 @@ fn sign_of(c: u16) -> Option<i64> {
 /// The offset `z` and `Z` read: an RFC 822 offset (`-0800`), `GMT` with
 /// an optional `+hh:mm` (`GMT-08:00`, `GMT-8:00`), or a zone's name.
 /// `GMT` is looked for where the field starts, before any blanks, and
-/// the rest after them. The zone a name selects comes third, when it is
-/// not `zone` itself.
+/// the rest after them. A name gives no offset: it only selects a zone,
+/// which comes third when it is not `zone` itself, and an offset read
+/// before or after it in the same text still decides the instant.
 fn zone_text(
     text: &[u16],
     start: usize,
     pos: usize,
     zone: &Zone,
-) -> Result<(i64, usize, Option<Zone>), ParseError> {
+) -> Result<(Option<i64>, usize, Option<Zone>), ParseError> {
     let fail = ParseError::Unparseable;
     let c = *text.get(pos).ok_or(fail.clone())?;
     if let Some(sign) = sign_of(c) {
         let (minutes, end) = numeric_zone(text, pos + 1, 0, false).ok_or(fail)?;
-        return Ok((sign * minutes * 60_000, end, None));
+        return Ok((Some(sign * minutes * 60_000), end, None));
     }
     if let Some((_, end)) = match_name(text, start, &["GMT"]) {
         let Some(sign) = text.get(end).copied().and_then(sign_of) else {
-            return Ok((0, end, None));
+            return Ok((Some(0), end, None));
         };
         let (minutes, end) = numeric_zone(text, end + 1, 0, true).ok_or(fail)?;
-        return Ok((sign * minutes * 60_000, end, None));
+        return Ok((Some(sign * minutes * 60_000), end, None));
     }
     // The zone's own names, when Java has names for it, then those of
     // the zones with no offset.
     if matches!(zone.kind, ZoneKind::Utc | ZoneKind::Gmt) {
         let (short, long) = zone.names();
         if let Some((_, end)) = match_name(text, pos, &[&long, &short]) {
-            return Ok((zone.offset, end, None));
+            return Ok((None, end, None));
         }
     }
     let zero = [
@@ -462,7 +468,7 @@ fn zone_text(
     ];
     if let Some((i, end)) = match_name(text, pos, &zero) {
         let kind = if i < 2 { ZoneKind::Utc } else { ZoneKind::Gmt };
-        return Ok((0, end, Some(Zone { offset: 0, kind })));
+        return Ok((None, end, Some(Zone { offset: 0, kind })));
     }
     let letter = u8::try_from(c).is_ok_and(|c| c.is_ascii_alphabetic());
     if letter {

@@ -221,7 +221,9 @@ Ticks are milliseconds since 1970-01-01T00:00:00Z, as a `Long`.
 
 A zone name `DateParse` reads (`z` or `Z`: `UTC`, `Greenwich Mean
 Time`, not `GMT` alone or an offset) becomes the date format's own zone,
-as `SimpleDateFormat` sets it, even when the parse then fails; `Date`
+as `SimpleDateFormat` sets it, even when the parse then fails, and the
+zone of the fields after it. It sets no offset: an offset read before or
+after it in the same text still decides the instant. `Date`
 formats in that zone until `SetTimeZone`, `TimeParse` or `DateTimeParse`
 sets both formats back to the application's zone. A parse that reads
 nothing (an empty pattern) raises `ParseException`.

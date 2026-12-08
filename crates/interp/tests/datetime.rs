@@ -293,3 +293,99 @@ fn a_zone_name_read_is_the_zone_of_the_fields_after_it() {
         assert_eq!(out, format!("0\n1970-01-01 00:00 {zone}\n"), "{text}");
     }
 }
+
+#[test]
+fn a_zone_name_sets_the_zone_but_not_the_offset() {
+    // A name read (`UTC`, `Greenwich Mean Time`) makes its zone the
+    // format's, but an offset read before or after it in the same text
+    // still decides the instant; `GMT` at a field's start is an offset.
+    // Each case gives, from a format in UTC, in GMT and at +2 hours, the
+    // ticks, then `0` formatted with `HH:mm z` afterwards (OpenJDK's).
+    let cases = [
+        (
+            "HH:mm z z",
+            "00:00 +0230 UTC",
+            "-9000000|00:00 UTC",
+            "-9000000|00:00 UTC",
+            "-9000000|00:00 UTC",
+        ),
+        (
+            "HH:mm z z",
+            "00:00 +0230 Greenwich Mean Time",
+            "-9000000|00:00 GMT",
+            "-9000000|00:00 GMT",
+            "-9000000|00:00 GMT",
+        ),
+        (
+            "HH:mm z z",
+            "00:00 UTC +0230",
+            "-9000000|00:00 UTC",
+            "-9000000|00:00 UTC",
+            "-9000000|00:00 UTC",
+        ),
+        (
+            "HH:mm z z",
+            "00:00 GMT+02:30 Coordinated Universal Time",
+            "-9000000|00:00 UTC",
+            "-9000000|00:00 UTC",
+            "-9000000|00:00 UTC",
+        ),
+        (
+            "HH:mm z z",
+            "00:00 +0230 GMT",
+            "0|00:00 UTC",
+            "0|00:00 GMT",
+            "0|02:00 GMT+02:00",
+        ),
+        (
+            "HH:mm z",
+            "00:00 UTC",
+            "0|00:00 UTC",
+            "0|00:00 UTC",
+            "0|00:00 UTC",
+        ),
+        (
+            "HH:mm Z Z",
+            "00:00 -0100 UTC",
+            "3600000|00:00 UTC",
+            "3600000|00:00 UTC",
+            "3600000|00:00 UTC",
+        ),
+        (
+            "HH:mm X z",
+            "00:00 +01 UTC",
+            "-3600000|00:00 UTC",
+            "-3600000|00:00 UTC",
+            "-3600000|00:00 UTC",
+        ),
+        (
+            "HH:mm z X",
+            "00:00 UTC +01",
+            "-3600000|00:00 UTC",
+            "-3600000|00:00 UTC",
+            "-3600000|00:00 UTC",
+        ),
+        (
+            "HH:mm z z",
+            "00:00 +0230 utc",
+            "-9000000|00:00 UTC",
+            "-9000000|00:00 UTC",
+            "-9000000|00:00 UTC",
+        ),
+    ];
+    let gmt = host(&[("TZ", "GMT"), ("LC_ALL", "en_US.UTF-8")]);
+    for (pattern, text, utc, in_gmt, plus_two) in cases {
+        let body = |setup: &str| {
+            format!(
+                "{setup}DateTime.DateFormat = \"{pattern}\"\n\
+                 Dim t As String\nTry\n    t = DateTime.DateParse(\"{text}\")\n\
+                 Catch\n    t = \"ERR\"\nEnd Try\n\
+                 DateTime.DateFormat = \"HH:mm z\"\nLog(t & \"|\" & DateTime.Date(0))"
+            )
+        };
+        assert_eq!(output(&body("")), format!("{utc}\n"), "{text}");
+        assert_eq!(output_on(&gmt, &body("")), format!("{in_gmt}\n"), "{text}");
+        let plus = output(&body("DateTime.SetTimeZone(2)\n"));
+        assert_eq!(plus, format!("{plus_two}\n"), "{text}");
+    }
+}
