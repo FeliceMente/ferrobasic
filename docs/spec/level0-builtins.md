@@ -190,7 +190,11 @@ backtracks very deep raises `StackOverflowError`
 Match state before a successful `Find` raises `IllegalStateException`, a
 bad group index `IndexOutOfBoundsException`, and any member but
 `IsInitialized` on an uninitialised `Matcher` raises "Object should first
-be initialized (Matcher).". A `Matcher` converts to no other type yet.
+be initialized (Matcher).". A `Matcher` converts to no other type yet,
+and printing a `Type` that holds one stops the program with
+`ferro.NotSupportedError`. `Initialized` and `NotInitialized` treat an
+unassigned `Matcher` as uninitialised, and a `Matcher()` array holds
+Matchers.
 
 ## Printing collections
 

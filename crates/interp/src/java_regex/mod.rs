@@ -577,6 +577,62 @@ mod tests {
                 "Look-behind group does not have an obvious maximum length near index 8{nl}(?<=(ab)*)b{nl}        ^"
             )
         );
+        // A trailing backslash inside a group or a class.
+        assert_eq!(
+            syntax_error("(a\\"),
+            format!("Unclosed group near index 4{nl}(a\\")
+        );
+        assert_eq!(
+            syntax_error("[a\\"),
+            format!("Unclosed character class near index 3{nl}[a\\")
+        );
+        assert_eq!(
+            syntax_error("[a-\\"),
+            format!("Illegal character range near index 4{nl}[a-\\")
+        );
+        // COMMENTS skips white space before a property name only.
+        assert!(compile(&to_utf16("\\p{ L}"), COMMENTS).is_ok());
+        let e = compile(&to_utf16("\\p{L }"), COMMENTS).unwrap_err();
+        assert!(
+            e.message
+                .unwrap()
+                .starts_with("Unknown character property name {L } ")
+        );
+    }
+
+    #[test]
+    fn review_regressions() {
+        // Look-behind lengths wrap as Java's 32-bit arithmetic does.
+        assert_eq!(finds("(?<=(?>a+)*)b", 0, "aab"), "2-3");
+        assert_eq!(finds("(?<=x|(?>a+)*)b", 0, "aab"), "2-3");
+        // `-U` turns off the Unicode case it implies.
+        assert!(!is_match("(?iu-U)k", "\u{212A}"));
+        assert!(is_match("(?iu)k", "\u{212A}"));
+        // A greedy repetition gives back every optional iteration.
+        assert_eq!(finds("(?>.){1,}ab", 0, "kab"), "0-3");
+        assert_eq!(finds("(?:ab|c){2,}abx", 0, "ababababx"), "0-9");
+        // A repeated group that kept more than its minimum sets its capture
+        // again once what follows succeeds: the first pass wins.
+        assert_eq!(finds("(?:(a)+b){2}", 0, "aabab"), "0-5:a");
+        let mut m = Matcher::new(pat("(?:(a)+b){2}", 0), text("aabab"));
+        assert!(m.find().unwrap());
+        assert_eq!((m.start(1).unwrap(), m.end(1).unwrap()), (1, 2));
+        let mut m = Matcher::new(pat("(?:(a)+ab){2}", 0), text("aabaab"));
+        assert!(m.find().unwrap());
+        assert_eq!(m.start(1).unwrap(), 3);
+        // A case-insensitive back reference compares surrogate pairs whole.
+        assert!(
+            matches(
+                pat("(\\x{1F600})?+G|\\1", CASE_INSENSITIVE),
+                text("\u{1F600}")
+            )
+            .unwrap()
+        );
+        // A property cannot end a class range.
+        assert!(
+            syntax_error("[a-\\p{L}]")
+                .starts_with("Illegal/unsupported escape sequence near index 4")
+        );
     }
 
     #[test]

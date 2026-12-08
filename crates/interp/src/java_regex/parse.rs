@@ -354,10 +354,11 @@ impl Parser<'_> {
     fn slice_char(&mut self, c: u32) -> Node {
         if self.has(CASE_INSENSITIVE) && self.has(UNICODE_CASE) {
             let folded = crate::case_mapping::lower(crate::case_mapping::upper(c));
-            // The characters of a run never make the pattern wide.
             self.push_test(Pred::UnicodeCase(folded))
         } else {
-            self.single_char(c)
+            // The characters of a run never make the pattern wide.
+            let p = single(c, self.has(CASE_INSENSITIVE), self.has(UNICODE_CASE));
+            self.push_test(p)
         }
     }
 
@@ -714,7 +715,10 @@ impl Parser<'_> {
                 Some('U') if adding => {
                     return Err(not_supported("the UNICODE_CHARACTER_CLASS flag"));
                 }
-                Some('c' | 'U') => 0,
+                // Turning UNICODE_CHARACTER_CLASS off turns off the Unicode
+                // case it implies, even one set on its own.
+                Some('U') => UNICODE_CASE,
+                Some('c') => 0,
                 Some('-') if adding => {
                     adding = false;
                     self.pos += 1;
@@ -838,6 +842,15 @@ impl Parser<'_> {
                 Some(0x5B) | Some(0x5D) => {}
                 _ => {
                     self.pos = dash + 1;
+                    if self.peek_is(b'\\') && self.at(self.pos + 1).is_none() {
+                        return Err(self.error_at("Illegal character range", self.cp.len()));
+                    }
+                    if self.peek_is(b'\\') && matches!(self.at(self.pos + 1), Some(0x70 | 0x50)) {
+                        // A property cannot end a range.
+                        return Err(
+                            self.error_at("Illegal/unsupported escape sequence", self.pos + 1)
+                        );
+                    }
                     let last = if self.peek_is(b'\\') {
                         match self.escape(true)? {
                             Escaped::Char(c) => Some(c),
@@ -861,7 +874,16 @@ impl Parser<'_> {
     fn escape(&mut self, in_class: bool) -> Result<Escaped, Exc> {
         let slash = self.pos;
         let Some(c) = self.at(slash + 1) else {
-            return Err(self.error_at("Unescaped trailing backslash", slash + 1));
+            // Inside a class or a group, Java takes the end of the pattern
+            // as the escaped character and then misses the closing bracket.
+            let len = self.cp.len();
+            return Err(if in_class {
+                self.error_at("Unclosed character class", len)
+            } else if self.nesting > 0 {
+                self.error_at("Unclosed group", len + 1)
+            } else {
+                self.error_at("Unescaped trailing backslash", slash + 1)
+            });
         };
         let letter = slash + 1;
         self.pos = slash + 2;
@@ -1062,7 +1084,13 @@ impl Parser<'_> {
         if c == Some(b'{' as u32) {
             let mut chars = String::new();
             loop {
-                let (c, j) = self.take();
+                // COMMENTS skips white space before the name only.
+                let (c, j) = if !chars.is_empty() {
+                    self.pos += 1;
+                    (self.at(self.pos - 1), self.pos - 1)
+                } else {
+                    self.take()
+                };
                 match c {
                     None => return Err(self.error_at("Unclosed character family", j)),
                     Some(0x7D) => {
@@ -1084,7 +1112,14 @@ impl Parser<'_> {
         }
         let unknown = |p: &Parser, desc: String| p.error_at(&desc, end);
         let pred = if let Some(eq) = name.find('=') {
-            let key = name[..eq].to_ascii_lowercase();
+            // Java lower-cases the key by Unicode's rules (the Kelvin sign
+            // becomes `k`).
+            let key = crate::strings::change_case(
+                &crate::strings::to_utf16(&name[..eq]),
+                false,
+                usize::MAX,
+            )
+            .map_or_else(String::new, |k| crate::strings::to_rust(&k));
             let value = &name[eq + 1..];
             let found = match key.as_str() {
                 "sc" | "script" | "blk" | "block" => {

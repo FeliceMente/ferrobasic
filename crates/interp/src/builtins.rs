@@ -87,7 +87,7 @@ fn check_from_index_size(
 }
 
 /// jCore's `Common.NotInitialized`: true for `Null`; for a wrapper
-/// (`List`, `Map`, `StringBuilder`, `Exception`), whether it wraps
+/// (`List`, `Map`, `StringBuilder`, `Exception`, `Matcher`), whether it wraps
 /// nothing; for a `Type` record, its `IsInitialized` field negated
 /// (recorded: `level1/initialized_record`); any other object is
 /// initialized, having no `IsInitialized` member (arrays, recorded:
@@ -100,6 +100,7 @@ fn not_initialized(v: &Value) -> bool {
         Value::Sb(w) => w.borrow().is_none(),
         Value::Exc(e) => e.is_none(),
         Value::Record(r) => !r.initialized.get(),
+        Value::Matcher(m) => m.is_none(),
         _ => false,
     }
 }

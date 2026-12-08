@@ -233,7 +233,8 @@ pub fn checked_store(elem: &Ty, v: Value, program: &Program) -> Result<Value, Ex
         | (Ty::List, Value::List(_))
         | (Ty::Map, Value::Map(_))
         | (Ty::StringBuilder, Value::Sb(_))
-        | (Ty::Exception, Value::Exc(_)) => true,
+        | (Ty::Exception, Value::Exc(_))
+        | (Ty::Matcher, Value::Matcher(_)) => true,
         (Ty::Record(id), Value::Record(r)) => r.id == *id,
         (Ty::Array(e, rank), Value::Array(a)) => {
             array_assignable(&a.elem, a.rank, e, *rank as usize)

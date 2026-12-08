@@ -1527,9 +1527,14 @@ impl<'p, 'o> Printer<'p, 'o> {
                 self.put(&format!("java.lang.Object@{:x}", identity_hash(ptr(p))))?;
             }
             Value::Record(r) => self.record(r)?,
-            // The checker refuses converting a Matcher, whose text is not
-            // known yet.
-            Value::Matcher(_) => return Err(Exc::internal("printing a Matcher")),
+            // What B4J prints for a Matcher is not known yet. The checker
+            // refuses converting one, but a record can still hold one.
+            Value::Matcher(_) => {
+                return Err(Exc::new(
+                    NOT_SUPPORTED,
+                    "printing a Matcher is not supported yet: what B4J prints for it is not known",
+                ));
+            }
             Value::View(m, keys, _) => {
                 let items = m
                     .borrow()

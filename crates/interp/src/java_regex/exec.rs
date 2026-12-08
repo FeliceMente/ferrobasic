@@ -376,8 +376,9 @@ enum Frame {
     /// A greedy repetition, backing off through the ends of its iterations.
     Back {
         next: usize,
+        /// Where each optional iteration ends, after where the required
+        /// ones end.
         ends: Vec<usize>,
-        min: i32,
     },
     /// A lazy repetition that may take one more iteration here.
     Lazy {
@@ -486,6 +487,31 @@ impl<'a> Exec<'a> {
         Ok(self.prog.loops[id].body)
     }
 
+    /// On success, Java's repeated group that kept more than its minimum
+    /// of iterations sets its capture again to the last one it kept, after
+    /// what followed it set it: the earliest such repetition wins.
+    fn settle_groups(&mut self, base: usize) {
+        let spans: Vec<(usize, (i32, i32))> = self.stack[base..]
+            .iter()
+            .rev()
+            .filter_map(|f| match f {
+                Frame::DeterministicBack {
+                    ends,
+                    min,
+                    group: Some(g),
+                    ..
+                } if ends.len() as i32 - 1 > *min => {
+                    let n = ends.len();
+                    Some((*g, (ends[n - 2] as i32, ends[n - 1] as i32)))
+                }
+                _ => None,
+            })
+            .collect();
+        for (g, span) in spans {
+            self.capture(Some(g), span);
+        }
+    }
+
     fn capture(&mut self, group: Option<usize>, span: (i32, i32)) {
         if let Some(g) = group {
             self.groups[2 * g] = span.0;
@@ -583,6 +609,7 @@ impl<'a> Exec<'a> {
                 Inst::Accept if self.end_anchor && pos != self.text.len() => None,
                 Inst::DoneBehind if pos != behind_to => None,
                 Inst::Accept | Inst::Done | Inst::DoneBehind => {
+                    self.settle_groups(base);
                     self.stack.truncate(base);
                     self.pending = pending;
                     return Ok(Some(pos));
@@ -648,15 +675,12 @@ impl<'a> Exec<'a> {
                     }
                     return Ok(Some((next, pos)));
                 }
-                Frame::Back {
-                    next,
-                    mut ends,
-                    min,
-                } => {
+                Frame::Back { next, mut ends } => {
                     ends.pop();
                     let pos = *ends.last().unwrap();
-                    if ends.len() as i32 - 1 > min {
-                        self.stack.push(Frame::Back { next, ends, min });
+                    // `ends` starts where the required iterations end.
+                    if ends.len() > 1 {
+                        self.stack.push(Frame::Back { next, ends });
                     }
                     return Ok(Some((next, pos)));
                 }
@@ -832,7 +856,7 @@ impl<'a> Exec<'a> {
                                     min,
                                     char_run,
                                 },
-                                Body::Block(_) => Frame::Back { next, ends, min },
+                                Body::Block(_) => Frame::Back { next, ends },
                             });
                         }
                         Some((next, pos))
@@ -970,9 +994,10 @@ impl<'a> Exec<'a> {
         match case {
             None => (text[pos..pos + size] == text[s..s + size]).then_some(pos + size),
             Some(unicode) => {
+                // Character by character through the group's text.
                 let (mut x, mut j) = (pos, s);
-                for _ in 0..size {
-                    if x >= text.len() || j >= text.len() {
+                while j < s + size {
+                    if x >= text.len() {
                         return None;
                     }
                     let (c1, w1) = code_point_at(text, x);

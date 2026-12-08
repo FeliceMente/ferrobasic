@@ -1385,8 +1385,9 @@ initialization keywords, rather than changed as part of research.
   Matcher read from an `Object`) is not researched: jCore's
   `AbsObjectWrapper.toString` prints `(Matcher) ` and the JDK Matcher's
   text, but whether B4J's compiler passes the wrapper or the Matcher is
-  not known. FerroBASIC refuses these conversions in `ferro check`; no
-  probe yet.
+  not known. FerroBASIC refuses these conversions in `ferro check`, and
+  printing a `Type` that holds a Matcher stops the program with
+  `ferro.NotSupportedError`; no probe yet.
 
 ## Porting
 

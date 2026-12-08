@@ -14,14 +14,20 @@ pub(super) struct Info {
     pub(super) deterministic: bool,
 }
 
+impl Info {
+    fn new() -> Info {
+        Info {
+            min: 0,
+            max: 0,
+            max_valid: true,
+            deterministic: true,
+        }
+    }
+}
+
 pub(super) fn study(node: &Node) -> Info {
-    let mut info = Info {
-        min: 0,
-        max: 0,
-        max_valid: true,
-        deterministic: true,
-    };
-    walk(node, &mut info);
+    let mut info = Info::new();
+    walk(vec![node], &mut info);
     info
 }
 
@@ -60,74 +66,82 @@ pub(super) fn repeat_form(node: &Node, max: i32, kind: Kind, ques: bool) -> Repe
     }
 }
 
-fn walk(node: &Node, info: &mut Info) {
-    match node {
-        Node::Empty | Node::Look { .. } | Node::Assert(_) => {}
-        Node::Char(_) => {
-            info.min = info.min.wrapping_add(1);
-            info.max = info.max.wrapping_add(1);
-        }
-        Node::LineBreak => {
-            info.min = info.min.wrapping_add(1);
-            info.max = info.max.wrapping_add(2);
-        }
-        Node::BackRef { .. } => info.max_valid = false,
-        Node::Seq(items) => items.iter().for_each(|n| walk(n, info)),
-        Node::Alt(alts) => branch(alts.iter(), info),
-        Node::Group(_, n) | Node::Atomic(n) => walk(n, info),
-        Node::Repeat {
-            node,
-            min,
-            max,
-            kind,
-            ques,
-        } => match repeat_form(node, *max, *kind, *ques) {
-            RepeatForm::GroupOptional => branch([&**node, &Node::Empty].into_iter(), info),
-            RepeatForm::Optional => {
-                let min = info.min;
-                walk(node, info);
-                info.min = min;
-                info.deterministic = false;
+/// Studies `todo` (a stack: the next node last) into `info`. What a
+/// repetition, an atomic group or an alternative repeats is studied on its
+/// own; what follows an alternation is studied from scratch and then added,
+/// as Java does, which matters once the lengths wrap.
+fn walk(mut todo: Vec<&Node>, info: &mut Info) {
+    while let Some(node) = todo.pop() {
+        match node {
+            Node::Empty | Node::Look { .. } | Node::Assert(_) => {}
+            Node::Char(_) => {
+                info.min = info.min.wrapping_add(1);
+                info.max = info.max.wrapping_add(1);
             }
-            RepeatForm::Loop => {
-                info.max_valid = false;
-                info.deterministic = false;
+            Node::LineBreak => {
+                info.min = info.min.wrapping_add(1);
+                info.max = info.max.wrapping_add(2);
             }
-            RepeatForm::CharRun => {
-                info.min = info.min.wrapping_add(*min);
-                if info.max_valid {
-                    info.max = info.max.wrapping_add(MAX_REPS);
+            Node::BackRef { .. } => info.max_valid = false,
+            Node::Seq(items) => todo.extend(items.iter().rev()),
+            Node::Group(_, n) => todo.push(n),
+            Node::Atomic(n) => walk(vec![n], info),
+            Node::Alt(alts) => return branch(alts.iter(), todo, info),
+            Node::Repeat {
+                node,
+                min,
+                max,
+                kind,
+                ques,
+            } => match repeat_form(node, *max, *kind, *ques) {
+                RepeatForm::GroupOptional => {
+                    return branch([&**node, &Node::Empty].into_iter(), todo, info);
                 }
-                info.deterministic = false;
-            }
-            RepeatForm::DeterministicGroup | RepeatForm::Counted => {
-                let before = *info;
-                let inner = study(node);
-                let total = inner.min.wrapping_mul(*min).wrapping_add(before.min);
-                info.min = if total < before.min {
-                    0x0FFF_FFFF
-                } else {
-                    total
-                };
-                if before.max_valid && inner.max_valid {
-                    let product = inner.max as i64 * *max as i64;
-                    let sum = before.max as i64 + product;
-                    if product > i32::MAX as i64 || sum > i32::MAX as i64 || sum < i32::MIN as i64 {
-                        info.max_valid = false;
-                    } else {
-                        info.max = sum as i32;
-                        info.max_valid = true;
-                    }
-                } else {
+                RepeatForm::Optional => {
+                    let min = info.min;
+                    walk(vec![node], info);
+                    info.min = min;
+                    info.deterministic = false;
+                }
+                RepeatForm::Loop => {
                     info.max_valid = false;
+                    info.deterministic = false;
+                    return;
                 }
-                info.deterministic = inner.deterministic && min == max && before.deterministic;
-            }
-        },
+                RepeatForm::CharRun => {
+                    info.min = info.min.wrapping_add(*min);
+                    if info.max_valid {
+                        info.max = info.max.wrapping_add(MAX_REPS);
+                    }
+                    info.deterministic = false;
+                }
+                RepeatForm::DeterministicGroup | RepeatForm::Counted => {
+                    let before = *info;
+                    let inner = study(node);
+                    let total = inner.min.wrapping_mul(*min).wrapping_add(before.min);
+                    info.min = if total < before.min {
+                        0x0FFF_FFFF
+                    } else {
+                        total
+                    };
+                    if before.max_valid && inner.max_valid {
+                        // Wrapping, and invalid only when the total ends
+                        // below what came before.
+                        let total = inner.max.wrapping_mul(*max).wrapping_add(before.max);
+                        info.max = total;
+                        info.max_valid = total >= before.max;
+                    } else {
+                        info.max_valid = false;
+                    }
+                    info.deterministic = inner.deterministic && min == max && before.deterministic;
+                }
+            },
+        }
     }
 }
 
-fn branch<'a>(alts: impl Iterator<Item = &'a Node>, info: &mut Info) {
+/// An alternation, then `rest`, what follows it, studied on its own.
+fn branch<'a>(alts: impl Iterator<Item = &'a Node>, rest: Vec<&'a Node>, info: &mut Info) {
     let mut min = i32::MAX;
     let mut max = -1;
     let mut valid = info.max_valid;
@@ -137,8 +151,10 @@ fn branch<'a>(alts: impl Iterator<Item = &'a Node>, info: &mut Info) {
         max = max.max(i.max);
         valid &= i.max_valid;
     }
-    info.min = info.min.wrapping_add(min);
-    info.max = info.max.wrapping_add(max);
-    info.max_valid = valid;
+    let mut after = Info::new();
+    walk(rest, &mut after);
+    info.min = after.min.wrapping_add(info.min.wrapping_add(min));
+    info.max = after.max.wrapping_add(info.max.wrapping_add(max));
+    info.max_valid = after.max_valid && valid;
     info.deterministic = false;
 }

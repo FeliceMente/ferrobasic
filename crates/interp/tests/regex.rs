@@ -122,3 +122,28 @@ fn unsupported_constructs_stop_the_program() {
         "the script \\p{IsLatin} in a regular expression is not supported yet"
     );
 }
+
+#[test]
+fn matchers_in_arrays_and_initialized() {
+    let out = output(
+        r#"Dim matchers(1) As Matcher
+    matchers(0) = Regex.Matcher("a", "a")
+    Log(matchers(0).Find)
+    Dim m As Matcher
+    Log(Initialized(m) & " " & NotInitialized(m))
+    m = matchers(0)
+    Log(Initialized(m) & " " & NotInitialized(m))"#,
+    );
+    assert_eq!(out, "true\nfalse true\ntrue false\n");
+}
+
+#[test]
+fn printing_a_record_with_a_matcher_is_refused() {
+    let source = "Sub Process_Globals\n    Type Holder (M As Matcher)\nEnd Sub\n\n\
+                  Sub AppStart (Args() As String)\n    Dim h As Holder\n    h.Initialize\n    \
+                  h.M = Regex.Matcher(\"a\", \"a\")\n    Log(h)\nEnd Sub\n";
+    let (out, outcome) = run(source);
+    assert_eq!(out, "");
+    let e = outcome.error.expect("a refusal");
+    assert_eq!(e.kind, "ferro.NotSupportedError");
+}

@@ -148,8 +148,9 @@ patterns on a JDK: the captures that atomic groups, look-arounds and
 once-per-iteration repetitions leave set, when a search and a
 look-behind step over surrogate pairs, how `COMMENTS` skips white space
 inside escapes and counted repetitions, and the overflow of look-behind
-lengths. Of about 480,000 generated patterns, texts and templates, every
-one it accepts (all but those with the two options it refuses) gives the
+lengths, and when a repeated group sets its capture again. Of about
+480,000 generated patterns, texts and templates (half of them with
+generated look-behinds), every one it accepts (all but those with the two options it refuses) gives the
 same matches, groups, replacements, splits and errors as a local OpenJDK
 21, whose regex behaviour agrees with JDK 19's on them; stack overflows
 are left out, as they differ by design (D11).
