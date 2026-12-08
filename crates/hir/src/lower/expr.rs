@@ -185,7 +185,7 @@ impl Lowerer {
             .collect();
         let ret = sub.ret.clone();
         let sub_name = sub.name.clone();
-        let args = self.args(args, &params, &sub_name, full);
+        let args = self.args(args, &params, None, &sub_name, full);
         Expr {
             kind: ExprKind::Call { sub: id, args },
             ty: ret,
@@ -331,11 +331,24 @@ impl Lowerer {
         }
     }
 
-    fn args(&mut self, args: &[SyntaxNode], params: &[Ty], what: &str, at: TextRange) -> Vec<Expr> {
-        let optional = builtins::optional_parameters(what)
-            .filter(|(first, _)| (*first..params.len()).contains(&args.len()));
-        if let Some((_, names)) = optional {
-            let missing = &names[args.len() - (params.len() - names.len())..];
+    /// The arguments of a call, checked against `params`. `optional` is a
+    /// built-in's trailing optional parameters (the first of them, by
+    /// index, and their names); a user Sub has none.
+    fn args(
+        &mut self,
+        args: &[SyntaxNode],
+        params: &[Ty],
+        optional: Option<(usize, &[&str])>,
+        what: &str,
+        at: TextRange,
+    ) -> Vec<Expr> {
+        let missing = optional
+            .filter(|(first, _)| (*first..params.len()).contains(&args.len()))
+            .and_then(|(_, names)| {
+                let from = (args.len() + names.len()).checked_sub(params.len())?;
+                names.get(from..)
+            });
+        if let Some(missing) = missing {
             let missing: Vec<String> = missing.iter().map(|n| format!("`{n}`")).collect();
             self.error(
                 at,
@@ -377,7 +390,8 @@ impl Lowerer {
             .iter()
             .map(|p| if *p == P::Any { Ty::Error } else { p.ty() })
             .collect();
-        let mut args = self.args(args, &params, sig.name, at);
+        let optional = builtins::optional_parameters(sig.name);
+        let mut args = self.args(args, &params, optional, sig.name, at);
         for (arg, p) in args.iter_mut().zip(sig.params) {
             if *p == P::Any && matches!(arg.ty, Ty::Void | Ty::Iterable) {
                 let refused = std::mem::replace(arg, error_expr(at));

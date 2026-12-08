@@ -305,7 +305,9 @@ fn interpret(sources: &ferro_cli::Sources, stop: &Arc<AtomicBool>) -> Run {
     let mut stdout = Capture::new(stop);
     let mut stderr = Capture::new(stop);
     let main = &sources.main().text;
-    let outcome = ferro_cli::run(main, &module, &[], &mut stdout, &mut stderr);
+    // The recordings' zone, locale and environment (owner decision OD5).
+    let host = ferro_cli::Host::reference();
+    let outcome = ferro_cli::run(&host, main, &module, &[], &mut stdout, &mut stderr);
     if stdout.overflowed || stderr.overflowed {
         return Run::Broken(too_much());
     }
@@ -405,7 +407,10 @@ fn run_standalone(program: &Program, ferro: &Path, work: &Path, timeout: Duratio
         Err(e) => Run::Broken(format!("{}: {e}", ferro.display())),
         Ok(None) => Run::Broken(format!("ferro bundle {}", timed_out(timeout))),
         Ok(Some(built)) => match built.code {
-            Some(0) => match output(Command::new(&binary).current_dir(&dir), timeout) {
+            Some(0) => match output(
+                ferro_cli::use_reference_settings(Command::new(&binary).current_dir(&dir)),
+                timeout,
+            ) {
                 Ok(Some(out)) if out.overflowed => Run::Broken(too_much()),
                 Ok(Some(out)) if crashed(&out) => Run::Broken(format!(
                     "the binary crashed ({}): {}",

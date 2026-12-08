@@ -290,6 +290,41 @@ Decisions behind them:
   its own project files, never needing the new format. *(open: format and
   timing.)*
 
+## The machine a program sees
+
+`ferro run`, `ferro repl` and standalone binaries give a program the
+machine they run on, as the JVM gives it to B4J: the process environment
+(`GetEnvironmentVariable`, whose names match whatever their case, as on
+Windows), the default time zone and the default locale (`LC_ALL`,
+`LC_MESSAGES`, `LANG`), which the initial system properties
+`user.timezone`, `user.language` and `user.country` report. The zone is
+`TZ` when it names a zone with a fixed offset, read as OpenJDK 19 reads
+it: an ID Java knows keeps its spelling in `user.timezone` (`UTC`,
+`Etc/UTC`, `GMT`, `Etc/GMT+3`, and Java's custom `GMT+3` or `GMT-03:30`,
+counted east), and a POSIX value Java does not know, even a `GMT` one it
+cannot parse, takes the C library's offset as a `GMT+hh:mm` ID in whole
+minutes (`UTC-3` is `GMT+03:00`, `GMT+3:5` is `GMT-03:05`; `UTC0` is
+`GMT`, and on Linux so is a whole day's offset, `UTC-24`). An offset
+with seconds within a minute of none or of a whole day, whose ID Java
+takes from the time of day, is refused like a named zone.
+Without `TZ`, the system's zone when it has a fixed offset (on Linux
+`/etc/timezone`, then a Unix `/etc/localtime` link, or `GMT` with
+neither). On Windows the settings `TZ`, `LC_ALL`, `LC_MESSAGES` and `LANG`
+are found whatever their case, as the system finds them. In any other zone, a named one or one FerroBASIC cannot
+read (Windows without `TZ`), what depends on the zone stops the program
+with `ferro.NotSupportedError`: its DST is not known yet (L1L9 in
+[open-questions.md](../open-questions.md#level-1-library)). Reading
+`user.timezone` stops it too, since Java keeps a name's spelling only
+when its own tz database knows the name, which FerroBASIC cannot tell yet. Where
+FerroBASIC reads the locale differently from the JVM, see deviation D10
+in [deviations.md](../deviations.md). A system property the JVM
+defines from its own runtime or the machine (`java.version`, `os.name`,
+`user.home`, …; the list is in `crates/interp/src/host.rs`) and the
+program has not set stops the program with `ferro.NotSupportedError`,
+which `Catch` does not catch; any other unset name gives the default. The conformance
+harnesses run every test in the settings of the recordings instead
+([compatibility-testing.md](../compatibility-testing.md#machine-dependent-values)).
+
 ## Exit codes
 
 | Code | `ferro check` / `run` / `bundle` / `repl` | Standalone binary |

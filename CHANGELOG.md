@@ -35,6 +35,19 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
 
 ### Level 1 library
 
+- `GetEnvironmentVariable`, `GetSystemProperty`, `SetSystemProperty` and
+  `IsDevTool` (task F of #146). Environment names match whatever their
+  case, as on Windows, on every host. The zone comes from `TZ` when it has a fixed
+  offset, with the ID Java gives it, else from the system's; any other
+  zone is refused at run time where it matters, as its DST is not known
+  yet. The locale comes from `LC_ALL`/`LC_MESSAGES`/`LANG`; a property the JVM defines from its
+  runtime (`java.version`, `os.name`, …) stops the program with
+  `ferro.NotSupportedError` unless the program set it; any other unset
+  name gives the default, whatever its prefix. A call that leaves
+  out the optional default is refused with a diagnostic that says so.
+- The conformance harnesses run every test in the recordings' settings:
+  UTC, `en-US`, `FERRO_TEST_ENV=b4x` and no `FERRO_TEST_UNSET`, whatever
+  the host's (owner decision OD5).
 - `BytesToString`, `CharsToString`, `Initialized` and `NotInitialized`
   (task F of #146). `BytesToString` decodes UTF-8, US-ASCII and
   ISO-8859-1 as OpenJDK 19's `String` does, malformed input becoming
@@ -43,6 +56,10 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   optional arguments is refused with a diagnostic that says so.
 
 ### Known deviations
+
+- D10: on a host without `LC_ALL`, `LC_MESSAGES` or `LANG` whose locale
+  the JVM would read otherwise (Windows), the locale is `en-US`;
+  `user.timezone` always holds the zone's ID when it is known.
 
 - D9: `LastException.Message` of a null dereference and of reflection's
   IllegalArgumentException has no JDK detail text, and `SubString2` past
@@ -59,9 +76,9 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   17 probes B4J refused are negative tests but one, whose question a
   new probe asks again. Level 0 recordings that need FerroBASIC changes
   land with them.
-- 481 conformance tests: 359 pass in the interpreter and as standalone
-  binaries, 9 are documented deviations (D1, D3–D7, D9) and 113 are
-  pending (11 Level 0, 93 Level 1, 9 Level 2).
+- 483 conformance tests: 362 pass in the interpreter and as standalone
+  binaries, 9 are documented deviations (D1, D3–D7, D9) and 112 are
+  pending (11 Level 0, 92 Level 1, 9 Level 2).
 
 ### Command line
 

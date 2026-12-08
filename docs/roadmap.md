@@ -92,8 +92,8 @@ The tooling plan is in [architecture.md](architecture.md#tooling-repl-lsp-dap-vs
       records the 39 Level 0 probes of
       [#148](https://github.com/FeliceMente/ferrobasic/pull/148), and
       [recording run 25](research/recording-run-25.md) (2026-12-06) the
-      120 probes after them. Both targets now report 481 tests: 359
-      passing, 9 documented deviations, 113 pending (11 Level 0, 93 Level 1
+      120 probes after them. Both targets now report 483 tests: 362
+      passing, 9 documented deviations, 112 pending (11 Level 0, 92 Level 1
       and 9 Level 2), no failures or provisional passes. (366 passing
       before the negative tests of a later level became pending:
       [refusals](compatibility-testing.md#refusals).)
