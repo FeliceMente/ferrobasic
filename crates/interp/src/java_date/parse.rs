@@ -94,11 +94,16 @@ fn numeric(letter: u8, count: usize) -> bool {
 
 /// Parses `text` with `pattern` in `zone`. A two-digit year is placed in
 /// the hundred years that start at `century_start` (milliseconds).
+///
+/// A zone name that `z` or `Z` reads becomes the format's own zone, as
+/// `SimpleDateFormat` sets it while it parses, even when the parse then
+/// fails: `named` is that zone, when a name was read.
 pub fn parse(
     pattern: &Pattern,
     text: &[u16],
     zone: &Zone,
     century_start: i64,
+    named: &mut Option<Zone>,
 ) -> Result<i64, ParseError> {
     let mut set = Set {
         values: [None; FIELDS],
@@ -130,9 +135,15 @@ pub fn parse(
                     century_start,
                     &mut set,
                     &mut ambiguous_year,
+                    named,
                 )?;
             }
         }
+    }
+    // `DateFormat.parse(String)` fails when nothing was read, as with an
+    // empty pattern.
+    if pos == 0 {
+        return Err(ParseError::Unparseable);
     }
     let millis = resolve(&set, zone).ok_or(ParseError::Unparseable)?;
     if let Some(field) = ambiguous_year
@@ -255,6 +266,7 @@ fn field(
     century_start: i64,
     set: &mut Set,
     ambiguous_year: &mut Option<usize>,
+    named: &mut Option<Zone>,
 ) -> Result<usize, ParseError> {
     let fail = ParseError::Unparseable;
     let pos = skip_blanks(text, start).ok_or(fail.clone())?;
@@ -352,7 +364,10 @@ fn field(
         }
         b'K' => int(set, HOUR)?.1,
         b'z' | b'Z' => {
-            let (offset, end) = zone_text(text, start, pos, zone)?;
+            let (offset, end, name) = zone_text(text, start, pos, zone)?;
+            if name.is_some() {
+                *named = name;
+            }
             set.set(ZONE_OFFSET, offset);
             end
         }
@@ -384,32 +399,33 @@ fn sign_of(c: u16) -> Option<i64> {
 /// The offset `z` and `Z` read: an RFC 822 offset (`-0800`), `GMT` with
 /// an optional `+hh:mm` (`GMT-08:00`, `GMT-8:00`), or a zone's name.
 /// `GMT` is looked for where the field starts, before any blanks, and
-/// the rest after them.
+/// the rest after them. The zone a name selects comes third, when it is
+/// not `zone` itself.
 fn zone_text(
     text: &[u16],
     start: usize,
     pos: usize,
     zone: &Zone,
-) -> Result<(i64, usize), ParseError> {
+) -> Result<(i64, usize, Option<Zone>), ParseError> {
     let fail = ParseError::Unparseable;
     let c = *text.get(pos).ok_or(fail.clone())?;
     if let Some(sign) = sign_of(c) {
         let (minutes, end) = numeric_zone(text, pos + 1, 0, false).ok_or(fail)?;
-        return Ok((sign * minutes * 60_000, end));
+        return Ok((sign * minutes * 60_000, end, None));
     }
     if let Some((_, end)) = match_name(text, start, &["GMT"]) {
         let Some(sign) = text.get(end).copied().and_then(sign_of) else {
-            return Ok((0, end));
+            return Ok((0, end, None));
         };
         let (minutes, end) = numeric_zone(text, end + 1, 0, true).ok_or(fail)?;
-        return Ok((sign * minutes * 60_000, end));
+        return Ok((sign * minutes * 60_000, end, None));
     }
     // The zone's own names, when Java has names for it, then those of
     // the zones with no offset.
     if matches!(zone.kind, ZoneKind::Utc | ZoneKind::Gmt) {
         let (short, long) = zone.names();
         if let Some((_, end)) = match_name(text, pos, &[&long, &short]) {
-            return Ok((zone.offset, end));
+            return Ok((zone.offset, end, None));
         }
     }
     let zero = [
@@ -418,8 +434,9 @@ fn zone_text(
         "Greenwich Mean Time",
         "GMT",
     ];
-    if let Some((_, end)) = match_name(text, pos, &zero) {
-        return Ok((0, end));
+    if let Some((i, end)) = match_name(text, pos, &zero) {
+        let kind = if i < 2 { ZoneKind::Utc } else { ZoneKind::Gmt };
+        return Ok((0, end, Some(Zone { offset: 0, kind })));
     }
     let letter = u8::try_from(c).is_ok_and(|c| c.is_ascii_alphabetic());
     if letter {

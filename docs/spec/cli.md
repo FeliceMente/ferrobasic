@@ -154,7 +154,8 @@ are accepted. An incomplete construct gets a continuation prompt, not an
 error, until EOF or invalid syntax. Blank lines do not finish a block.
 
 Session variables are module globals. Values, aliases, collections, random
-state and LastException survive submissions. Types are fixed; a same-type
+state, LastException, system properties and `DateTime`'s patterns and
+zone survive submissions. Types are fixed; a same-type
 Dim resets its value normally. Constants cannot be redefined. Types cannot
 be redeclared; reset to change their layout. A Sub can be replaced with the
 same parameter count/types and return type; dependent Subs are rechecked.

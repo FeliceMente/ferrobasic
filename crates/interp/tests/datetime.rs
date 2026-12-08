@@ -174,3 +174,64 @@ fn another_locale_is_refused_where_it_formats() {
         "{error}"
     );
 }
+
+#[test]
+fn a_parsed_zone_name_becomes_the_format_zone() {
+    // `SimpleDateFormat` takes a zone name it parses as its own zone, even
+    // when the parse then fails; `SetTimeZone`, `TimeParse` and
+    // `DateTimeParse` set the formats back to the application's zone.
+    let out = output(
+        r#"DateTime.SetTimeZone(2)
+DateTime.DateFormat = "yyyy-MM-dd HH:mm z"
+DateTime.TimeFormat = "HH:mm z"
+Log(DateTime.DateParse("1970-01-01 00:00 UTC"))
+Log(DateTime.Date(0) & " | " & DateTime.Time(0) & " | " & DateTime.TimeZoneOffset)
+Log(DateTime.DateTimeParse("1970-01-01 00:00 Greenwich Mean Time", "00:00 UTC"))
+Log(DateTime.Date(0) & " | " & DateTime.Time(0))
+Log(DateTime.DateParse("1970-01-01 00:00 GMT+03:00")) ' an offset is not a name
+Log(DateTime.Date(0))
+DateTime.DateFormat = "yyyy-MM-dd HH:mm z 'x'"
+Try
+    Log(DateTime.DateParse("1970-01-01 00:00 Greenwich Mean Time y"))
+Catch
+    Log("error")
+End Try
+Log(DateTime.Date(0))
+DateTime.SetTimeZone(2)
+Log(DateTime.Date(0))"#,
+    );
+    assert_eq!(
+        out,
+        "0\n1970-01-01 00:00 UTC | 02:00 GMT+02:00 | 2\n-7200000\n\
+         1970-01-01 02:00 GMT+02:00 | 02:00 GMT+02:00\n-10800000\n\
+         1970-01-01 02:00 GMT+02:00\nerror\n1970-01-01 00:00 GMT x\n\
+         1970-01-01 02:00 GMT+02:00 x\n"
+    );
+}
+
+#[test]
+fn a_parse_that_reads_nothing_fails() {
+    let out = output(
+        r#"DateTime.DateFormat = ""
+DateTime.TimeFormat = ""
+Log("[" & DateTime.Date(0) & "]")
+For Each s As String In Array As String("xyz", "")
+    Try
+        Log(DateTime.DateParse(s))
+    Catch
+        Log(LastException.Message)
+    End Try
+Next
+Try
+    Log(DateTime.TimeParse("12"))
+Catch
+    Log(LastException.Message)
+End Try"#,
+    );
+    assert_eq!(
+        out,
+        "[]\njava.text.ParseException: Unparseable date: \"xyz\"\n\
+         java.text.ParseException: Unparseable date: \"\"\n\
+         java.text.ParseException: Unparseable date: \"12\"\n"
+    );
+}

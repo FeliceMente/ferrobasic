@@ -30,9 +30,14 @@ const MAX_OFFSET: i64 = 18 * 3_600_000;
 pub struct DateTime {
     date: Pattern,
     time: Pattern,
-    /// The zone of the calendar and of both formats, or why FerroBASIC
-    /// does not know its rules.
+    /// The application's zone, the calendar's, or why FerroBASIC does not
+    /// know its rules.
     zone: Result<Zone, String>,
+    /// Each format's own zone: the application's, but for a zone name the
+    /// format has parsed since `SetTimeZone` or the last `TimeParse` or
+    /// `DateTimeParse`, which reset it.
+    date_zone: Result<Zone, String>,
+    time_zone: Result<Zone, String>,
     /// Why the formats of the locale are not known, when they are not.
     locale: Result<(), String>,
     /// When the formats were made: a two-digit year falls in the 100
@@ -74,6 +79,8 @@ impl DateTime {
         DateTime {
             date: compiled(DATE_PATTERN),
             time: compiled(TIME_PATTERN),
+            date_zone: zone.clone(),
+            time_zone: zone.clone(),
             zone,
             locale,
             created: now,
@@ -82,9 +89,14 @@ impl DateTime {
     }
 
     fn zone(&self) -> Result<&Zone, Exc> {
-        self.zone
-            .as_ref()
-            .map_err(|why| Exc::new(NOT_SUPPORTED, why.clone()))
+        known(&self.zone)
+    }
+
+    /// `setTimeZone(timeZone)` on both formats, as `SetTimeZone` and the
+    /// `finally` blocks of `TimeParse` and `DateTimeParse` do.
+    fn reset_format_zones(&mut self) {
+        self.date_zone = self.zone.clone();
+        self.time_zone = self.zone.clone();
     }
 
     fn locale(&self) -> Result<(), Exc> {
@@ -96,13 +108,13 @@ impl DateTime {
     /// `DateTime.Date(Ticks)`.
     pub fn date(&self, ticks: i64) -> Result<Vec<u16>, Exc> {
         self.locale()?;
-        Ok(format(&self.date, ticks, self.zone()?))
+        Ok(format(&self.date, ticks, known(&self.date_zone)?))
     }
 
     /// `DateTime.Time(Ticks)`.
     pub fn time(&self, ticks: i64) -> Result<Vec<u16>, Exc> {
         self.locale()?;
-        Ok(format(&self.time, ticks, self.zone()?))
+        Ok(format(&self.time, ticks, known(&self.time_zone)?))
     }
 
     /// `$date{}`, `$time{}` and `$datetime{}` (`Common.SmartStringFormatter`).
@@ -153,7 +165,15 @@ impl DateTime {
         Ok(utf16(DEVICE_TIME_PATTERN))
     }
 
-    fn parse_with(&self, pattern: &Pattern, text: Option<&[u16]>, zone: &Zone) -> Result<i64, Exc> {
+    /// `format.parse(text)` with `format`'s pattern, in `zone`; a zone name
+    /// read goes into `named`.
+    fn parse_with(
+        &self,
+        pattern: &Pattern,
+        text: Option<&[u16]>,
+        zone: &Zone,
+        named: &mut Option<Zone>,
+    ) -> Result<i64, Exc> {
         self.locale()?;
         let text = text.ok_or_else(|| Exc::bare(NULL_POINTER))?;
         let error = |e| match e {
@@ -164,15 +184,15 @@ impl DateTime {
             super::ParseError::NotSupported(why) => Exc::new(NOT_SUPPORTED, why),
         };
         if let Some(start) = self.century_start {
-            return parse(pattern, text, zone, start).map_err(error);
+            return parse(pattern, text, zone, start, named).map_err(error);
         }
         // Java took the start of the hundred years a two-digit year falls
         // in, 80 years before the formats were made, in the zone of then,
         // which FerroBASIC did not know: any offset a zone can have gives
         // the same answer, or the answer is not known.
         let start = |offset| calendar::add(self.created, offset, -80, 0, 0);
-        let early = parse(pattern, text, zone, start(MAX_OFFSET));
-        let late = parse(pattern, text, zone, start(-MAX_OFFSET));
+        let early = parse(pattern, text, zone, start(MAX_OFFSET), named);
+        let late = parse(pattern, text, zone, start(-MAX_OFFSET), &mut None);
         if early != late {
             return Err(Exc::new(
                 NOT_SUPPORTED,
@@ -184,17 +204,26 @@ impl DateTime {
         early.map_err(error)
     }
 
-    /// `DateTime.DateParse(Date)`.
-    pub fn date_parse(&self, text: Option<&[u16]>) -> Result<i64, Exc> {
-        let zone = self.zone()?;
-        self.parse_with(&self.date, text, zone)
+    /// `DateTime.DateParse(Date)`. A zone name read stays the date
+    /// format's zone.
+    pub fn date_parse(&mut self, text: Option<&[u16]>) -> Result<i64, Exc> {
+        self.zone()?;
+        let zone = known(&self.date_zone)?;
+        let mut named = None;
+        let result = self.parse_with(&self.date, text, zone, &mut named);
+        if let Some(zone) = named {
+            self.date_zone = Ok(zone);
+        }
+        result
     }
 
     /// `DateTime.TimeParse(Time)`: the time read in a zone with no offset,
     /// on the day of `now` in the application's zone.
-    pub fn time_parse(&self, text: Option<&[u16]>, now: i64) -> Result<i64, Exc> {
+    pub fn time_parse(&mut self, text: Option<&[u16]>, now: i64) -> Result<i64, Exc> {
         self.zone()?;
-        let time = self.parse_with(&self.time, text, &Zone::offset(0))?;
+        let time = self.parse_with(&self.time, text, &Zone::offset(0), &mut None);
+        self.time_zone = self.zone.clone();
+        let time = time?;
         let minutes = crate::builtins::java_round(self.time_zone_offset_at(now)? * 60.0);
         let shift = minutes.wrapping_mul(60_000);
         let mut day = now.wrapping_add(shift);
@@ -205,11 +234,18 @@ impl DateTime {
 
     /// `DateTime.DateTimeParse(Date, Time)`: both read in a zone with no
     /// offset, then moved by the application zone's offsets.
-    pub fn date_time_parse(&self, date: Option<&[u16]>, time: Option<&[u16]>) -> Result<i64, Exc> {
+    pub fn date_time_parse(
+        &mut self,
+        date: Option<&[u16]>,
+        time: Option<&[u16]>,
+    ) -> Result<i64, Exc> {
         self.zone()?;
         let zero = Zone::offset(0);
-        let date = self.parse_with(&self.date, date, &zero)?;
-        let time = self.parse_with(&self.time, time, &zero)?;
+        let read = self
+            .parse_with(&self.date, date, &zero, &mut None)
+            .and_then(|date| Ok((date, self.parse_with(&self.time, time, &zero, &mut None)?)));
+        self.reset_format_zones();
+        let (date, time) = read?;
         let mut total = date.wrapping_add(time);
         let end_shift = (self.time_zone_offset_at(total)? * HOUR) as i32;
         total = total.wrapping_sub(i64::from(end_shift));
@@ -222,6 +258,7 @@ impl DateTime {
     pub fn set_time_zone(&mut self, hours: f64) {
         let millis = crate::builtins::java_round(hours * 3600.0 * 1000.0) as i32;
         self.zone = Ok(Zone::offset(i64::from(millis)));
+        self.reset_format_zones();
     }
 
     /// `DateTime.GetTimeZoneOffsetAt(Date)`, and `TimeZoneOffset` at the
@@ -245,6 +282,12 @@ impl DateTime {
             days,
         ))
     }
+}
+
+/// A zone FerroBASIC knows, or the refusal of one it does not.
+fn known(zone: &Result<Zone, String>) -> Result<&Zone, Exc> {
+    zone.as_ref()
+        .map_err(|why| Exc::new(NOT_SUPPORTED, why.clone()))
 }
 
 /// `SimpleDateFormat.applyPattern`.

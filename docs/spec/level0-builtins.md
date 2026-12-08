@@ -219,6 +219,13 @@ Ticks are milliseconds since 1970-01-01T00:00:00Z, as a `Long`.
 | `GetYear`, `GetMonth`, `GetDayOfMonth`, `GetDayOfYear`, `GetDayOfWeek`, `GetHour`, `GetMinute`, `GetSecond` (`Ticks`) `As Int` | the calendar's fields; months 1–12, Sunday 1 |
 | `Add(Ticks, Years, Months, Days) As Long` | `Calendar.add` on the years, the months, then the days, the day of the month pinned to the month's length |
 
+A zone name `DateParse` reads (`z` or `Z`: `UTC`, `Greenwich Mean
+Time`, not `GMT` alone or an offset) becomes the date format's own zone,
+as `SimpleDateFormat` sets it, even when the parse then fails; `Date`
+formats in that zone until `SetTimeZone`, `TimeParse` or `DateTimeParse`
+sets both formats back to the application's zone. A parse that reads
+nothing (an empty pattern) raises `ParseException`.
+
 The smart-string formatters `$date{v}`, `$time{v}` and `$datetime{v}`
 take any value, read as a `Long` as `BA.ObjectToLongNumber` does, and
 give `Date(v)`, `Time(v)`, or both joined by a space.
