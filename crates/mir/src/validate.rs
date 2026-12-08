@@ -164,6 +164,7 @@ impl Checker<'_> {
         match value {
             Rvalue::Use(o)
             | Rvalue::Convert { value: o, .. }
+            | Rvalue::Held(o)
             | Rvalue::Neg { value: o, .. }
             | Rvalue::Not(o)
             | Rvalue::Format { value: o, .. }

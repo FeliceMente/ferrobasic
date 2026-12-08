@@ -64,6 +64,7 @@ fn show(e: &Expr) -> String {
         ExprKind::Literal(lit) => format!("{lit:?}"),
         ExprKind::Var(_) => "var".into(),
         ExprKind::Convert(inner) => format!("conv({}->{}, {})", inner.ty, e.ty, show(inner)),
+        ExprKind::Held(inner) => format!("held({})", show(inner)),
         ExprKind::Neg(inner) => format!("-{}", show(inner)),
         ExprKind::Arith(op, l, r) => format!("{op:?}:{}({}, {})", e.ty, show(l), show(r)),
         ExprKind::Concat(l, r) => format!("concat({}, {})", show(l), show(r)),

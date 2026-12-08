@@ -860,23 +860,26 @@ impl Lowerer {
             return error_expr(at);
         }
         // A wrapper compared as an Object is not converted to one, which
-        // would raise when it is uninitialised: the comparison sees it as
-        // `Null` then, as before that conversion raised (open:
-        // `level0/uninitialized_list_compare_null`).
-        let wrapper = |ty: &Ty| {
-            kind == CmpKind::Object
-                && matches!(ty, Ty::List | Ty::Map | Ty::StringBuilder | Ty::Exception)
+        // would raise when it is uninitialised: the comparison sees the
+        // Object it holds, `Null` then, as before that conversion raised
+        // (open: `level0/uninitialized_list_compare_null`). It is taken
+        // when the operand is evaluated, as the conversion took it.
+        let mut operand = |e: Expr| {
+            if kind == CmpKind::Object
+                && matches!(e.ty, Ty::List | Ty::Map | Ty::StringBuilder | Ty::Exception)
+            {
+                let range = e.range;
+                Expr {
+                    kind: ExprKind::Held(Box::new(e)),
+                    ty: Object,
+                    range,
+                }
+            } else {
+                self.coerce(e, &domain)
+            }
         };
-        let left = if wrapper(&left.ty) {
-            left
-        } else {
-            self.coerce(left, &domain)
-        };
-        let right = if wrapper(&right.ty) {
-            right
-        } else {
-            self.coerce(right, &domain)
-        };
+        let left = operand(left);
+        let right = operand(right);
         Expr {
             kind: ExprKind::Compare(op, kind, Box::new(left), Box::new(right)),
             ty: Boolean,

@@ -525,6 +525,7 @@ impl<'p, 'w> Machine<'p, 'w> {
                 let v = self.operand(locals, value);
                 convert(v, from, to, program)?
             }
+            Rvalue::Held(value) => unwrap(self.operand(locals, value)),
             Rvalue::Neg { value, .. } => match self.operand(locals, value) {
                 Value::Byte(x) => Value::Int(-(x as i32)),
                 Value::Short(x) => Value::Int(-(x as i32)),
@@ -859,13 +860,7 @@ pub fn compare(
             let (a, b) = (num(l)?, num(r)?);
             Ok(ordered(op, a.total_cmp(&b)))
         }
-        // A wrapper operand is compared as the Object it holds, `Null` when
-        // it is uninitialised (the checker leaves it unconverted).
         CmpKind::Object => match op {
-            CmpOp::Eq | CmpOp::Ne if is_wrapper(l) || is_wrapper(r) => {
-                let equal = java_equals(&unwrap(l.clone()), &unwrap(r.clone()))?;
-                Ok(equal == (op == CmpOp::Eq))
-            }
             CmpOp::Eq => java_equals(l, r),
             CmpOp::Ne => Ok(!java_equals(l, r)?),
             _ => match (l, r) {
@@ -897,16 +892,6 @@ pub fn compare(
             }
         }
     }
-}
-
-/// A `List`, `Map`, `StringBuilder` or `Exception` variable's wrapper,
-/// which the checker leaves unconverted in an `Object` comparison: it is
-/// compared as the `Object` it holds, as it was when converted.
-fn is_wrapper(v: &Value) -> bool {
-    matches!(
-        v,
-        Value::List(_) | Value::Map(_) | Value::Sb(_) | Value::Exc(_)
-    )
 }
 
 /// `Common.SmartStringFormatter` for the formats that reach the MIR:

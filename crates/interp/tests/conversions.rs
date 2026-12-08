@@ -203,3 +203,32 @@ Log(BytesToString(B, 4000000, 0, "UTF-8") & "|")"#,
     );
     assert_eq!(out, "Bc\n|\n");
 }
+
+/// A wrapper compared as an Object is taken when its operand is
+/// evaluated: re-initialising the variable while the right operand runs
+/// does not change the left one.
+#[test]
+fn a_compared_wrapper_is_taken_before_the_right_operand() {
+    let (stdout, outcome) = run(r#"Sub Process_Globals
+    Dim Items As List
+End Sub
+
+Sub AppStart (Args() As String)
+    Items.Initialize
+    Items.Add("before")
+    Log(Items = ResetItems())
+    Dim Other As List
+    Log(Other = Null)
+    Log(Null <> Other)
+    Dim Same As Object = Items
+    Log(Items = Same)
+End Sub
+
+Sub ResetItems As Object
+    Items.Initialize
+    Return Items
+End Sub
+"#);
+    assert_eq!(outcome.error, None, "{stdout}");
+    assert_eq!(stdout, "false\ntrue\nfalse\ntrue\n");
+}

@@ -152,6 +152,7 @@ impl fmt::Display for Rv<'_> {
             Rvalue::Convert { value, from, to } => {
                 write!(f, "convert {from}->{to} {}", Op(value))
             }
+            Rvalue::Held(value) => write!(f, "held {}", Op(value)),
             Rvalue::Neg { value, ty } => write!(f, "neg {ty} {}", Op(value)),
             Rvalue::Arith {
                 op,

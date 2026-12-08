@@ -769,6 +769,7 @@ impl<'m> Builder<'m> {
                     to: e.ty.clone(),
                 }
             }
+            ExprKind::Held(inner) => Rvalue::Held(self.operand(inner)),
             ExprKind::Neg(inner) => Rvalue::Neg {
                 value: self.operand(inner),
                 ty: e.ty.clone(),
