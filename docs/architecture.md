@@ -100,8 +100,9 @@ How the code gets there:
   Java-specific gathered where it can be split by profile later: exception
   kinds and their names (`crates/interp/src/value.rs`), number formatting
   (`number.rs`), Java's final-sigma rule and word boundaries
-  (`java_words.rs`), `java.util.regex` (`java_regex.rs`), and JDK message
-  texts.
+  (`java_words.rs`), `java.util.regex` (`java_regex.rs`), what the JVM
+  reads from the machine (environment, default zone and locale, system
+  property names: `host.rs`), and JDK message texts.
 - The profile abstraction comes with the second profile's recordings, not
   before: its shape is decided by observed behaviour. Then the interpreter
   takes the project's profile, exceptions get a FerroBASIC-side identity

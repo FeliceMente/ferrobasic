@@ -9,14 +9,19 @@
 //! - [`number`]: Java number formatting and parsing, `java.util.Random`.
 //! - [`machine`]: the frame stack, exception handlers, operators.
 //! - [`builtins`]: the Level 0 built-ins.
+//! - [`host`]: the environment, time zone and system properties a program
+//!   reads from its machine.
 
 use std::io::Write;
 
 use ferro_mir::{Program, TextRange, Ty};
 
+pub use host::Host;
+
 mod builtins;
 mod case_mapping;
 mod convert;
+pub mod host;
 mod java_regex;
 mod java_words;
 mod machine;
@@ -48,9 +53,9 @@ pub struct RuntimeError {
     pub range: TextRange,
 }
 
-/// Runs `init`, then `entry` with `args`. `Log` writes to `stdout`,
-/// `LogError` to `stderr`. Never panics on a program that passes
-/// [`ferro_mir::validate`].
+/// Runs `init`, then `entry` with `args`, on the machine this process runs
+/// on ([`Host::from_process`]). `Log` writes to `stdout`, `LogError` to
+/// `stderr`. Never panics on a program that passes [`ferro_mir::validate`].
 ///
 /// A program that fails validation is not run: the outcome is exit code 1
 /// with an error of kind `ferro.InternalError`.
@@ -60,10 +65,23 @@ pub fn run(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> Outcome {
+    run_on(&Host::from_process(), program, args, stdout, stderr)
+}
+
+/// [`run`], with the environment, time zone and system properties of
+/// `host`.
+pub fn run_on(
+    host: &Host,
+    program: &Program,
+    args: &[String],
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> Outcome {
     if let Err(message) = ferro_mir::validate(program) {
         return failure(value::Exc::internal(message), TextRange::default());
     }
     let mut m = machine::Machine::new(program, stdout, stderr);
+    m.set_host(host.clone());
     let args: Vec<value::Value> = args.iter().map(|a| value::Value::str(a)).collect();
     let args = value::Value::new_array(Ty::String, 1, args);
     let result = m
@@ -103,6 +121,9 @@ pub struct SessionState {
     records: Vec<(String, Vec<(String, Ty)>)>,
     random: Option<number::JavaRandom>,
     last_exception: Option<std::rc::Rc<value::Exc>>,
+    /// The system properties, once the first submission has read the host.
+    properties: Option<machine::Properties>,
+    host: Option<Host>,
 }
 
 /// A submission's result; an explicit ExitApplication is distinct from return.
@@ -165,11 +186,17 @@ impl SessionState {
         );
         machine.random = self.random.take();
         machine.last_exception = self.last_exception.take();
+        let host = self.host.get_or_insert_with(Host::from_process).clone();
+        machine.set_host(host);
+        if let Some(properties) = self.properties.take() {
+            machine.properties = properties;
+        }
         let result = machine.call(program.init, Vec::new());
         machine.out.flush();
         self.globals = std::mem::take(&mut machine.globals);
         self.random = machine.random.take();
         self.last_exception = machine.last_exception.take();
+        self.properties = Some(std::mem::take(&mut machine.properties));
         let (outcome, exited) = match result {
             Ok(()) => (
                 Outcome {

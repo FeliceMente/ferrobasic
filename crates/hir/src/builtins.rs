@@ -150,6 +150,11 @@ builtins! {
     ExitApplication = Global "ExitApplication"() -> Void;
     ExitApplication2 = Global "ExitApplication2"(Int) -> Void;
     GetType = Global "GetType"(Obj) -> Str;
+    // The process environment (Level 1).
+    GetEnvironmentVariable = Global "GetEnvironmentVariable"(Str, Str) -> Str;
+    GetSystemProperty = Global "GetSystemProperty"(Str, Str) -> Str;
+    SetSystemProperty = Global "SetSystemProperty"(Str, Str) -> Void;
+    IsDevTool = Global "IsDevTool"(Str) -> Bool;
     // Bit.
     BitAnd = Bit "And"(Int, Int) -> Int;
     BitOr = Bit "Or"(Int, Int) -> Int;
@@ -269,6 +274,21 @@ pub fn lookup(owner: Owner, name: &str) -> Option<&'static Signature> {
         .find(|s| s.owner == owner && s.name.eq_ignore_ascii_case(name))
 }
 
+/// The trailing parameters of a keyword that B4J lets a call leave out
+/// (`@DefaultValue` in jCore), with the first one's index: FerroBASIC does
+/// not support optional arguments yet, so a call must give them, and one
+/// that does not gets a diagnostic that says so.
+pub fn optional_parameters(name: &str) -> Option<(usize, &'static [&'static str])> {
+    const OPTIONAL: &[(&str, usize, &[&str])] = &[
+        ("GetEnvironmentVariable", 1, &["DefaultValue"]),
+        ("GetSystemProperty", 1, &["DefaultValue"]),
+    ];
+    OPTIONAL
+        .iter()
+        .find(|(n, _, _)| n.eq_ignore_ascii_case(name))
+        .map(|&(_, first, names)| (first, names))
+}
+
 /// The names [`later_level`] knows.
 pub fn later_level_names() -> impl Iterator<Item = &'static str> {
     LATER.iter().map(|&(name, _)| name)
@@ -324,13 +344,6 @@ const LATER: &[(&str, &str)] = &[
         "CharsToString",
         "byte and char arrays conversions (Level 1)",
     ),
-    (
-        "GetEnvironmentVariable",
-        "the process environment (Level 1)",
-    ),
-    ("GetSystemProperty", "the process environment (Level 1)"),
-    ("SetSystemProperty", "the process environment (Level 1)"),
-    ("IsDevTool", "the process environment (Level 1)"),
     ("Initialized", "initialization checks (Level 1)"),
     ("NotInitialized", "initialization checks (Level 1)"),
     ("Density", "UI support (Level 4)"),

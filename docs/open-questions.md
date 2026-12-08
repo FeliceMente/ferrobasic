@@ -213,20 +213,22 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-After recording run 25 ([report](research/recording-run-25.md)), 120
-tests are pending and none has a provisional result: 88 recorded Level 1
-and 2 tests FerroBASIC does not build yet (80 Level 1, 8 Level 2), 12
+After recording run 25 ([report](research/recording-run-25.md)), 119
+tests are pending and none has a provisional result: 85 recorded Level 1
+and 2 tests FerroBASIC does not build yet (77 Level 1, 8 Level 2), 12
 negative Level 1 and 2 tests it refuses only as a later level
 ([refusals](compatibility-testing.md#refusals)), and
-20 probes for the next run: 9 Level 0
+22 probes for the next run: 9 Level 0
 (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
 `_string` and `_map`, `level0/process_globals_undeclared_read_before_assign`,
 `level0/exception_message_substring`, and
 `level0/keyword_name_case_dim_const`, `_dim_multi_first`,
-`_dim_multi_second` and `_dim_no_value`) and 11
+`_dim_multi_second` and `_dim_no_value`) and 13
 Level 1 (`level1/class_me_identity`,
 `level1/class_me_identity_object`, `level1/class_missing_initialize_call`,
-and the eight Regex probes of L1L11).
+`level1/system_property_set` and `level1/is_dev_tool`, which record
+source-backed rules task F implements, and the eight Regex probes of
+L1L11).
 
 - [x] `For` evaluates the step, then the limit, then the start (recording:
       `level0/for_evaluation_order`). That the start is assigned after the
@@ -1322,6 +1324,11 @@ initialization keywords, rather than changed as part of research.
   everywhere. `zone=UTC`, `language=en`, `country=US` in the reference run;
   the run in the machine's locale prints `it` and `IT`, as intended for the
   locale's properties ([report](research/recording-run-25.md)).
+  Implemented (task F): the three tests pass, names match whatever their
+  case on every host, and the harnesses run each test in the reference
+  settings ([compatibility-testing.md](compatibility-testing.md#machine-dependent-values));
+  a zone other than UTC or a fixed offset is refused at run time, and the
+  machine's own locale is deviation [D10](deviations.md).
 - [ ] **L1L11 — B4J's Regex on the recording machine's JDK.** jCore's
   `Regex` hands patterns to `java.util.regex`, and FerroBASIC ports JDK 19's
   (`crates/interp/src/java_regex.rs`), so the rules come from that source.
