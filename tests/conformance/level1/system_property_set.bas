@@ -5,15 +5,16 @@ Sub AppStart (Args() As String)
     ' Records the source-backed rules of SetSystemProperty and GetSystemProperty
     ' (docs/research/level1-library.md, "Environment, system properties and product
     ' identity"): a property the program sets is read back, a second set replaces it,
-    ' names are case-sensitive, a missing name gives the default, and an empty name
-    ' raises IllegalArgumentException (System.checkKey).
-    ' Expected from the jCore source: before=none, after=two, case=none, empty=true.
+    ' and names are case-sensitive; an empty name raises IllegalArgumentException
+    ' (System.checkKey). Both names are set before any is read, so a value the machine
+    ' gives them (JAVA_TOOL_OPTIONS) cannot reach the output (OD5).
+    ' Expected from the jCore source: lower=two, upper=upper, empty=true.
     ' FerroBASIC implements these rules; this probe records them for the next run.
-    Log("before=" & GetSystemProperty("ferro.test.property", "none"))
     SetSystemProperty("ferro.test.property", "one")
+    SetSystemProperty("Ferro.Test.Property", "upper")
     SetSystemProperty("ferro.test.property", "two")
-    Log("after=" & GetSystemProperty("ferro.test.property", "none"))
-    Log("case=" & GetSystemProperty("Ferro.Test.Property", "none"))
+    Log("lower=" & GetSystemProperty("ferro.test.property", "none"))
+    Log("upper=" & GetSystemProperty("Ferro.Test.Property", "none"))
     Try
         SetSystemProperty("", "x")
         Log("empty=accepted")

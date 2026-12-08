@@ -33,8 +33,8 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
 
 - `GetEnvironmentVariable`, `GetSystemProperty`, `SetSystemProperty` and
   `IsDevTool` (task F of #146). Environment names match whatever their
-  case, as on Windows, on every host. The zone comes from `TZ` (UTC, GMT
-  or a fixed offset), else from a system zone known to be UTC; any other
+  case, as on Windows, on every host. The zone comes from `TZ` when it has a fixed
+  offset, with the ID Java gives it, else from the system's; any other
   zone is refused at run time where it matters, as its DST is not known
   yet. The locale comes from `LC_ALL`/`LC_MESSAGES`/`LANG`; a property the JVM defines from its
   runtime (`java.version`, `os.name`, …) stops the program with

@@ -28,8 +28,11 @@ pub const REFERENCE_UNSET: &[&str] = &["FERRO_TEST_UNSET"];
 /// The default time zone of a run, as `TZ` (or the system) gives it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Zone {
-    /// A zone with a fixed offset and no DST: UTC, or a POSIX `TZ` with no
-    /// DST rule. `id` is the Java `TimeZone` ID (`UTC`, `GMT+03:00`).
+    /// A zone with a fixed offset and no DST: a Java ID such as `UTC`,
+    /// `Etc/GMT+3` or `GMT+3`, or a POSIX `TZ` with no DST rule. `id` is
+    /// what Java's `user.timezone` property holds: the ID as `TZ` or the
+    /// system names it when Java knows it, else the `GMT+03:00` form
+    /// (`GMT` for no offset) of the offset the C library derives.
     Fixed { id: String, offset_millis: i64 },
     /// A real zone (`Europe/Rome`, or the system's when it is not UTC).
     /// Its rules, DST included, are not known yet (L1L9): the members that
@@ -78,43 +81,58 @@ impl Zone {
         }
     }
 
-    /// The zone a `TZ` value names. `None` when it does not name one, as
-    /// for an empty value: the system's zone applies.
+    /// The zone a `TZ` value names, as OpenJDK 19 reads it on Unix
+    /// (`TimeZone.setDefaultZone`, `findJavaTZ_md`): an ID Java knows
+    /// keeps its spelling, else the C library's offset gives a
+    /// `GMT+hh:mm` ID. `None` when it names none, as for an empty value:
+    /// the system's zone applies.
     pub fn from_tz(tz: &str) -> Option<Zone> {
-        // POSIX: a leading `:` introduces an implementation-defined name.
-        let tz = tz.strip_prefix(':').unwrap_or(tz).trim();
         if tz.is_empty() {
             return None;
         }
-        if is_utc_name(tz) {
-            return Some(Zone::utc());
+        // A leading `:` introduces an implementation-defined name (POSIX),
+        // and Java ignores a `posix/` prefix on Linux.
+        let tz = tz.strip_prefix(':').unwrap_or(tz);
+        let tz = match tz.strip_prefix("posix/") {
+            Some(rest) if cfg!(target_os = "linux") => rest,
+            _ => tz,
+        };
+        if let Some(zone) = java_fixed_zone(tz) {
+            return Some(zone);
         }
-        if let Some(offset) = posix_fixed_offset(tz) {
-            return Some(fixed(offset));
+        // A `GMT` ID Java cannot parse: what it falls back to is not known.
+        if !tz.starts_with("GMT+") && !tz.starts_with("GMT-") {
+            if let Some(offset) = posix_fixed_offset(tz) {
+                return Some(gmt_offset_zone(offset));
+            }
         }
         Some(Zone::Unsupported {
             name: tz.to_string(),
         })
     }
 
-    /// The zone of the system when `TZ` names none. Unix systems name it by
-    /// the link `/etc/localtime`; UTC when there is none, as glibc and the
-    /// JVM assume. Elsewhere (Windows) FerroBASIC cannot read it yet.
+    /// The zone of the system when `TZ` names none, as OpenJDK 19 reads it
+    /// (`getPlatformTimeZoneID`): on Linux the first line of
+    /// `/etc/timezone` when there is one, then on Unix the link
+    /// `/etc/localtime`; with neither, the C library's UTC, which Java
+    /// names `GMT`. Elsewhere (Windows) FerroBASIC cannot read it yet.
     pub fn from_system() -> Zone {
         #[cfg(unix)]
         {
-            match std::fs::read_link("/etc/localtime") {
-                Ok(target) => {
-                    let target = target.to_string_lossy().into_owned();
-                    let name = zone_name_of_path(&target);
-                    if is_utc_name(&name) {
-                        Zone::utc()
-                    } else {
-                        Zone::Unsupported { name }
+            let named = |name: String| java_fixed_zone(&name).unwrap_or(Zone::Unsupported { name });
+            if cfg!(target_os = "linux") {
+                if let Ok(text) = std::fs::read_to_string("/etc/timezone") {
+                    let line = text.split('\n').next().unwrap_or("");
+                    if !line.is_empty() {
+                        return named(line.to_string());
                     }
                 }
-                Err(_) if !std::path::Path::new("/etc/localtime").exists() => Zone::utc(),
-                // A copied file, not a link: its zone has no name to read.
+            }
+            match std::fs::read_link("/etc/localtime") {
+                Ok(target) => named(zone_name_of_path(&target.to_string_lossy())),
+                Err(_) if !std::path::Path::new("/etc/localtime").exists() => gmt_offset_zone(0),
+                // A copied file, not a link: Java compares it with the
+                // zoneinfo files, which FerroBASIC does not do yet.
                 Err(_) => Zone::Unknown,
             }
         }
@@ -125,23 +143,71 @@ impl Zone {
     }
 }
 
-/// The names of UTC (and its aliases with a zero offset) in the tz
-/// database and in POSIX `TZ`.
-fn is_utc_name(name: &str) -> bool {
-    let name = name.strip_prefix("Etc/").unwrap_or(name);
-    matches!(
+/// A zone with a fixed offset that Java knows by `id`, which keeps its
+/// spelling: the tz database's zero-offset zones (`UTC`, `Etc/GMT0`, …),
+/// its `Etc/GMT+3` kind (counted west, as POSIX does), and Java's custom
+/// IDs (`GMT+3`, `GMT-03:30`, counted east: `TimeZone.parseCustomTimeZone`).
+fn java_fixed_zone(id: &str) -> Option<Zone> {
+    let zone = |offset_millis| {
+        Some(Zone::Fixed {
+            id: id.to_string(),
+            offset_millis,
+        })
+    };
+    let name = id.strip_prefix("Etc/").unwrap_or(id);
+    if matches!(
         name,
-        "UTC"
-            | "UTC0"
-            | "UCT"
-            | "GMT"
-            | "GMT0"
-            | "GMT+0"
-            | "GMT-0"
-            | "Universal"
-            | "Zulu"
-            | "Greenwich"
-    )
+        "UTC" | "UCT" | "GMT" | "GMT0" | "GMT+0" | "GMT-0" | "Universal" | "Zulu" | "Greenwich"
+    ) {
+        return zone(0);
+    }
+    if id.len() > "Etc/GMT".len() && id.starts_with("Etc/GMT") {
+        let (sign, hours) = id["Etc/GMT".len()..].split_at(1);
+        let hours: i64 = (!hours.starts_with('0'))
+            .then(|| hours.parse().ok())
+            .flatten()?;
+        return match sign {
+            "+" if (1..=12).contains(&hours) => zone(-hours * 3_600_000),
+            "-" if (1..=14).contains(&hours) => zone(hours * 3_600_000),
+            _ => None,
+        };
+    }
+    java_custom_offset(id).and_then(zone)
+}
+
+/// `TimeZone.parseCustomTimeZone`: `GMT`, a sign, then `h`, `hh`, `hhmm`,
+/// `h:mm`, `hh:mm` or `hh:mm:ss`, hours at most 23 and minutes and seconds
+/// at most 59; the offset east of UTC, in milliseconds.
+fn java_custom_offset(id: &str) -> Option<i64> {
+    let rest = id.strip_prefix("GMT")?;
+    if rest.len() < 2 {
+        return None;
+    }
+    let (sign, digits) = rest.split_at(1);
+    let negative = match sign {
+        "-" => true,
+        "+" => false,
+        _ => return None,
+    };
+    let parts: Vec<&str> = digits.split(':').collect();
+    if parts.iter().any(|p| !p.bytes().all(|b| b.is_ascii_digit())) {
+        return None;
+    }
+    let number = |p: &str| p.parse::<i64>().ok();
+    let (hours, minutes, seconds) = match parts.as_slice() {
+        [hm] if (1..=2).contains(&hm.len()) => (number(hm)?, 0, 0),
+        [hm] if (3..=4).contains(&hm.len()) => (number(hm)? / 100, number(hm)? % 100, 0),
+        [h, m] if (1..=2).contains(&h.len()) && m.len() == 2 => (number(h)?, number(m)?, 0),
+        [h, m, s] if (1..=2).contains(&h.len()) && m.len() == 2 && s.len() == 2 => {
+            (number(h)?, number(m)?, number(s)?)
+        }
+        _ => return None,
+    };
+    if hours > 23 || minutes > 59 || seconds > 59 {
+        return None;
+    }
+    let millis = (hours * 3_600 + minutes * 60 + seconds) * 1_000;
+    Some(if negative { -millis } else { millis })
 }
 
 #[cfg(unix)]
@@ -200,24 +266,35 @@ fn posix_fixed_offset(tz: &str) -> Option<i64> {
     Some(-sign * millis)
 }
 
-/// A fixed zone, with the ID Java gives a custom zone (`GMT+03:00`).
-fn fixed(offset_millis: i64) -> Zone {
-    if offset_millis == 0 {
-        return Zone::utc();
+/// The zone Java falls back to for a zone it does not know by name
+/// (`getGMTOffsetID`): the C library's offset in whole minutes, as
+/// `GMT+03:00`, or `GMT` for no offset.
+fn gmt_offset_zone(offset_millis: i64) -> Zone {
+    let minutes = offset_millis / 60_000;
+    if minutes == 0 {
+        return Zone::Fixed {
+            id: "GMT".into(),
+            offset_millis: 0,
+        };
     }
-    let sign = if offset_millis < 0 { '-' } else { '+' };
-    let minutes = offset_millis.abs() / 60_000;
+    let sign = if minutes < 0 { '-' } else { '+' };
     Zone::Fixed {
-        id: format!("GMT{sign}{:02}:{:02}", minutes / 60, minutes % 60),
-        offset_millis,
+        id: format!(
+            "GMT{sign}{:02}:{:02}",
+            minutes.abs() / 60,
+            minutes.abs() % 60
+        ),
+        offset_millis: minutes * 60_000,
     }
 }
 
 /// The machine a program runs on, as the program sees it.
 #[derive(Debug, Clone)]
 pub struct Host {
-    /// The process environment, in its order.
-    env: Vec<(String, String)>,
+    /// The process environment, in its order, as Java holds it: UTF-16
+    /// names and values (on Windows the system's own wide strings, a lone
+    /// surrogate included; on Unix the bytes decoded as UTF-8).
+    env: Vec<(Vec<u16>, Vec<u16>)>,
     /// The default time zone.
     pub zone: Zone,
     /// The default locale's language and country (`en`, `US`).
@@ -228,58 +305,62 @@ pub struct Host {
 impl Host {
     /// The process's own environment, zone and locale.
     pub fn from_process() -> Host {
-        let env = std::env::vars_os()
-            .map(|(k, v)| {
-                (
-                    k.to_string_lossy().into_owned(),
-                    v.to_string_lossy().into_owned(),
-                )
-            })
-            .collect();
-        Host::from_env(env)
+        Host::from_utf16_env(process_env())
     }
 
     /// The reference settings of the recordings (owner decision OD5): the
     /// process's environment with [`REFERENCE_ENV`] set and
-    /// [`REFERENCE_UNSET`] removed, so UTC and `en-US`.
+    /// [`REFERENCE_UNSET`] removed, so UTC and `en-US`. A name is removed
+    /// whatever its spelling [`Host::env_var`] would find it by.
     pub fn reference() -> Host {
-        let mut env: Vec<(String, String)> = std::env::vars_os()
-            .map(|(k, v)| {
-                (
-                    k.to_string_lossy().into_owned(),
-                    v.to_string_lossy().into_owned(),
-                )
-            })
-            .collect();
-        let overridden = |k: &str| {
-            REFERENCE_UNSET.iter().any(|u| u.eq_ignore_ascii_case(k))
-                || REFERENCE_ENV.iter().any(|(r, _)| r.eq_ignore_ascii_case(k))
-        };
-        env.retain(|(k, _)| !overridden(k));
+        Host::reference_from(process_env())
+    }
+
+    /// [`Host::reference`] over the environment `env`.
+    fn reference_from(mut env: Vec<(Vec<u16>, Vec<u16>)>) -> Host {
+        env.retain(|(k, _)| !is_reference_name(k));
         env.extend(
             REFERENCE_ENV
                 .iter()
-                .map(|&(k, v)| (k.to_string(), v.to_string())),
+                .map(|&(k, v)| (k.encode_utf16().collect(), v.encode_utf16().collect())),
         );
-        Host::from_env(env)
+        Host::from_utf16_env(env)
     }
 
     /// A host with this environment, its zone (`TZ`) and its locale
     /// (`LC_ALL`, `LC_MESSAGES`, `LANG`) read from it.
     pub fn from_env(env: Vec<(String, String)>) -> Host {
-        let exact = |name: &str| {
+        Host::from_utf16_env(
+            env.into_iter()
+                .map(|(k, v)| (k.encode_utf16().collect(), v.encode_utf16().collect()))
+                .collect(),
+        )
+    }
+
+    /// [`Host::from_env`] with UTF-16 names and values. The settings are
+    /// looked up as the host's C library and JVM look them up: ignoring
+    /// case on Windows, exactly on Unix.
+    pub fn from_utf16_env(env: Vec<(Vec<u16>, Vec<u16>)>) -> Host {
+        let setting = |name: &str| {
+            let name: Vec<u16> = name.encode_utf16().collect();
             env.iter()
-                .find(|(k, _)| k == name)
-                .map(|(_, v)| v.as_str())
+                .find(|(k, _)| {
+                    if cfg!(windows) {
+                        eq_ignore_case(k, &name)
+                    } else {
+                        *k == name
+                    }
+                })
+                .map(|(_, v)| String::from_utf16_lossy(v))
                 .filter(|v| !v.is_empty())
         };
-        let zone = exact("TZ")
-            .and_then(Zone::from_tz)
+        let zone = setting("TZ")
+            .and_then(|tz| Zone::from_tz(&tz))
             .unwrap_or_else(Zone::from_system);
-        let locale = exact("LC_ALL")
-            .or_else(|| exact("LC_MESSAGES"))
-            .or_else(|| exact("LANG"));
-        let (language, country) = posix_locale(locale.unwrap_or("C"));
+        let locale = setting("LC_ALL")
+            .or_else(|| setting("LC_MESSAGES"))
+            .or_else(|| setting("LANG"));
+        let (language, country) = posix_locale(locale.as_deref().unwrap_or("C"));
         Host {
             env,
             zone,
@@ -291,13 +372,13 @@ impl Host {
     /// `System.getenv(Name)`. Names match whatever their case, as on
     /// Windows, where the recordings are made, on every host (owner
     /// decision, recording run 25): an exact match first, then the first
-    /// name equal ignoring case. The name is UTF-16, as Java's.
-    pub fn env_var(&self, name: &[u16]) -> Option<&str> {
+    /// name equal ignoring case.
+    pub fn env_var(&self, name: &[u16]) -> Option<&[u16]> {
         self.env
             .iter()
-            .find(|(k, _)| k.encode_utf16().eq(name.iter().copied()))
+            .find(|(k, _)| k == name)
             .or_else(|| self.env.iter().find(|(k, _)| eq_ignore_case(k, name)))
-            .map(|(_, v)| v.as_str())
+            .map(|(_, v)| v.as_slice())
     }
 
     /// The system properties the JVM starts with that FerroBASIC knows,
@@ -325,11 +406,45 @@ impl Host {
     }
 }
 
+/// The process environment in UTF-16: on Windows the system's wide
+/// strings, unchanged; on Unix the bytes decoded as UTF-8, as Java decodes
+/// them with `sun.jnu.encoding`, an invalid sequence becoming U+FFFD.
+fn process_env() -> Vec<(Vec<u16>, Vec<u16>)> {
+    std::env::vars_os()
+        .map(|(k, v)| (os_utf16(&k), os_utf16(&v)))
+        .collect()
+}
+
+/// An environment name or value in UTF-16, as [`process_env`] reads it.
+pub fn os_utf16(s: &std::ffi::OsStr) -> Vec<u16> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        s.encode_wide().collect()
+    }
+    #[cfg(not(windows))]
+    {
+        s.to_string_lossy().encode_utf16().collect()
+    }
+}
+
+/// Whether a reference run sets or removes the variable `name`
+/// ([`REFERENCE_ENV`], [`REFERENCE_UNSET`]), compared as
+/// [`Host::env_var`] compares names, so that no spelling of it that a
+/// program could find survives.
+pub fn is_reference_name(name: &[u16]) -> bool {
+    REFERENCE_ENV
+        .iter()
+        .map(|(k, _)| *k)
+        .chain(REFERENCE_UNSET.iter().copied())
+        .any(|r| eq_ignore_case(name, &r.encode_utf16().collect::<Vec<u16>>()))
+}
+
 /// Java's `ProcessEnvironment` on Windows compares names one UTF-16 code
 /// unit at a time, each upper-cased alone by `Character.toUpperCase(char)`:
-/// a unit maps to one unit, so `ß` stays `ß` and differs from `SS`, and a
-/// surrogate stays as it is.
-fn eq_ignore_case(a: &str, b: &[u16]) -> bool {
+/// a unit maps to one unit, so `ß` stays `ß` and differs from `SS`, while
+/// `ſ` (U+017F) is `S`; a surrogate stays as it is.
+fn eq_ignore_case(a: &[u16], b: &[u16]) -> bool {
     fn upper(unit: u16) -> u32 {
         if (0xD800..0xE000).contains(&unit) {
             return u32::from(unit);
@@ -340,7 +455,10 @@ fn eq_ignore_case(a: &str, b: &[u16]) -> bool {
             _ => u32::from(unit),
         }
     }
-    a.encode_utf16().map(upper).eq(b.iter().map(|&u| upper(u)))
+    a.len() == b.len()
+        && a.iter()
+            .zip(b)
+            .all(|(&x, &y)| x == y || upper(x) == upper(y))
 }
 
 /// The language and country of a POSIX locale name
@@ -468,23 +586,54 @@ mod tests {
         )
     }
 
+    /// `(TZ, user.timezone, offset in hours)`, as OpenJDK 21 (whose zone
+    /// lookup is JDK 19's) answers on Linux.
+    const JAVA_ZONES: &[(&str, &str, f64)] = &[
+        ("UTC", "UTC", 0.0),
+        (":UTC", "UTC", 0.0),
+        ("GMT", "GMT", 0.0),
+        ("Etc/UTC", "Etc/UTC", 0.0),
+        (":Etc/UTC", "Etc/UTC", 0.0),
+        ("Etc/GMT", "Etc/GMT", 0.0),
+        ("UCT", "UCT", 0.0),
+        ("Zulu", "Zulu", 0.0),
+        ("Universal", "Universal", 0.0),
+        ("Greenwich", "Greenwich", 0.0),
+        ("GMT0", "GMT0", 0.0),
+        ("GMT+0", "GMT+0", 0.0),
+        ("GMT-0", "GMT-0", 0.0),
+        ("Etc/GMT+0", "Etc/GMT+0", 0.0),
+        ("GMT+00:00", "GMT+00:00", 0.0),
+        ("UTC0", "GMT", 0.0),
+        ("GMT+03:00", "GMT+03:00", 3.0),
+        ("GMT-3", "GMT-3", -3.0),
+        ("GMT+0300", "GMT+0300", 3.0),
+        ("GMT+3:30", "GMT+3:30", 3.5),
+        ("GMT+3", "GMT+3", 3.0),
+        ("Etc/GMT+3", "Etc/GMT+3", -3.0),
+        ("Etc/GMT-14", "Etc/GMT-14", 14.0),
+        ("Etc/GMT+12", "Etc/GMT+12", -12.0),
+        ("UTC-3", "GMT+03:00", 3.0),
+        ("<+03>-3", "GMT+03:00", 3.0),
+        ("EST5", "GMT-05:00", -5.0),
+        ("UTC-1:30", "GMT+01:30", 1.5),
+    ];
+
     #[test]
-    fn tz_names_utc_and_fixed_offsets() {
-        assert_eq!(Zone::from_tz("UTC"), Some(Zone::utc()));
-        assert_eq!(Zone::from_tz(":Etc/UTC"), Some(Zone::utc()));
-        assert_eq!(Zone::from_tz("GMT0"), Some(Zone::utc()));
+    fn tz_names_as_java_reads_them() {
+        for &(tz, id, hours) in JAVA_ZONES {
+            let zone = Zone::from_tz(tz).unwrap();
+            assert_eq!(
+                zone,
+                Zone::Fixed {
+                    id: id.into(),
+                    offset_millis: (hours * 3_600_000.0) as i64
+                },
+                "{tz}"
+            );
+            assert_eq!(zone.refusal(), None);
+        }
         assert_eq!(Zone::from_tz(""), None);
-        let east = Zone::from_tz("UTC-3").unwrap();
-        assert_eq!(
-            east,
-            Zone::Fixed {
-                id: "GMT+03:00".into(),
-                offset_millis: 3 * 3_600_000
-            }
-        );
-        let west = Zone::from_tz("<-0530>5:30").unwrap();
-        assert_eq!(west.id(), Some("GMT-05:30"));
-        assert_eq!(west.refusal(), None);
         let rome = Zone::from_tz("Europe/Rome").unwrap();
         assert!(rome.refusal().unwrap().contains("L1L9"));
         assert!(Zone::Unknown.refusal().unwrap().contains("L1L9"));
@@ -494,11 +643,21 @@ mod tests {
                 name: "Europe/Rome".into()
             })
         );
-        // A DST rule makes it a real zone.
-        assert!(matches!(
-            Zone::from_tz("CET-1CEST,M3.5.0,M10.5.0/3"),
-            Some(Zone::Unsupported { .. })
-        ));
+        // A DST rule makes it a real zone; a `GMT` ID Java cannot parse,
+        // and an `Etc/GMT` one the tz database lacks, are not known.
+        for tz in [
+            "CET-1CEST,M3.5.0,M10.5.0/3",
+            "GMT+24:00",
+            "GMT+3:5",
+            "Etc/GMT+13",
+            "Etc/GMT-15",
+            "Etc/GMT+03",
+        ] {
+            assert!(
+                matches!(Zone::from_tz(tz), Some(Zone::Unsupported { .. })),
+                "{tz}"
+            );
+        }
     }
 
     #[test]
@@ -515,12 +674,16 @@ mod tests {
         s.encode_utf16().collect()
     }
 
+    fn var(h: &Host, name: &[u16]) -> Option<String> {
+        h.env_var(name).map(String::from_utf16_lossy)
+    }
+
     #[test]
     fn environment_names_match_whatever_their_case() {
         let h = host(&[("Ferro_Test_Env", "a"), ("FERRO_TEST_ENV", "b")]);
-        assert_eq!(h.env_var(&utf16("FERRO_TEST_ENV")), Some("b"));
-        assert_eq!(h.env_var(&utf16("ferro_test_env")), Some("a"));
-        assert_eq!(h.env_var(&utf16("FERRO_TEST_UNSET")), None);
+        assert_eq!(var(&h, &utf16("FERRO_TEST_ENV")).as_deref(), Some("b"));
+        assert_eq!(var(&h, &utf16("ferro_test_env")).as_deref(), Some("a"));
+        assert_eq!(var(&h, &utf16("FERRO_TEST_UNSET")).as_deref(), None);
     }
 
     #[test]
@@ -528,9 +691,9 @@ mod tests {
         // `Character.toUpperCase(char)` leaves `ß` alone, so `APP_SS` is
         // another name; `é` and `É` are one.
         let h = host(&[("APP_ß", "sharp"), ("café", "accent")]);
-        assert_eq!(h.env_var(&utf16("APP_SS")), None);
-        assert_eq!(h.env_var(&utf16("app_ß")), Some("sharp"));
-        assert_eq!(h.env_var(&utf16("CAFÉ")), Some("accent"));
+        assert_eq!(var(&h, &utf16("APP_SS")).as_deref(), None);
+        assert_eq!(var(&h, &utf16("app_ß")).as_deref(), Some("sharp"));
+        assert_eq!(var(&h, &utf16("CAFÉ")).as_deref(), Some("accent"));
         // A lone surrogate is a unit of its own, equal only to itself.
         let lone = [0x41, 0xD83D];
         assert_eq!(h.env_var(&lone), None);
@@ -539,7 +702,11 @@ mod tests {
     #[test]
     fn posix_offsets_keep_minutes_and_seconds_below_60() {
         assert_eq!(Zone::from_tz("UTC-1:30").unwrap().id(), Some("GMT+01:30"));
-        assert_eq!(Zone::from_tz("UTC-1:59:59").unwrap().refusal(), None);
+        // Java keeps whole minutes of the C library's offset.
+        assert_eq!(
+            Zone::from_tz("UTC-1:59:59").unwrap().id(),
+            Some("GMT+01:59")
+        );
         for tz in ["UTC-1:99", "UTC-1:60", "UTC-1:00:60", "UTC-25"] {
             assert!(
                 matches!(Zone::from_tz(tz), Some(Zone::Unsupported { .. })),
@@ -588,5 +755,63 @@ mod tests {
                 .iter()
                 .any(|k| k.ends_with(".format") || k.ends_with(".display"))
         );
+    }
+
+    #[test]
+    fn reference_host_is_utc_en_us() {
+        let h = Host::reference();
+        assert_eq!(h.zone, Zone::utc());
+        assert_eq!((h.language.as_str(), h.country.as_str()), ("en", "US"));
+        assert_eq!(var(&h, &utf16("FERRO_TEST_ENV")).as_deref(), Some("b4x"));
+        assert_eq!(var(&h, &utf16("FERRO_TEST_UNSET")), None);
+    }
+
+    fn env(pairs: &[(&str, &str)]) -> Vec<(Vec<u16>, Vec<u16>)> {
+        pairs.iter().map(|&(k, v)| (utf16(k), utf16(v))).collect()
+    }
+
+    /// A reference run removes every spelling of its names that a program
+    /// could find: `FERRO_TEſT_UNSET` (U+017F) upper-cases to the name.
+    #[test]
+    fn reference_settings_replace_every_spelling() {
+        let h = Host::reference_from(env(&[
+            ("FERRO_TEſT_UNSET", "inherited"),
+            ("ferro_test_env", "inherited"),
+            ("tz", "Europe/Rome"),
+            ("OTHER", "kept"),
+        ]));
+        assert_eq!(var(&h, &utf16("FERRO_TEST_UNSET")), None);
+        assert_eq!(var(&h, &utf16("FERRO_TEST_ENV")).as_deref(), Some("b4x"));
+        assert_eq!(var(&h, &utf16("OTHER")).as_deref(), Some("kept"));
+        assert_eq!(h.zone, Zone::utc());
+        assert!(is_reference_name(&utf16("Ferro_Test_Unset")));
+        assert!(!is_reference_name(&utf16("FERRO_TEST_UNSETX")));
+    }
+
+    /// Names and values keep every UTF-16 unit, a lone surrogate included,
+    /// as Windows and Java's `ProcessEnvironment` do.
+    #[test]
+    fn environment_strings_stay_utf16() {
+        let lone = vec![0x41, 0xDC00];
+        let replaced = utf16("A\u{FFFD}");
+        let h = Host::from_utf16_env(vec![
+            (lone.clone(), lone.clone()),
+            (replaced.clone(), utf16("other")),
+        ]);
+        assert_eq!(h.env_var(&lone), Some(lone.as_slice()));
+        assert_eq!(var(&h, &replaced).as_deref(), Some("other"));
+    }
+
+    /// On Windows the settings are looked up ignoring case, as the system
+    /// looks names up; on Unix exactly.
+    #[test]
+    fn settings_follow_the_hosts_name_lookup() {
+        let h = host(&[("tz", "UTC-3"), ("lang", "it_IT.UTF-8")]);
+        if cfg!(windows) {
+            assert_eq!(h.zone.id(), Some("GMT+03:00"));
+            assert_eq!(h.language, "it");
+        } else {
+            assert_eq!(h.language, "en");
+        }
     }
 }

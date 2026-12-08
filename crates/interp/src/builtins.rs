@@ -425,7 +425,7 @@ impl Machine<'_, '_> {
             },
             // `System.getenv(Key)`, the default only for a missing name.
             GetEnvironmentVariable => match self.host.env_var(str_arg(a(0)?)?) {
-                Some(value) => Ok(Value::str(value)),
+                Some(value) => Ok(text(value.to_vec())),
                 None => Ok(a(1)?.clone()),
             },
             GetSystemProperty => {

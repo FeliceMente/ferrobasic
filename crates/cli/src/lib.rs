@@ -232,16 +232,12 @@ pub use ferro_interp::Host;
 /// `en-US`, `FERRO_TEST_ENV=b4x` and no `FERRO_TEST_UNSET`. Names are
 /// removed whatever their case, as the program matches them so.
 pub fn use_reference_settings(command: &mut std::process::Command) -> &mut std::process::Command {
-    use ferro_interp::host::{REFERENCE_ENV, REFERENCE_UNSET};
-    let names = REFERENCE_ENV
-        .iter()
-        .map(|(k, _)| *k)
-        .chain(REFERENCE_UNSET.iter().copied());
-    let names: Vec<&str> = names.collect();
+    use ferro_interp::host::{REFERENCE_ENV, REFERENCE_UNSET, is_reference_name, os_utf16};
+    // Every spelling of these names the program could find, as the
+    // interpreter's reference host removes them.
     for (key, _) in std::env::vars_os() {
-        let key = key.to_string_lossy();
-        if names.iter().any(|n| n.eq_ignore_ascii_case(&key)) {
-            command.env_remove(key.as_ref());
+        if is_reference_name(&os_utf16(&key)) {
+            command.env_remove(&key);
         }
     }
     for name in REFERENCE_UNSET {

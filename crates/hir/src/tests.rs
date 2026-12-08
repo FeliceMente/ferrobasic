@@ -2512,3 +2512,23 @@ fn process_environment_members() {
     let d = errors(&program("Log(GetSystemProperty())"));
     assert!(has(&d, "expects 2 argument(s) but 0"), "{d:?}");
 }
+
+/// A user Sub with a built-in's name has its own parameters: none of them
+/// is optional, whatever the built-in's, and checking never panics.
+#[test]
+fn user_subs_named_like_builtins_have_no_optional_parameters() {
+    for (params, given) in [
+        ("A As String, MyArg As String", "\"a\""),
+        ("A As Int, B As Int, C As Int, D As Int", "1"),
+        ("A As Int, B As Int, C As Int, D As Int", "1, 2, 3"),
+    ] {
+        let source = format!(
+            "Sub Process_Globals\nEnd Sub\nSub AppStart (Args() As String)\n    \
+             Log(GetSystemProperty({given}))\nEnd Sub\nSub GetSystemProperty ({params}) As String\n    \
+             Return \"\"\nEnd Sub\n"
+        );
+        let d = errors(&source);
+        assert!(has(&d, "expects"), "{params}: {d:?}");
+        assert!(!has(&d, "optional"), "{params}: {d:?}");
+    }
+}
