@@ -52,7 +52,7 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   (task F of #146). `BytesToString` decodes UTF-8, US-ASCII and
   ISO-8859-1 as OpenJDK 19's `String` does, malformed input becoming
   U+FFFD; an unknown charset name raises `UnsupportedEncodingException`,
-  and a legal name of another charset stops the program. Leaving out its
+  and the name of another OpenJDK 19 charset stops the program. Leaving out its
   optional arguments is refused with a diagnostic that says so.
 
 ### Known deviations

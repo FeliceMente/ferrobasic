@@ -23,8 +23,27 @@ Log(BytesToString(B, 1, 0, "UTF-8") & "|")"#,
     assert_eq!(out, "aé€\né\naé€\n|\n");
 }
 
+/// A legal name no JDK charset has raises a catchable
+/// `UnsupportedEncodingException`, as in Java.
 #[test]
-fn unknown_charsets_stop() {
+fn unknown_charset_names_can_be_caught() {
+    let out = output(
+        r#"Dim B() As Byte = Array As Byte(65)
+Try
+    Log(BytesToString(B, 0, 1, "X-NO-SUCH-CHARSET"))
+Catch
+    Log(LastException.Message)
+End Try"#,
+    );
+    assert_eq!(
+        out,
+        "java.io.UnsupportedEncodingException: X-NO-SUCH-CHARSET\n"
+    );
+}
+
+/// A charset of the JDK that FerroBASIC does not decode stops the program.
+#[test]
+fn jdk_charsets_not_decoded_yet_stop() {
     let (stdout, outcome) = run(&app_start(
         r#"Dim B() As Byte = Array As Byte(65)
 Try
@@ -132,4 +151,55 @@ End Try"#,
         out,
         "java.lang.RuntimeException: Object should first be initialized (List).\n"
     );
+}
+
+/// With an explicit length, `String` looks the charset up before it reads
+/// the array's length; with -1, jCore reads `Data.length` first.
+#[test]
+fn a_null_array_meets_the_charset_lookup_first() {
+    let out = output(
+        r#"Dim Nothing() As Byte
+Dim O As Object = Null
+Nothing = O
+Try
+    Log(BytesToString(Nothing, 0, 1, "bad name!"))
+Catch
+    Log(LastException.Message)
+End Try
+Try
+    Log(BytesToString(Nothing, 0, -1, "bad name!"))
+Catch
+    Log(LastException.Message)
+End Try
+Try
+    Log(CharsToString(Null, 0, 1))
+Catch
+    Log(LastException.Message)
+End Try"#,
+    );
+    assert_eq!(
+        out,
+        "java.io.UnsupportedEncodingException: bad name!\n\
+         java.lang.NullPointerException\n\
+         java.lang.NullPointerException\n"
+    );
+}
+
+/// Only the slice read is copied: a one-byte read of a large array, many
+/// times over, stays cheap.
+#[test]
+fn a_slice_of_a_large_array() {
+    let out = output(
+        r#"Dim B(4000000) As Byte
+Dim C(4000000) As Char
+B(3999999) = 66
+C(3999999) = "c"
+Dim S As String
+For i = 1 To 2000
+    S = BytesToString(B, 3999999, 1, "UTF-8") & CharsToString(C, 3999999, 1)
+Next
+Log(S)
+Log(BytesToString(B, 4000000, 0, "UTF-8") & "|")"#,
+    );
+    assert_eq!(out, "Bc\n|\n");
 }

@@ -37,11 +37,31 @@ fn bool_arg(v: &Value) -> Result<bool, Exc> {
     }
 }
 
-/// The items of an array argument; a null array raises
-/// `NullPointerException`, as its `length` does.
-fn array_items(v: &Value) -> Result<Vec<Value>, Exc> {
+/// The elements `range` of an array argument, mapped by `item`, after
+/// `check(length)` gives the range; a null array raises
+/// `NullPointerException`, as its `length` does. Only the slice is copied.
+fn array_slice<T>(
+    v: &Value,
+    check: impl FnOnce(usize) -> Result<std::ops::Range<usize>, Exc>,
+    item: impl Fn(&Value) -> T,
+) -> Result<Vec<T>, Exc> {
+    let items = match v {
+        Value::Array(a) => a.items.borrow(),
+        Value::Null => return Err(Exc::bare(NULL_POINTER)),
+        _ => return Err(Exc::internal("expected an array")),
+    };
+    let range = check(items.len())?;
+    let mut out = Vec::new();
+    try_grow(&mut out, range.len())?;
+    out.extend(items[range].iter().map(item));
+    Ok(out)
+}
+
+/// The length of an array argument; a null array raises
+/// `NullPointerException`.
+fn array_len(v: &Value) -> Result<usize, Exc> {
     match v {
-        Value::Array(a) => Ok(a.items.borrow().clone()),
+        Value::Array(a) => Ok(a.items.borrow().len()),
         Value::Null => Err(Exc::bare(NULL_POINTER)),
         _ => Err(Exc::internal("expected an array")),
     }
@@ -475,35 +495,40 @@ impl Machine<'_, '_> {
             // offset (recorded: `level1/bytes_length_rest`); the charset is
             // looked up before the bounds are checked.
             BytesToString => {
-                let data = array_items(a(0)?)?;
                 let (offset, length) = (n(1)?, n(2)?);
+                // jCore reads `Data.length` only for the -1 sentinel; then
+                // `String` looks the charset up before the array's length.
                 let length = if length == -1 {
-                    data.len() as i32
+                    array_len(a(0)?)? as i32
                 } else {
                     length
                 };
                 let charset = charsets::lookup(&to_rust(str_arg(a(3)?)?))?;
-                let range = check_from_index_size(offset, length, data.len())?;
-                let bytes: Vec<i8> = data[range]
-                    .iter()
-                    .map(|v| match v {
+                let bytes = array_slice(
+                    a(0)?,
+                    |len| check_from_index_size(offset, length, len),
+                    |v| match v {
                         Value::Byte(b) => *b,
                         _ => 0,
-                    })
-                    .collect();
-                Ok(text(charsets::decode(charset, &bytes)))
+                    },
+                )?;
+                Ok(text(charsets::decode(charset, &bytes)?))
             }
             // `new String(Chars, StartOffset, Length)`: UTF-16 units copied.
             CharsToString => {
-                let data = array_items(a(0)?)?;
-                let range = check_from_index_size(n(1)?, n(2)?, data.len())?;
-                let mut out = Vec::new();
-                try_grow_text(&mut out, range.len())?;
-                out.extend(data[range].iter().map(|v| match v {
-                    Value::Char(c) => *c,
-                    _ => 0,
-                }));
-                Ok(text(out))
+                let (offset, count) = (n(1)?, n(2)?);
+                let chars = array_slice(
+                    a(0)?,
+                    |len| check_from_index_size(offset, count, len),
+                    |v| match v {
+                        Value::Char(c) => *c,
+                        _ => 0,
+                    },
+                )?;
+                if chars.len() > MAX_STRING {
+                    return Err(out_of_memory().into());
+                }
+                Ok(text(chars))
             }
             Initialized => Ok(Value::Bool(!not_initialized(a(0)?))),
             NotInitialized => Ok(Value::Bool(not_initialized(a(0)?))),

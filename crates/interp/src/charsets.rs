@@ -1,15 +1,21 @@
 //! Java's charsets for `BytesToString`: `Charset.forName` and the decoding
-//! `new String(byte[], int, int, String)` does, as in OpenJDK 19
-//! (`java/lang/String.java` at `jdk-19.0.2+7`, the recording machine's
-//! JDK). Part of the B4J profile, like `number.rs`.
+//! `new String(byte[], int, int, String)` does, as OpenJDK 19 behaves
+//! (`jdk-19.0.2+7`, the recording machine's JDK). Part of the B4J profile,
+//! like `number.rs`.
 //!
 //! Only the three charsets `String` decodes itself are known: UTF-8,
 //! US-ASCII and ISO-8859-1, under their JDK names and aliases
-//! (`make/data/charsetmapping/charsets`). Another legal name may be a
-//! charset of the JDK that FerroBASIC does not have yet: it is refused at
-//! run time rather than decoded differently.
+//! (`make/data/charsetmapping/charsets`). Another charset of the JDK
+//! (`charset_names.txt`) is refused at run time rather than decoded
+//! differently; any other legal name is unknown to Java too.
+//!
+//! The UTF-8 decoder is FerroBASIC's own, written from the Unicode
+//! standard's well-formed sequences (Table 3-7) and its practice of one
+//! U+FFFD per maximal subpart, with the one difference Java shows: it
+//! takes `ED A0`–`ED BF` as the start of a sequence, and replaces the
+//! surrogate the three bytes encode with one U+FFFD.
 
-use crate::value::{Exc, NOT_SUPPORTED, UNSUPPORTED_ENCODING};
+use crate::value::{Exc, NOT_SUPPORTED, UNSUPPORTED_ENCODING, try_grow_text};
 
 /// A charset `String` decodes itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,9 +61,16 @@ const ISO_8859_1: &[&str] = &[
 ];
 
 /// `String.lookupCharset`: `Charset.forName`, whose names and aliases
-/// match whatever their case; an illegal or unknown name raises
-/// `UnsupportedEncodingException` with the name as its message.
+/// match whatever their case; an illegal name, or one no charset of the
+/// JDK has, raises `UnsupportedEncodingException` with the name as its
+/// message.
 pub fn lookup(name: &str) -> Result<Charset, Exc> {
+    let in_jdk = || {
+        include_str!("charset_names.txt")
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+            .any(|n| n.eq_ignore_ascii_case(name))
+    };
     let is = |names: &[&str]| names.iter().any(|n| n.eq_ignore_ascii_case(name));
     if is(UTF_8) {
         Ok(Charset::Utf8)
@@ -65,7 +78,7 @@ pub fn lookup(name: &str) -> Result<Charset, Exc> {
         Ok(Charset::UsAscii)
     } else if is(ISO_8859_1) {
         Ok(Charset::Latin1)
-    } else if !is_legal_name(name) {
+    } else if !is_legal_name(name) || !in_jdk() {
         Err(Exc::new(UNSUPPORTED_ENCODING, name))
     } else {
         Err(Exc::new(
@@ -90,159 +103,80 @@ const REPL: u16 = 0xfffd;
 
 /// Decodes `bytes` as `new String(bytes, …, charset)` does: malformed
 /// input becomes U+FFFD (recorded: `level1/bytes_invalid_sequences`).
-pub fn decode(charset: Charset, bytes: &[i8]) -> Vec<u16> {
+pub fn decode(charset: Charset, bytes: &[i8]) -> Result<Vec<u16>, Exc> {
+    let mut out = Vec::new();
+    try_grow_text(&mut out, bytes.len())?;
     match charset {
-        Charset::Latin1 => bytes.iter().map(|&b| b as u8 as u16).collect(),
-        Charset::UsAscii => bytes
-            .iter()
-            .map(|&b| if b >= 0 { b as u16 } else { REPL })
-            .collect(),
-        Charset::Utf8 => decode_utf8(bytes),
+        Charset::Latin1 => out.extend(bytes.iter().map(|&b| b as u8 as u16)),
+        Charset::UsAscii => out.extend(bytes.iter().map(|&b| match b {
+            0.. => b as u16,
+            _ => REPL,
+        })),
+        // UTF-8 never gives more UTF-16 units than bytes.
+        Charset::Utf8 => decode_utf8(bytes, &mut out),
     }
+    Ok(out)
 }
 
-fn is_not_continuation(b: i32) -> bool {
-    (b & 0xc0) != 0x80
+/// What a byte starts in UTF-8: how many continuation bytes follow it,
+/// the range the first of them must fall in, and the payload bits of the
+/// lead byte (Unicode Table 3-7). `None` for a byte that starts nothing.
+/// `ED` accepts `A0`–`BF` as well, as Java does.
+fn lead(b: u8) -> Option<(usize, std::ops::RangeInclusive<u8>, u32)> {
+    let any = 0x80..=0xbf;
+    Some(match b {
+        0xc2..=0xdf => (1, any, u32::from(b & 0x1f)),
+        0xe0 => (2, 0xa0..=0xbf, 0),
+        0xe1..=0xef => (2, any, u32::from(b & 0x0f)),
+        0xf0 => (3, 0x90..=0xbf, 0),
+        0xf1..=0xf3 => (3, any, u32::from(b & 0x07)),
+        0xf4 => (3, 0x80..=0x8f, u32::from(b & 0x07)),
+        _ => return None,
+    })
 }
 
-fn is_malformed3(b1: i32, b2: i32, b3: i32) -> bool {
-    (b1 == 0xe0u8 as i8 as i32 && (b2 & 0xe0) == 0x80) || (b2 & 0xc0) != 0x80 || (b3 & 0xc0) != 0x80
-}
-
-fn is_malformed3_2(b1: i32, b2: i32) -> bool {
-    (b1 == 0xe0u8 as i8 as i32 && (b2 & 0xe0) == 0x80) || (b2 & 0xc0) != 0x80
-}
-
-fn is_malformed4(b2: i32, b3: i32, b4: i32) -> bool {
-    (b2 & 0xc0) != 0x80 || (b3 & 0xc0) != 0x80 || (b4 & 0xc0) != 0x80
-}
-
-/// `b1` and `b2` unsigned.
-fn is_malformed4_2(b1: i32, b2: i32) -> bool {
-    (b1 == 0xf0 && !(0x90..=0xbf).contains(&b2))
-        || (b1 == 0xf4 && (b2 & 0xf0) != 0x80)
-        || (b2 & 0xc0) != 0x80
-}
-
-fn is_malformed4_3(b3: i32) -> bool {
-    (b3 & 0xc0) != 0x80
-}
-
-/// The bytes a malformed 3-byte sequence at `sp` takes.
-fn malformed3(src: &[i8], sp: usize) -> usize {
-    let b1 = src[sp] as i32;
-    let b2 = src[sp + 1] as i32;
-    if (b1 == 0xe0u8 as i8 as i32 && (b2 & 0xe0) == 0x80) || is_not_continuation(b2) {
-        1
-    } else {
-        2
-    }
-}
-
-/// The bytes a malformed 4-byte sequence at `sp` takes.
-fn malformed4(src: &[i8], sp: usize) -> usize {
-    let b1 = src[sp] as u8 as i32;
-    let b2 = src[sp + 1] as u8 as i32;
-    if b1 > 0xf4
-        || (b1 == 0xf0 && !(0x90..=0xbf).contains(&b2))
-        || (b1 == 0xf4 && (b2 & 0xf0) != 0x80)
-        || is_not_continuation(b2)
-    {
-        return 1;
-    }
-    if is_not_continuation(src[sp + 2] as i32) {
-        return 2;
-    }
-    3
-}
-
-/// `String.decodeUTF8_UTF16` with replacement, step for step.
-fn decode_utf8(src: &[i8]) -> Vec<u16> {
-    let mut dst = Vec::with_capacity(src.len());
-    let sl = src.len();
-    let mut sp = 0;
-    while sp < sl {
-        let b1 = src[sp] as i32;
-        sp += 1;
-        if b1 >= 0 {
-            dst.push(b1 as u16);
-        } else if (b1 >> 5) == -2 && (b1 & 0x1e) != 0 {
-            if sp < sl {
-                let b2 = src[sp] as i32;
-                sp += 1;
-                if is_not_continuation(b2) {
-                    dst.push(REPL);
-                    sp -= 1;
-                } else {
-                    dst.push((((b1 & 0x1f) << 6) | (b2 & 0x3f)) as u16);
-                }
-                continue;
+fn decode_utf8(bytes: &[i8], out: &mut Vec<u16>) {
+    let bytes: Vec<u8> = bytes.iter().map(|&b| b as u8).collect();
+    let mut i = 0;
+    while i < bytes.len() {
+        let first = bytes[i];
+        if first < 0x80 {
+            out.push(u16::from(first));
+            i += 1;
+            continue;
+        }
+        let Some((needed, second, mut code)) = lead(first) else {
+            out.push(REPL);
+            i += 1;
+            continue;
+        };
+        // The longest prefix of a well-formed sequence: one replacement
+        // stands for it when it is cut short.
+        let mut taken = 1;
+        while taken <= needed {
+            let Some(&b) = bytes.get(i + taken) else {
+                break;
+            };
+            let fits = if taken == 1 {
+                second.contains(&b)
+            } else {
+                b & 0xc0 == 0x80
+            };
+            if !fits {
+                break;
             }
-            dst.push(REPL);
-            break;
-        } else if (b1 >> 4) == -2 {
-            if sp + 1 < sl {
-                let b2 = src[sp] as i32;
-                let b3 = src[sp + 1] as i32;
-                sp += 2;
-                if is_malformed3(b1, b2, b3) {
-                    dst.push(REPL);
-                    sp -= 3;
-                    sp += malformed3(src, sp);
-                } else {
-                    let c = (((b1 & 0x0f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f)) as u16;
-                    dst.push(if (0xd800..=0xdfff).contains(&c) {
-                        REPL
-                    } else {
-                        c
-                    });
-                }
-                continue;
+            code = (code << 6) | u32::from(b & 0x3f);
+            taken += 1;
+        }
+        i += taken;
+        match char::from_u32(code) {
+            Some(c) if taken == needed + 1 => {
+                let mut units = [0; 2];
+                out.extend_from_slice(c.encode_utf16(&mut units));
             }
-            if sp < sl && is_malformed3_2(b1, src[sp] as i32) {
-                dst.push(REPL);
-                continue;
-            }
-            dst.push(REPL);
-            break;
-        } else if (b1 >> 3) == -2 {
-            if sp + 2 < sl {
-                let b2 = src[sp] as i32;
-                let b3 = src[sp + 1] as i32;
-                let b4 = src[sp + 2] as i32;
-                sp += 3;
-                let uc =
-                    ((b1 & 0x07) << 18) | ((b2 & 0x3f) << 12) | ((b3 & 0x3f) << 6) | (b4 & 0x3f);
-                // `decode4` keeps the bits above the payload when the
-                // bytes are not continuations, but `isMalformed4` is true
-                // then, so only well-formed bytes reach the range check.
-                if is_malformed4(b2, b3, b4) || !(0x10000..=0x10ffff).contains(&uc) {
-                    dst.push(REPL);
-                    sp -= 4;
-                    sp += malformed4(src, sp);
-                } else {
-                    let v = uc - 0x10000;
-                    dst.push((0xd800 + (v >> 10)) as u16);
-                    dst.push((0xdc00 + (v & 0x3ff)) as u16);
-                }
-                continue;
-            }
-            let b1 = b1 & 0xff;
-            if b1 > 0xf4 || (sp < sl && is_malformed4_2(b1, src[sp] as u8 as i32)) {
-                dst.push(REPL);
-                continue;
-            }
-            sp += 1;
-            dst.push(REPL);
-            if sp < sl && is_malformed4_3(src[sp] as i32) {
-                continue;
-            }
-            break;
-        } else {
-            dst.push(REPL);
+            _ => out.push(REPL),
         }
     }
-    dst
 }
 
 #[cfg(test)]
@@ -254,6 +188,7 @@ mod tests {
             Charset::Utf8,
             &bytes.iter().map(|&b| b as i8).collect::<Vec<_>>(),
         )
+        .unwrap()
     }
 
     #[test]
@@ -268,7 +203,22 @@ mod tests {
             (UNSUPPORTED_ENCODING, Some("no such"))
         );
         assert_eq!(lookup("").unwrap_err().kind, UNSUPPORTED_ENCODING);
-        assert_eq!(lookup("windows-1252").unwrap_err().kind, NOT_SUPPORTED);
+        // A legal name no JDK charset has is unknown to Java too, so a
+        // program can catch it; a charset of the JDK is refused.
+        let e = lookup("X-NO-SUCH-CHARSET").unwrap_err();
+        assert_eq!(
+            (e.kind, e.message.as_deref()),
+            (UNSUPPORTED_ENCODING, Some("X-NO-SUCH-CHARSET"))
+        );
+        for name in [
+            "windows-1252",
+            "Cp1252",
+            "UTF-16",
+            "x-UTF-16LE-BOM",
+            "Shift_JIS",
+        ] {
+            assert_eq!(lookup(name).unwrap_err().kind, NOT_SUPPORTED, "{name}");
+        }
     }
 
     #[test]
@@ -297,7 +247,7 @@ mod tests {
     #[test]
     fn single_byte_charsets() {
         let bytes = [0x41i8, -1];
-        assert_eq!(decode(Charset::UsAscii, &bytes), [0x41, 0xfffd]);
-        assert_eq!(decode(Charset::Latin1, &bytes), [0x41, 0xff]);
+        assert_eq!(decode(Charset::UsAscii, &bytes).unwrap(), [0x41, 0xfffd]);
+        assert_eq!(decode(Charset::Latin1, &bytes).unwrap(), [0x41, 0xff]);
     }
 }

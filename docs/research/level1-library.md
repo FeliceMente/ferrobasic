@@ -330,11 +330,19 @@ own Catch so one exception cannot hide the other answer.
 **Implemented** (task F): both members, in `crates/interp/src/builtins.rs`
 and `charsets.rs`, following OpenJDK 19's `String` ([source at
 `jdk-19.0.2+7`][jdk19-string]): the charset lookup before the bounds
-check, the bounds message of `Preconditions.checkFromIndexSize`, and
-`decodeUTF8_UTF16` step for step (checked against 200,000 random byte
-strings on a local OpenJDK 21, whose decoder is the same code). Only
-UTF-8, US-ASCII and ISO-8859-1 are known, with the JDK's aliases
-(`make/data/charsetmapping/charsets`). Probes for the next run:
+check, and the bounds message of `Preconditions.checkFromIndexSize`.
+The UTF-8 decoder is FerroBASIC's own, written from the Unicode
+standard's well-formed sequences (Table 3-7) and one U+FFFD per maximal
+subpart, with the one difference Java shows (`ED A0`–`ED BF` start a
+sequence, and the surrogate it encodes becomes one U+FFFD). It agrees
+with a local OpenJDK 21, whose `String` decoder is JDK 19's, on 216,275
+byte strings: every string of up to three bytes from 25 lead,
+continuation and invalid bytes, and 200,000 random ones of up to seven.
+Only UTF-8, US-ASCII and ISO-8859-1 are decoded, with the JDK's aliases;
+the names of OpenJDK 19's other charsets
+(`make/data/charsetmapping/charsets`, kept in
+`crates/interp/src/charset_names.txt`) are refused, and any other legal
+name raises `UnsupportedEncodingException`, as in Java. Probes for the next run:
 `level1/bytes_utf8_replacement` (the other malformed shapes),
 `level1/bytes_charset_names` and `level1/bytes_bounds_message`.
 

@@ -1217,14 +1217,13 @@ initialization keywords, rather than changed as part of research.
   `utf8=error` / `ascii=error`, other policies their UTF-16 units.
   FerroBASIC refuses BytesToString as a Level 1 conversion.
   Recording run 25: `utf8=65533,40` and `ascii=65533`: malformed input becomes
-  U+FFFD. Implemented (task F), as OpenJDK 19's `String.decodeUTF8_UTF16`
-  replaces.
+  U+FFFD. Implemented (task F), as OpenJDK 19's `String` replaces.
 - [ ] The other malformed UTF-8 shapes and the charset names, which
   OpenJDK 19's source settles but no recording shows yet: probes
   `level1/bytes_utf8_replacement` (an encoded surrogate, overlong forms, a
   sequence cut short, beyond U+10FFFF, `F5`, two lead bytes) and
-  `level1/bytes_charset_names` (aliases in any case, an unknown and an
-  empty name). FerroBASIC follows that source meanwhile.
+  `level1/bytes_charset_names` (aliases in any case, an unknown name, a
+  legal name no JDK charset has, and an empty name). FerroBASIC follows that source meanwhile.
 - [x] **L1L3 — Array arguments to initialization keywords.** Does the
   compiler pass a typed null array and an allocated empty array unchanged?
   `level1/initialized_array`: `null=false,true; empty=true,false` if so;
