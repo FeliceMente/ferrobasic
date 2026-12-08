@@ -8,6 +8,7 @@
 //! members that format or parse, while the locale is not `en-US`, whose
 //! formats are the only ones known here.
 
+use super::parse::Century;
 use super::{Pattern, Zone, calendar, compile, format, parse};
 use crate::host::{Host, Zone as HostZone};
 use crate::value::{Exc, ILLEGAL_ARGUMENT, NOT_SUPPORTED, NULL_POINTER, PARSE};
@@ -43,8 +44,8 @@ pub struct DateTime {
     /// When the formats were made: a two-digit year falls in the 100
     /// years from 80 years before then.
     created: i64,
-    /// The start of those 100 years, when the zone was known then.
-    century_start: Option<i64>,
+    /// Those 100 years, when the zone was known then.
+    century: Option<Century>,
 }
 
 fn utf16(s: &str) -> Vec<u16> {
@@ -72,10 +73,7 @@ impl DateTime {
                 host.language, host.country
             ))
         };
-        let century_start = zone
-            .as_ref()
-            .ok()
-            .map(|z| calendar::add(now, z.offset, -80, 0, 0));
+        let century = zone.as_ref().ok().map(|z| Century::new(now, z.offset));
         DateTime {
             date: compiled(DATE_PATTERN),
             time: compiled(TIME_PATTERN),
@@ -84,7 +82,7 @@ impl DateTime {
             zone,
             locale,
             created: now,
-            century_start,
+            century,
         }
     }
 
@@ -183,14 +181,14 @@ impl DateTime {
             ),
             super::ParseError::NotSupported(why) => Exc::new(NOT_SUPPORTED, why),
         };
-        if let Some(start) = self.century_start {
-            return parse(pattern, text, zone, start, named).map_err(error);
+        if let Some(century) = self.century {
+            return parse(pattern, text, zone, century, named).map_err(error);
         }
         // Java took the start of the hundred years a two-digit year falls
         // in, 80 years before the formats were made, in the zone of then,
         // which FerroBASIC did not know: any offset a zone can have gives
         // the same answer, or the answer is not known.
-        let start = |offset| calendar::add(self.created, offset, -80, 0, 0);
+        let start = |offset| Century::new(self.created, offset);
         let early = parse(pattern, text, zone, start(MAX_OFFSET), named);
         let late = parse(pattern, text, zone, start(-MAX_OFFSET), &mut None);
         if early != late {

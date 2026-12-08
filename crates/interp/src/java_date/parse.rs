@@ -92,8 +92,31 @@ fn numeric(letter: u8, count: usize) -> bool {
     }
 }
 
+/// The hundred years a two-digit year falls in: from 80 years before the
+/// format was made, and the year that starts in, both taken once in the
+/// zone of then, as `SimpleDateFormat` takes them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Century {
+    /// The start, in milliseconds.
+    pub start: i64,
+    /// The calendar year of the start, in that zone.
+    pub year: i64,
+}
+
+impl Century {
+    /// The century of a format made at `created` in a zone `offset`
+    /// milliseconds east of UTC.
+    pub fn new(created: i64, offset: i64) -> Century {
+        let start = calendar::add(created, offset, -80, 0, 0);
+        Century {
+            start,
+            year: calendar::fields(start, offset).year,
+        }
+    }
+}
+
 /// Parses `text` with `pattern` in `zone`. A two-digit year is placed in
-/// the hundred years that start at `century_start` (milliseconds).
+/// `century`.
 ///
 /// A zone name that `z` or `Z` reads becomes the format's own zone, as
 /// `SimpleDateFormat` sets it while it parses, even when the parse then
@@ -102,7 +125,7 @@ pub fn parse(
     pattern: &Pattern,
     text: &[u16],
     zone: &Zone,
-    century_start: i64,
+    century: Century,
     named: &mut Option<Zone>,
 ) -> Result<i64, ParseError> {
     let mut set = Set {
@@ -123,6 +146,8 @@ pub fn parse(
                 }
             }
             Item::Field { letter, count } => {
+                // A zone name read earlier is the format's zone from then on.
+                let current = named.clone().unwrap_or_else(|| zone.clone());
                 let obey_count = numeric(*letter, *count)
                     && matches!(items.get(i + 1), Some(Item::Field { letter, count }) if numeric(*letter, *count));
                 pos = field(
@@ -131,8 +156,8 @@ pub fn parse(
                     *letter,
                     *count,
                     obey_count,
-                    zone,
-                    century_start,
+                    &current,
+                    century,
                     &mut set,
                     &mut ambiguous_year,
                     named,
@@ -147,9 +172,10 @@ pub fn parse(
     }
     let millis = resolve(&set, zone).ok_or(ParseError::Unparseable)?;
     if let Some(field) = ambiguous_year
-        && millis < century_start
+        && millis < century.start
     {
-        // The year of `century_start` itself, before it: a hundred years on.
+        // The year of the century's start itself, before it: a hundred
+        // years on.
         let year = set.get(field).unwrap_or(1970) + 100;
         set.values[field] = Some((year, set.stamp(field)));
         return resolve(&set, zone).ok_or(ParseError::Unparseable);
@@ -263,7 +289,7 @@ fn field(
     count: usize,
     obey_count: bool,
     zone: &Zone,
-    century_start: i64,
+    century: Century,
     set: &mut Set,
     ambiguous_year: &mut Option<usize>,
     named: &mut Option<Zone>,
@@ -288,7 +314,7 @@ fn field(
             let two_digits =
                 count <= 2 && end - pos == 2 && text[pos..end].iter().all(|&c| digit(c).is_some());
             if two_digits {
-                let start_year = calendar::fields(century_start, zone.offset).year;
+                let start_year = century.year;
                 let ambiguous = start_year % 100;
                 *ambiguous_year = (value == ambiguous).then_some(field);
                 let year = value + start_year / 100 * 100 + if value < ambiguous { 100 } else { 0 };
@@ -638,4 +664,29 @@ fn date_fixed(set: &Set, year: i64) -> Option<i64> {
     }
     let week = set.get(WEEK_OF_YEAR).unwrap_or(1);
     Some(calendar::week_start(calendar::year_start(year)) + (week - 1) * 7 + day - 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::java_date::compile;
+
+    fn utf16(s: &str) -> Vec<u16> {
+        s.encode_utf16().collect()
+    }
+
+    #[test]
+    fn the_century_year_is_taken_in_the_zone_the_format_was_made_in() {
+        // Made at 2026-01-01T01:00Z in a zone two hours west of UTC, where
+        // it was still 2025: the century starts in 1945 there, though the
+        // instant is in 1946 in UTC, the zone the text is read in.
+        let century = Century::new(1_767_229_200_000, -7_200_000);
+        assert_eq!(century.year, 1945);
+        let pattern = compile(&utf16("yy")).unwrap();
+        let utc = Zone::offset(0);
+        let read = |text| parse(&pattern, &utf16(text), &utc, century, &mut None);
+        assert_eq!(read("45"), Ok(2_366_841_600_000));
+        assert_eq!(read("46"), Ok(-757_382_400_000));
+        assert_eq!(read("47"), Ok(-725_846_400_000));
+    }
 }

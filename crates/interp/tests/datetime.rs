@@ -260,3 +260,36 @@ Next"#,
 "
     );
 }
+
+#[test]
+fn a_zone_name_read_is_the_zone_of_the_fields_after_it() {
+    let body = |text: &str| {
+        format!(
+            "DateTime.DateFormat = \"yyyy-MM-dd HH:mm z z\"\n\
+             Log(DateTime.DateParse(\"{text}\"))\n\
+             DateTime.DateFormat = \"yyyy-MM-dd HH:mm z\"\nLog(DateTime.Date(0))"
+        )
+    };
+    let gmt = host(&[("TZ", "GMT"), ("LC_ALL", "en_US.UTF-8")]);
+    for (host, text, zone) in [
+        (
+            reference(),
+            "1970-01-01 00:00 Greenwich Mean Time UTC",
+            "UTC",
+        ),
+        (
+            reference(),
+            "1970-01-01 00:00 UTC Greenwich Mean Time",
+            "GMT",
+        ),
+        (gmt.clone(), "1970-01-01 00:00 UTC GMT", "UTC"),
+        (
+            gmt,
+            "1970-01-01 00:00 Greenwich Mean Time Coordinated Universal Time",
+            "UTC",
+        ),
+    ] {
+        let out = output_on(&host, &body(text));
+        assert_eq!(out, format!("0\n1970-01-01 00:00 {zone}\n"), "{text}");
+    }
+}
