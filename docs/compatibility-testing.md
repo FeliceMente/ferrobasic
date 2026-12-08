@@ -86,15 +86,27 @@ Linux, macOS or Windows, so tests keep to this contract (owner decision
   ones the recorder fixes (`user.timezone` and the locale properties);
   never `java.version`, `os.name`, paths or the like.
 
-Requirements on FerroBASIC's harnesses, for M2 task F of [#146](https://github.com/FeliceMente/ferrobasic/issues/146) (the Level 1 library members in the interpreter), when the
-interpreter implements `DateTime` and the environment members (not
-implemented yet: FerroBASIC refuses these members today):
+FerroBASIC's harnesses run every test in the same settings (M2 task F of
+[#146](https://github.com/FeliceMente/ferrobasic/issues/146), since the
+environment members): UTC as the default time zone, `en-US`, and
+`FERRO_TEST_ENV=b4x` set and `FERRO_TEST_UNSET` removed, whatever the
+host's own. The interpreter takes the machine it runs on as a value
+(`Host`, `crates/interp/src/host.rs`):
 
-- `ferro-difftest`, both targets, and every other harness that compares
-  with recordings run each test with UTC as its default time zone,
-  whatever the host's zone is;
-- and with `FERRO_TEST_ENV=b4x` set and `FERRO_TEST_UNSET` removed from
-  the test's environment.
+- `ferro run`, the REPL and standalone binaries read the real machine
+  (`Host::from_process`): the zone from `TZ`, else the system's; the
+  locale from `LC_ALL`, `LC_MESSAGES` or `LANG`; the environment as it is.
+  A user's program sees what B4J would see, apart from deviation
+  [D10](deviations.md).
+- `ferro-difftest`'s interpreter target runs in process, so it passes
+  the reference settings instead (`Host::reference`).
+- `ferro-difftest --target standalone` and the `crates/cli` tests that
+  run the corpus (`bundle.rs`) start each program with them in its
+  environment (`ferro_cli::use_reference_settings`: `TZ=UTC`,
+  `LC_ALL=en_US.UTF-8`, `FERRO_TEST_ENV=b4x`, and `FERRO_TEST_UNSET`
+  removed, in any case of its name). This is plain `std::env` and
+  `std::process`, the same on Linux, macOS and Windows; since `TZ` is
+  set, no test depends on the host's own zone.
 
 ## Test file layout
 
@@ -262,15 +274,15 @@ file: its expected stdout, derived by hand from the sources in
 
 [Run 25](research/recording-run-25.md) (2026-12-06) recorded 223 tests:
 the 97 negative and 6 deviation tests, and 120 probes (18 Level 0, 93
-Level 1, 9 Level 2). Both conformance targets report **476 tests, 354
-passing, 9 documented deviations, 0 failures, 113 pending and 0 passes
+Level 1, 9 Level 2). Both conformance targets report **478 tests, 357
+passing, 9 documented deviations, 0 failures, 112 pending and 0 passes
 against provisional output**. Passes include negative tests rejected as
 expected. By level:
 
 | Level | pass | fail | deviation | pending |
 | --- | ---: | ---: | ---: | ---: |
 | 0 | 354 | 0 | 9 | 9 |
-| 1 | 0 | 0 | 0 | 95 |
+| 1 | 3 | 0 | 0 | 94 |
 | 2 | 0 | 0 | 0 | 9 |
 
 Of the 120 probes, 17 were refused: 16 are negative tests, and
@@ -283,7 +295,10 @@ or the deviation that documents it. Ten more probes wait for the next run: `leve
 built-in types (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
 `_string` and `_map`) and four over the `Dim` shapes of a local named
 `Case` (`level0/keyword_name_case_dim_const`, `_dim_multi_first`,
-`_dim_multi_second` and `_dim_no_value`). The 89 recorded Level 1 and 2 tests are
+`_dim_multi_second` and `_dim_no_value`). Two more record the
+source-backed rules of members task F implements: `level1/system_property_set`
+and `level1/is_dev_tool`. The 86 recorded Level 1 and 2 tests still
+waiting are
 pending until FerroBASIC implements them (the
 [folder rule](#test-file-layout) and
 [recorded tests of a later level](#recorded-tests-of-a-later-level)), and

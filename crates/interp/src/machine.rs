@@ -12,6 +12,7 @@ use ferro_mir::{
 };
 
 use crate::convert::{checked_store, class_cast, coerce, convert, default_value, to_string_from};
+use crate::host::Host;
 use crate::number::{JavaRandom, number_format, parse_java_double};
 use crate::strings::{compare_to, to_rust};
 use crate::value::*;
@@ -163,7 +164,16 @@ pub struct Machine<'p, 'w> {
     pub out: Output<'w>,
     /// String constants, converted to UTF-16 once (keyed by address).
     strings: HashMap<usize, Str>,
+    /// The machine the program runs on.
+    pub host: Host,
+    /// The JVM's system properties: the host's initial ones, then what
+    /// `SetSystemProperty` sets.
+    pub properties: Properties,
 }
+
+/// The JVM's system properties, `(key, value)` in UTF-16, as Java keeps
+/// them: a key or value may hold any code unit, a lone surrogate included.
+pub type Properties = Vec<(Vec<u16>, Vec<u16>)>;
 
 impl<'p, 'w> Machine<'p, 'w> {
     pub fn new(
@@ -197,7 +207,19 @@ impl<'p, 'w> Machine<'p, 'w> {
                 buf: Vec::new(),
             },
             strings: HashMap::new(),
+            host: Host::reference(),
+            properties: Vec::new(),
         }
+    }
+
+    /// Runs on `host`, with its initial system properties.
+    pub fn set_host(&mut self, host: Host) {
+        self.properties = host
+            .initial_properties()
+            .into_iter()
+            .map(|(k, v)| (k.encode_utf16().collect(), v.encode_utf16().collect()))
+            .collect();
+        self.host = host;
     }
 
     /// Runs `func` with `args` to completion.
@@ -317,7 +339,7 @@ impl<'p, 'w> Machine<'p, 'w> {
     /// handler sees the innermost cause; an uncaught error stops the program
     /// as it is.
     fn raise(&mut self, e: Exc, range: TextRange) -> Result<(), Stop> {
-        let catchable = e.kind != STACK_OVERFLOW && e.kind != OUT_OF_MEMORY;
+        let catchable = !matches!(e.kind, STACK_OVERFLOW | OUT_OF_MEMORY | NOT_SUPPORTED);
         while let Some(frame) = self.frames.last_mut() {
             let function = self.program.function(frame.func);
             if catchable && let Some(h) = function.blocks.get(frame.block).and_then(|b| b.handler) {

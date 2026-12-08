@@ -127,8 +127,15 @@ fn standalone_binaries_behave_like_ferro_run() {
                 continue;
             }
         };
-        let run = ferro(&["run", input.to_str().unwrap()]);
-        let standalone = run_binary(Command::new(&binary).current_dir(dir.join("elsewhere")));
+        // Both in the recordings' settings (owner decision OD5).
+        let run = ferro_cli::use_reference_settings(
+            Command::new(FERRO).args(["run", input.to_str().unwrap()]),
+        )
+        .output()
+        .unwrap();
+        let standalone = run_binary(ferro_cli::use_reference_settings(
+            Command::new(&binary).current_dir(dir.join("elsewhere")),
+        ));
         if String::from_utf8_lossy(&standalone.stdout) != expected {
             failures.push(format!("{name}: stdout differs from the expected output"));
         }

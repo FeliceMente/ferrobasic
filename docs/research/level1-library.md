@@ -3,7 +3,10 @@
 Task C of [#146](https://github.com/FeliceMente/ferrobasic/issues/146),
 November 2026. This covers the single-module library work in
 [the M2 plan](../roadmap.md#m2-task-breakdown), independently of classes,
-events and the multi-module recorder. Nothing here is implemented. The 14
+events and the multi-module recorder. Task F implements these findings
+family by family; each section says when its members are implemented.
+Implemented so far: the environment, system properties and `IsDevTool`.
+The 14
 probes below were recorded in **recording run 25** (B4J 10.70 on Windows,
 OpenJDK 19, 2026-12-06; [report](recording-run-25.md)), which answers
 L1L1 to L1L10; each question below names its answer. There are no
@@ -371,6 +374,25 @@ already settle that ordinary rule. Since Windows matches names whatever
 their case and Linux and macOS do not, the owner chose to emulate the
 recording on every host when task F implements `GetEnvironmentVariable`,
 so that `level1/environment_name_case` passes everywhere.
+
+**Implemented** (task F): the four members, with the rules above, in
+`crates/interp/src/builtins.rs`, reading the machine through
+`crates/interp/src/host.rs`. The three probes pass on both targets; the
+harnesses run them in the reference settings
+([test contract](../compatibility-testing.md#machine-dependent-values)).
+A default zone other than UTC or a fixed offset (a named zone, or a
+system zone FerroBASIC cannot read, as on Windows without `TZ`) is
+refused at run time where it matters (**L1L9**); where FerroBASIC reads
+the locale differently from the JVM is deviation [D10](../deviations.md). The other properties OpenJDK 19 defines at startup
+(`jdk.internal.util.SystemProps`, the VM's `arguments.cpp` and
+`VersionProps` at `jdk-19.0.2+7`), listed by name, are refused at run
+time unless the program sets them, as are those it defines only on some
+hosts or launches (Windows' `sun.os.patch.level` and `sun.cpu.isalist`,
+macOS' proxy settings, the public `jdk.module.*` ones); any other name
+gives the default, as it is absent in Java too. The
+trailing `DefaultValue` arguments cannot be left out yet. Probes
+`level1/system_property_set` and `level1/is_dev_tool` record the
+source-backed set/read and `IsDevTool` rules in the next run.
 
 ## Initialized and NotInitialized
 
