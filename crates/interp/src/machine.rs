@@ -11,7 +11,9 @@ use ferro_mir::{
     Rvalue, StatementKind, Terminator, TextRange, Ty,
 };
 
-use crate::convert::{checked_store, class_cast, coerce, convert, default_value, to_string_from};
+use crate::convert::{
+    checked_store, class_cast, coerce, convert, default_value, to_string_from, unwrap,
+};
 use crate::host::Host;
 use crate::number::{JavaRandom, number_format, parse_java_double};
 use crate::strings::{compare_to, to_rust};
@@ -523,6 +525,7 @@ impl<'p, 'w> Machine<'p, 'w> {
                 let v = self.operand(locals, value);
                 convert(v, from, to, program)?
             }
+            Rvalue::Held(value) => unwrap(self.operand(locals, value)),
             Rvalue::Neg { value, .. } => match self.operand(locals, value) {
                 Value::Byte(x) => Value::Int(-(x as i32)),
                 Value::Short(x) => Value::Int(-(x as i32)),

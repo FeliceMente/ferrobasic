@@ -570,7 +570,7 @@ fn a_recorded_test_of_a_later_level_waits_for_its_construct() {
     for (name, body) in [
         ("later-member", "    Log(DateTime.Now)"),
         ("later-type", "    Dim t As Timer"),
-        ("later-keyword", "    Log(Initialized(Null))"),
+        ("later-keyword", "    Log(SubExists(Null, \"x\"))"),
         ("later-me", "    Log(Me)"),
     ] {
         let fixture = later(name, body);

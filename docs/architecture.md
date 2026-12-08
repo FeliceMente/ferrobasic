@@ -100,7 +100,8 @@ How the code gets there:
   Java-specific gathered where it can be split by profile later: exception
   kinds and their names (`crates/interp/src/value.rs`), number formatting
   (`number.rs`), Java's final-sigma rule and word boundaries
-  (`java_words.rs`), what the JVM reads from the machine (environment,
+  (`java_words.rs`), the JDK's charsets and UTF-8 decoding
+  (`charsets.rs`), what the JVM reads from the machine (environment,
   default zone and locale, system property names: `host.rs`), and JDK
   message texts.
 - The profile abstraction comes with the second profile's recordings, not

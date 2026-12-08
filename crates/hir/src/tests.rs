@@ -64,6 +64,7 @@ fn show(e: &Expr) -> String {
         ExprKind::Literal(lit) => format!("{lit:?}"),
         ExprKind::Var(_) => "var".into(),
         ExprKind::Convert(inner) => format!("conv({}->{}, {})", inner.ty, e.ty, show(inner)),
+        ExprKind::Held(inner) => format!("held({})", show(inner)),
         ExprKind::Neg(inner) => format!("-{}", show(inner)),
         ExprKind::Arith(op, l, r) => format!("{op:?}:{}({}, {})", e.ty, show(l), show(r)),
         ExprKind::Concat(l, r) => format!("concat({}, {})", show(l), show(r)),
@@ -405,13 +406,9 @@ fn later_level_features_have_precise_messages() {
     assert!(has(&d, "Level 2"), "{d:?}");
     let d = errors(&program("Log(DateTime.Now)"));
     assert!(has(&d, "DateTime"), "{d:?}");
-    for name in ["Initialized", "NotInitialized"] {
-        let d = errors(&program(&format!("Dim l As List\nLog({name}(l))")));
-        let message = format!(
-            "`{name}` is not supported at Level 0: it needs initialization checks (Level 1)"
-        );
-        assert_eq!(d, [message], "{name}");
-    }
+    let d = errors(&program("Log(SubExists(Null, \"x\"))"));
+    let message = "`SubExists` is not supported at Level 0: it needs dynamic calls (Level 2)";
+    assert_eq!(d, [message]);
     let d = errors("Sub Class_Globals\nEnd Sub\nSub AppStart (Args() As String)\nEnd Sub\n");
     assert!(has(&d, "Level 1"), "{d:?}");
     let d = errors(&program("Dim b As Button"));
@@ -2491,6 +2488,31 @@ fn dim_only_keyword_locals() {
             "`Case` is a keyword: whether it may name a variable of `Process_Globals` is not \
              known yet"
         ),
+        "{d:?}"
+    );
+}
+
+#[test]
+fn conversions_and_initialization_checks() {
+    ok(&program(
+        "Dim B() As Byte = Array As Byte(65)\nLog(BytesToString(B, 0, 1, \"UTF-8\"))\nDim C() As Char = Array As Char(\"a\")\nLog(CharsToString(C, 0, 1))\nDim L As List\nLog(Initialized(L))\nLog(NotInitialized(B))\nLog(Initialized(1))",
+    ));
+    // B4J lets the trailing arguments be left out; FerroBASIC says it cannot yet.
+    let d = errors(&program("Dim B() As Byte\nLog(BytesToString(B, 0))"));
+    assert!(
+        has(
+            &d,
+            "`BytesToString` without `Length`, `CharSet`: leaving out an optional argument is not supported yet"
+        ),
+        "{d:?}"
+    );
+    let d = errors(&program("Log(BytesToString())"));
+    assert!(has(&d, "expects 4 argument(s) but 0"), "{d:?}");
+    let d = errors(&program(
+        "Dim M As Map\nM.Initialize\nFor Each k As Object In M.Keys\nNext\nLog(Initialized(M.Keys))",
+    ));
+    assert!(
+        has(&d, "`Keys` and `Values` can only be used in `For Each`"),
         "{d:?}"
     );
 }
