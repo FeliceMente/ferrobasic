@@ -218,6 +218,10 @@ pub enum Rvalue {
         from: Ty,
         to: Ty,
     },
+    /// The `Object` a wrapper (`List`, `Map`, `StringBuilder`,
+    /// `Exception`) holds, `Null` when it is uninitialised; unlike a
+    /// conversion to `Object`, it never raises.
+    Held(Operand),
     /// Unary minus; the operand already has the result type.
     Neg {
         value: Operand,

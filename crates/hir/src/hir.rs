@@ -189,6 +189,11 @@ pub enum ExprKind {
     Var(VarRef),
     /// Explicit conversion: every implicit B4X conversion becomes one.
     Convert(Box<Expr>),
+    /// The `Object` a `List`, `Map`, `StringBuilder` or `Exception`
+    /// wrapper holds, `Null` when it is uninitialised: an operand of an
+    /// `Object` comparison, taken when the operand is evaluated, so a later
+    /// `Initialize` of the same variable does not change it.
+    Held(Box<Expr>),
     Neg(Box<Expr>),
     /// Arithmetic on two operands already converted to `Expr::ty`.
     Arith(ArithOp, Box<Expr>, Box<Expr>),

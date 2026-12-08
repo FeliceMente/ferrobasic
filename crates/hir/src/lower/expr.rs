@@ -393,9 +393,21 @@ impl Lowerer {
         args: &[SyntaxNode],
         at: TextRange,
     ) -> Expr {
-        let params: Vec<Ty> = sig.params.iter().map(|p| p.ty()).collect();
+        // An `Any` argument keeps its own type (`Ty::Error` is converted
+        // to nothing); only a value that is not one is refused.
+        let params: Vec<Ty> = sig
+            .params
+            .iter()
+            .map(|p| if *p == P::Any { Ty::Error } else { p.ty() })
+            .collect();
         let optional = builtins::optional_parameters(sig.name);
-        let args = self.args(args, &params, optional, sig.name, at);
+        let mut args = self.args(args, &params, optional, sig.name, at);
+        for (arg, p) in args.iter_mut().zip(sig.params) {
+            if *p == P::Any && matches!(arg.ty, Ty::Void | Ty::Iterable) {
+                let refused = std::mem::replace(arg, error_expr(at));
+                *arg = self.coerce(refused, &Ty::Object);
+            }
+        }
         Expr {
             kind: ExprKind::Builtin {
                 builtin: sig.id,
@@ -866,8 +878,27 @@ impl Lowerer {
             );
             return error_expr(at);
         }
-        let left = self.coerce(left, &domain);
-        let right = self.coerce(right, &domain);
+        // A wrapper compared as an Object is not converted to one, which
+        // would raise when it is uninitialised: the comparison sees the
+        // Object it holds, `Null` then, as before that conversion raised
+        // (open: `level0/uninitialized_list_compare_null`). It is taken
+        // when the operand is evaluated, as the conversion took it.
+        let mut operand = |e: Expr| {
+            if kind == CmpKind::Object
+                && matches!(e.ty, Ty::List | Ty::Map | Ty::StringBuilder | Ty::Exception)
+            {
+                let range = e.range;
+                Expr {
+                    kind: ExprKind::Held(Box::new(e)),
+                    ty: Object,
+                    range,
+                }
+            } else {
+                self.coerce(e, &domain)
+            }
+        };
+        let left = operand(left);
+        let right = operand(right);
         Expr {
             kind: ExprKind::Compare(op, kind, Box::new(left), Box::new(right)),
             ty: Boolean,

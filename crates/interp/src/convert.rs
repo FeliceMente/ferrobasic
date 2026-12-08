@@ -294,7 +294,19 @@ pub fn convert(v: Value, from: &Ty, to: &Ty, program: &Program) -> Result<Value,
             _ => Err(class_cast(&v, "java.lang.Character", program)),
         },
         Ty::String => to_string_from(&v, from, program),
-        Ty::Object => Ok(unwrap(v)),
+        Ty::Object => {
+            let what = match &v {
+                Value::List(w) if w.borrow().is_none() => Some("List"),
+                Value::Map(w) if w.borrow().is_none() => Some("Map"),
+                Value::Sb(w) if w.borrow().is_none() => Some("StringBuilder"),
+                Value::Exc(None) => Some("Exception"),
+                _ => None,
+            };
+            match what {
+                Some(what) => Err(Exc::not_initialized(what)),
+                None => Ok(unwrap(v)),
+            }
+        }
         // An array declared as one (only rank 1 converts: `hir`) is wrapped,
         // as B4J's compiler does with `ArrayToList`.
         // A null one raises, as `ArrayToList` does (`Arrays.asList(null)`,

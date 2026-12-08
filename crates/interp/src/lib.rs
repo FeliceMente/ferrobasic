@@ -20,6 +20,7 @@ pub use host::Host;
 
 mod builtins;
 mod case_mapping;
+mod charsets;
 mod convert;
 pub mod host;
 mod java_regex;

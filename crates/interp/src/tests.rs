@@ -614,10 +614,14 @@ fn comparisons() {
             let r = f.tmp(B0, Ty::Boolean, c);
             f.log_as(B0, r, Ty::Boolean);
         }
-        // `L = Null` on an uninitialised list, compared as Objects.
+        // `L = Null` on an uninitialised list, compared as Objects: the
+        // checker leaves the List unconverted, as converting it would raise.
         let list = f.tmp(B0, Ty::List, Rvalue::Default(Ty::List));
-        let o = f.tmp(B0, Ty::Object, conv(list, Ty::List, Ty::Object));
-        let r = f.tmp(B0, Ty::Boolean, cmp(CmpOp::Eq, CmpKind::Object, o, null()));
+        let r = f.tmp(
+            B0,
+            Ty::Boolean,
+            cmp(CmpOp::Eq, CmpKind::Object, list, null()),
+        );
         f.log_as(B0, r, Ty::Boolean);
     });
     assert_eq!(

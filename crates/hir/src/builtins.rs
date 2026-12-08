@@ -46,6 +46,12 @@ pub enum P {
     /// `String()`.
     Strs,
     Matcher,
+    Chars,
+    /// Any value, passed as it is: a wrapper (`List`, `Map`, …) keeps its
+    /// own state instead of being converted to `Object`, as B4J's compiler
+    /// passes it to `Initialized` and `NotInitialized` (recorded:
+    /// `level1/initialized_wrapped_object`).
+    Any,
     Void,
 }
 
@@ -68,6 +74,8 @@ impl P {
             P::Bytes => Ty::Array(Box::new(Ty::Byte), 1),
             P::Strs => Ty::Array(Box::new(Ty::String), 1),
             P::Matcher => Ty::Matcher,
+            P::Chars => Ty::Array(Box::new(Ty::Char), 1),
+            P::Any => Ty::Object,
             P::Void => Ty::Void,
         }
     }
@@ -150,6 +158,11 @@ builtins! {
     ExitApplication = Global "ExitApplication"() -> Void;
     ExitApplication2 = Global "ExitApplication2"(Int) -> Void;
     GetType = Global "GetType"(Obj) -> Str;
+    // Conversions and initialization checks (Level 1).
+    BytesToString = Global "BytesToString"(Bytes, Int, Int, Str) -> Str;
+    CharsToString = Global "CharsToString"(Chars, Int, Int) -> Str;
+    Initialized = Global "Initialized"(Any) -> Bool;
+    NotInitialized = Global "NotInitialized"(Any) -> Bool;
     // The process environment (Level 1).
     GetEnvironmentVariable = Global "GetEnvironmentVariable"(Str, Str) -> Str;
     GetSystemProperty = Global "GetSystemProperty"(Str, Str) -> Str;
@@ -280,6 +293,7 @@ pub fn lookup(owner: Owner, name: &str) -> Option<&'static Signature> {
 /// that does not gets a diagnostic that says so.
 pub fn optional_parameters(name: &str) -> Option<(usize, &'static [&'static str])> {
     const OPTIONAL: &[(&str, usize, &[&str])] = &[
+        ("BytesToString", 1, &["StartOffset", "Length", "CharSet"]),
         ("GetEnvironmentVariable", 1, &["DefaultValue"]),
         ("GetSystemProperty", 1, &["DefaultValue"]),
     ];
@@ -336,16 +350,6 @@ const LATER: &[(&str, &str)] = &[
     ("DateTime", "the DateTime object (Level 1)"),
     ("File", "the File object (Level 3)"),
     ("Timer", "timers and events (Level 1)"),
-    (
-        "BytesToString",
-        "byte and char arrays conversions (Level 1)",
-    ),
-    (
-        "CharsToString",
-        "byte and char arrays conversions (Level 1)",
-    ),
-    ("Initialized", "initialization checks (Level 1)"),
-    ("NotInitialized", "initialization checks (Level 1)"),
     ("Density", "UI support (Level 4)"),
     ("DipToCurrent", "UI support (Level 4)"),
 ];

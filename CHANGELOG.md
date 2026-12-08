@@ -25,6 +25,10 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   FerroBASIC refused it at the `Dim` before. Other `Dim` shapes of these
   names are refused as not known yet. A read of it is still refused, now
   at the read, as in B4J.
+- An uninitialised List, Map or StringBuilder assigned or passed as an
+  `Object` raises "Object should first be initialized", as jCore's
+  `getObject` does (recorded: `level1/initialized_wrapped_object`);
+  FerroBASIC gave `Null` before. Compared with `Null`, it still equals it.
 - A class cast's `LastException.Message` gives the JDK's text, with where
   each class is loaded: "… (X and Y are in module java.base of loader
   'bootstrap')".
@@ -44,12 +48,18 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
 - The conformance harnesses run every test in the recordings' settings:
   UTC, `en-US`, `FERRO_TEST_ENV=b4x` and no `FERRO_TEST_UNSET`, whatever
   the host's (owner decision OD5).
+- `BytesToString`, `CharsToString`, `Initialized` and `NotInitialized`
+  (task F of #146). `BytesToString` decodes UTF-8, US-ASCII and
+  ISO-8859-1 as OpenJDK 19's `String` does, malformed input becoming
+  U+FFFD; an unknown charset name raises `UnsupportedEncodingException`,
+  and bytes to decode with another OpenJDK 19 charset stop the program. Leaving out its
+  optional arguments is refused with a diagnostic that says so.
 - `Regex` and `Matcher` (task F of #146), on FerroBASIC's own regular
   expression engine, written from `java.util.regex`'s documented and
   observed behaviour and checked against a JDK, with no new dependency:
   Java's pattern syntax, options and error messages, `replaceAll`
-  templates and `split` rules. What it does not have (the `UNICODE_CHARACTER_CLASS` and
-  `CANON_EQ` options, Unicode scripts, blocks and binary properties,
+  templates and `split` rules. What it does not have (the
+  `UNICODE_CHARACTER_CLASS` and `CANON_EQ` options, Unicode scripts, blocks and binary properties,
   `\N{…}`, `\X`, `\b{g}`) stops the program with
   `ferro.NotSupportedError`. Converting a `Matcher` to another type is
   refused as not known yet. Eight probes record JDK 19's rules on B4J in
@@ -81,9 +91,9 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   17 probes B4J refused are negative tests but one, whose question a
   new probe asks again. Level 0 recordings that need FerroBASIC changes
   land with them.
-- 486 conformance tests: 358 pass in the interpreter and as standalone
+- 491 conformance tests: 363 pass in the interpreter and as standalone
   binaries, 9 are documented deviations (D1, D3–D7, D9) and 119 are
-  pending (9 Level 0, 101 Level 1, 9 Level 2).
+  pending (11 Level 0, 99 Level 1, 9 Level 2).
 
 ### Command line
 

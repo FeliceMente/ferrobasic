@@ -285,6 +285,7 @@ preserved: a direct String-to-Long conversion still parses a Double.
 | Object → Boolean | Preserve a Boolean; otherwise parse `String.valueOf(o)` as exactly "true" or "false", else raise RuntimeException: `Cannot parse: <text> as boolean` (recorded: `object_number_to_boolean`). |
 | Object → Char | Preserve a Char; otherwise take the first UTF-16 code unit of `o.toString()`, or Chr(0) for empty text. Null raises NullPointerException. A boxed number 65 gives "6" (recorded: `object_number_to_char`; runtime source for empty/null). |
 | Object → other type | Unbox or rewrap; an incompatible value raises ClassCastException. |
+| List, Map, StringBuilder, Exception → Object | the Java object the wrapper holds (`AbsObjectWrapper.getObject`): an uninitialised one raises `RuntimeException: Object should first be initialized (List).` when it is assigned or passed as an `Object` (recorded: `level1/initialized_wrapped_object`, `boxed=error`; where it raises: *(open)*, `level0/uninitialized_list_to_object`). Compared with `=` or `<>` as an Object, it is not converted: an uninitialised one equals `Null` *(open)*, `level0/uninitialized_list_compare_null`. |
 | Null → String | the text `"null"`, also when assigned, passed or returned as a String: B4J compiles `s = Null` to `_s = BA.ObjectToString(Common.Null)` (generated code, recorded). A String that is null (an unset record field) stays null. |
 | any other value → String | `BA.ObjectToString` (Java `String.valueOf`): B4X compiles `Log(LastException)` and `"e: " & LastException` this way (generated code) |
 

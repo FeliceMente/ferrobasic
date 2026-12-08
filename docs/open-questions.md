@@ -214,19 +214,22 @@ answer.
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
 After recording run 25 ([report](research/recording-run-25.md)), 119
-tests are pending and none has a provisional result: 85 recorded Level 1
-and 2 tests FerroBASIC does not build yet (77 Level 1, 8 Level 2), 12
+tests are pending and none has a provisional result: 80 recorded Level 1
+and 2 tests FerroBASIC does not build yet (72 Level 1, 8 Level 2), 12
 negative Level 1 and 2 tests it refuses only as a later level
 ([refusals](compatibility-testing.md#refusals)), and
-22 probes for the next run: 9 Level 0
+27 probes for the next run: 11 Level 0
 (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
 `_string` and `_map`, `level0/process_globals_undeclared_read_before_assign`,
 `level0/exception_message_substring`, and
 `level0/keyword_name_case_dim_const`, `_dim_multi_first`,
-`_dim_multi_second` and `_dim_no_value`) and 13
-Level 1 (`level1/class_me_identity`,
-`level1/class_me_identity_object`, `level1/class_missing_initialize_call`,
-`level1/system_property_set` and `level1/is_dev_tool`, which record
+`_dim_multi_second` and `_dim_no_value`,
+`level0/uninitialized_list_to_object` and
+`level0/uninitialized_list_compare_null`) and 16 Level 1
+(`level1/class_me_identity`, `level1/class_me_identity_object`,
+`level1/class_missing_initialize_call`, `level1/bytes_utf8_replacement`,
+`level1/bytes_charset_names` and `level1/bytes_bounds_message`,
+and `level1/system_property_set` and `level1/is_dev_tool`, which record
 source-backed rules task F implements, and the eight Regex probes of
 L1L11).
 
@@ -1204,7 +1207,11 @@ initialization keywords, rather than changed as part of research.
   `bounds=false` identifies another exception. FerroBASIC refuses the call
   as a Level 1 conversion.
   Recording run 25: `bounds=true`: the length is the whole array's, so a
-  nonzero offset raises the bounds exception.
+  nonzero offset raises the bounds exception. Implemented (task F).
+- [ ] The text of that bounds exception: FerroBASIC gives OpenJDK 19's
+  `checkFromIndexSize` message, "Range [1, 1 + 3) out of bounds for length
+  3"; probe `level1/bytes_bounds_message` records it, for `CharsToString`
+  too.
 - [x] **L1L2 — Invalid byte decoding on OpenJDK 19.** The named-charset
   String constructor leaves malformed input unspecified.
   `level1/bytes_invalid_sequences`: replacement gives `utf8=65533,40` and
@@ -1212,7 +1219,13 @@ initialization keywords, rather than changed as part of research.
   `utf8=error` / `ascii=error`, other policies their UTF-16 units.
   FerroBASIC refuses BytesToString as a Level 1 conversion.
   Recording run 25: `utf8=65533,40` and `ascii=65533`: malformed input becomes
-  U+FFFD.
+  U+FFFD. Implemented (task F), as OpenJDK 19's `String` replaces.
+- [ ] The other malformed UTF-8 shapes and the charset names, which
+  OpenJDK 19's source settles but no recording shows yet: probes
+  `level1/bytes_utf8_replacement` (an encoded surrogate, overlong forms, a
+  sequence cut short, beyond U+10FFFF, `F5`, two lead bytes) and
+  `level1/bytes_charset_names` (aliases in any case, an unknown name, a
+  legal name no JDK charset has, and an empty name). FerroBASIC follows that source meanwhile.
 - [x] **L1L3 — Array arguments to initialization keywords.** Does the
   compiler pass a typed null array and an allocated empty array unchanged?
   `level1/initialized_array`: `null=false,true; empty=true,false` if so;
@@ -1221,7 +1234,7 @@ initialization keywords, rather than changed as part of research.
   refusal. The settled empty default of a declaration is not reopened.
   FerroBASIC refuses Initialized and NotInitialized as Level 1 keywords.
   Recording run 25: `null=false,true; empty=true,false`: both arrays pass
-  unchanged.
+  unchanged. Implemented (task F).
 - [x] **L1L4 — Wrapper arguments, direct and boxed.** Does an unset List
   preserve its initialization state through both call paths?
   `level1/initialized_wrapped_object`: `direct=false,true` and
@@ -1230,6 +1243,17 @@ initialization keywords, rather than changed as part of research.
   no stdout. FerroBASIC refuses both keyword names.
   Recording run 25: `direct=false,true` and `boxed=error`: the direct call
   keeps the List's state, and the List boxed in an Object raises.
+  Implemented (task F): the keywords take a wrapper unconverted, and an
+  uninitialised wrapper converted to `Object` raises, as
+  `AbsObjectWrapper.getObject` does (FerroBASIC gave `Null` before).
+- [ ] Where that raise happens, and how an uninitialised wrapper compares
+  with `Null`. `level0/uninitialized_list_to_object`: `assign=true`,
+  `add=true`, `map=true`, `sb=true` if the conversion itself raises (what
+  FerroBASIC does), `assign=null` and so on if it gives `Null`.
+  `level0/uninitialized_list_compare_null`: `list=true`, `map=true`,
+  `sb=true`, `ready=false` if the comparison sees `Null` (what FerroBASIC
+  does, unchanged); `false` if it compares the wrapper itself; `list=error`
+  if it unwraps it with `getObject`.
 - [x] **L1L5 — Generated record initialization field.** Do the keywords
   inspect a Type record passed as Object, before/after Initialize?
   `level1/initialized_record`: `unset=false,true; ready=true,false` for
@@ -1237,7 +1261,7 @@ initialization keywords, rather than changed as part of research.
   testing; the corresponding `=error` for runtime failure, or no stdout
   for compiler refusal. FerroBASIC refuses both keyword names.
   Recording run 25: `unset=false,true; ready=true,false`: the keywords read
-  the record's initialization field.
+  the record's initialization field. Implemented (task F).
 - [x] **L1L6 — Invalid literal regex validation stage.**
   `level1/regex_invalid_literal`: runtime PatternSyntaxException prints
   `pattern=true`; compile-time refusal has no stdout; unvalidated calls
