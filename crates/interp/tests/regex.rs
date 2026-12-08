@@ -1,5 +1,5 @@
 //! jCore's `Regex` and `Matcher` in running programs. The engine's own
-//! tests are in `src/java_regex.rs`.
+//! tests are in `src/java_regex/`.
 
 mod common;
 

@@ -150,7 +150,7 @@ case-sensitive, and boxes of different numeric types are different keys.
 ## Regex and Matcher (Level 1)
 
 `Regex` is a predefined object; its patterns are Java's
-(`java.util.regex`, JDK 19), which FerroBASIC ports
+(`java.util.regex`, JDK 19), which FerroBASIC's own engine reproduces
 ([research](../research/level1-library.md#matcher-members)). Patterns are
 cached by text and options, as in jCore. The `2` variants take Java's
 option bits: `Regex.CASE_INSENSITIVE` (2), `Regex.MULTILINE` (8), or any

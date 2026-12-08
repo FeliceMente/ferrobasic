@@ -1330,8 +1330,9 @@ initialization keywords, rather than changed as part of research.
   a zone other than UTC or a fixed offset is refused at run time, and the
   machine's own locale is deviation [D10](deviations.md).
 - [ ] **L1L11 — B4J's Regex on the recording machine's JDK.** jCore's
-  `Regex` hands patterns to `java.util.regex`, and FerroBASIC ports JDK 19's
-  (`crates/interp/src/java_regex.rs`), so the rules come from that source.
+  `Regex` hands patterns to `java.util.regex`, and FerroBASIC's own engine
+  (`crates/interp/src/java_regex/`) reproduces its behaviour, checked
+  against a JDK, so the rules come from Java.
   Only `regex_invalid_literal` is recorded, though; these probes check the
   rules a program meets most on the recording machine's JVM, each line a
   labelled result whose JDK 19 value the probe's comment gives:

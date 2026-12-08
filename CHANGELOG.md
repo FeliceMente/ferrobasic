@@ -44,10 +44,11 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
 - The conformance harnesses run every test in the recordings' settings:
   UTC, `en-US`, `FERRO_TEST_ENV=b4x` and no `FERRO_TEST_UNSET`, whatever
   the host's (owner decision OD5).
-- `Regex` and `Matcher` (task F of #146), on FerroBASIC's own port of
-  OpenJDK 19's `java.util.regex`, with no new dependency: Java's pattern
-  syntax, options and error messages, `replaceAll` templates and `split`
-  rules. What it does not have (the `UNICODE_CHARACTER_CLASS` and
+- `Regex` and `Matcher` (task F of #146), on FerroBASIC's own regular
+  expression engine, written from `java.util.regex`'s documented and
+  observed behaviour and checked against a JDK, with no new dependency:
+  Java's pattern syntax, options and error messages, `replaceAll`
+  templates and `split` rules. What it does not have (the `UNICODE_CHARACTER_CLASS` and
   `CANON_EQ` options, Unicode scripts, blocks and binary properties,
   `\N{…}`, `\X`, `\b{g}`) stops the program with
   `ferro.NotSupportedError`. Converting a `Matcher` to another type is
@@ -60,8 +61,9 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   the JVM would read otherwise (Windows), the locale is `en-US`;
   `user.timezone` always holds the zone's ID when it is known.
 
-- D11: a regular expression that backtracks more than 20,000 nodes deep
-  raises `StackOverflowError`; Java's depth depends on the thread's stack
+- D11: a regular expression that leaves more than 3,000 iterations of a
+  backtracking group pending raises `StackOverflowError`; Java's depth
+  depends on the thread's stack
   (probe `level1/regex_deep_backtracking`).
 
 - D9: `LastException.Message` of a null dereference and of reflection's

@@ -136,12 +136,22 @@ No additional open Matcher runtime rule was found. Generic wrapper
 passing to the new keywords is **L1L4** below; no class or event is needed.
 
 **Implemented** (task F): every `Regex` and `Matcher` member, on
-FerroBASIC's own port of OpenJDK 19's `java.util.regex`
-(`crates/interp/src/java_regex.rs`, no dependency): the parser node for
-node, with its `PatternSyntaxException` texts, and the backtracking
-matcher, including `replaceAll`'s `$n`/`${name}` templates and `split`'s
-rules. It was checked against about 240,000 generated patterns and texts
-on a local OpenJDK 21, whose regex code agrees with JDK 19's on them.
+FerroBASIC's own regular expression engine (`crates/interp/src/java_regex/`,
+no dependency). It is written from Java's documented and observed
+behaviour, not from the JDK's code: a parser with Java's
+`PatternSyntaxException` texts and positions, Java's study of lengths
+for look-behinds, and a backtracking machine with an explicit stack,
+including `replaceAll`'s `$n`/`${name}` templates and `split`'s rules.
+What the documentation leaves out was settled by running the same
+patterns on a JDK: the captures that atomic groups, look-arounds and
+once-per-iteration repetitions leave set, when a search and a
+look-behind step over surrogate pairs, how `COMMENTS` skips white space
+inside escapes and counted repetitions, and the overflow of look-behind
+lengths. Of about 480,000 generated patterns, texts and templates, every
+one it accepts (all but those with the two options it refuses) gives the
+same matches, groups, replacements, splits and errors as a local OpenJDK
+21, whose regex behaviour agrees with JDK 19's on them; stack overflows
+are left out, as they differ by design (D11).
 `Regex` keeps jCore's pattern cache, by text and options. The members
 raise what jCore and the JDK raise (`NullPointerException` for a `Null`
 pattern or text, `IllegalArgumentException` for unknown option bits,
@@ -150,8 +160,9 @@ pattern or text, `IllegalArgumentException` for unknown option bits,
 have stops the program with `ferro.NotSupportedError`: the options
 `UNICODE_CHARACTER_CLASS` (256, `(?U)`) and `CANON_EQ` (128, `(?c)`),
 Unicode scripts, blocks and binary properties, some `\p{java…}` classes,
-`\N{…}`, `\X` and `\b{g}`. A match that backtracks more than 20,000
-nodes deep raises `StackOverflowError` (deviation
+`\N{…}`, `\X` and `\b{g}`. A match that leaves more than 3,000
+iterations of a backtracking group pending raises `StackOverflowError`
+(deviation
 [D11](../deviations.md)). Converting a `Matcher` to or from another type
 is refused by `ferro check`, as what B4J does is not known
 ([open questions](../open-questions.md)). `level1/regex_invalid_literal`
