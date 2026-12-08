@@ -44,6 +44,7 @@ fn row_label(owner: Owner) -> Option<&'static str> {
         Owner::Record => "`Type` records",
         Owner::Regex => "`Regex`",
         Owner::Matcher => "`Matcher`",
+        Owner::DateTime => "`DateTime`",
     })
 }
 

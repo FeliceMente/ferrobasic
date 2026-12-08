@@ -499,7 +499,9 @@ From lowest to highest precedence.
   - `N` or `N.M`: `NumberFormat(value, N, M)`. With no `.M`, the fraction digits
     are unlimited. If the value is not a number, the result is `NaN`;
   - `xml`: escapes `"` `'` `<` `>` `&`;
-  - `date`, `time`, `datetime`: Level 1 (they need `DateTime`);
+  - `date`, `time`, `datetime`: Level 1, `DateTime.Date(value)`,
+    `DateTime.Time(value)`, or both joined by a space, the value read as a
+    `Long` (`level0-builtins.md`, "DateTime");
   - formatter names are case-insensitive.
 - `NumberFormat(x, minInt, maxFrac)`:
   - US locale, with three-digit grouping by `,`;

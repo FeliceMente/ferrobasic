@@ -317,7 +317,9 @@ with `ferro.NotSupportedError`: its DST is not known yet (L1L9 in
 `user.timezone` stops it too, since Java keeps a name's spelling only
 when its own tz database knows the name, which FerroBASIC cannot tell yet. Where
 FerroBASIC reads the locale differently from the JVM, see deviation D10
-in [deviations.md](../deviations.md). A system property the JVM
+in [deviations.md](../deviations.md). `DateTime` knows the date and time
+formats of `en-US` only: in another locale, formatting and parsing stop
+the program with `ferro.NotSupportedError`. A system property the JVM
 defines from its own runtime or the machine (`java.version`, `os.name`,
 `user.home`, …; the list is in `crates/interp/src/host.rs`) and the
 program has not set stops the program with `ferro.NotSupportedError`,

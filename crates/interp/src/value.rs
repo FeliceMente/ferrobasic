@@ -243,6 +243,7 @@ pub const NO_SUCH_ELEMENT: &str = "java.util.NoSuchElementException";
 pub const UNSUPPORTED_ENCODING: &str = "java.io.UnsupportedEncodingException";
 pub const ILLEGAL_STATE: &str = "java.lang.IllegalStateException";
 pub const PATTERN_SYNTAX: &str = "java.util.regex.PatternSyntaxException";
+pub const PARSE: &str = "java.text.ParseException";
 /// Not a Java exception: the program broke the MIR contract.
 pub const INTERNAL: &str = "ferro.InternalError";
 /// Not a Java exception: a run-time refusal of something FerroBASIC does

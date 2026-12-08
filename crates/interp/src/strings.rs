@@ -35,6 +35,12 @@ fn case_insensitive_difference(a: u32, b: u32) -> i32 {
     lower(a) as i32 - lower(b) as i32
 }
 
+/// Whether two code units are equal ignoring case, as
+/// `String.regionMatches(true, …)` compares them.
+pub fn eq_ignore_case_unit(a: u16, b: u16) -> bool {
+    a == b || case_insensitive_difference(u32::from(a), u32::from(b)) == 0
+}
+
 /// Resolve a mismatched code unit to its code point. The high surrogate
 /// may have matched on the previous iteration. A lone surrogate keeps
 /// its code-unit value.

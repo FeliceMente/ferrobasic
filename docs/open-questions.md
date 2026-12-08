@@ -213,25 +213,25 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-After recording run 25 ([report](research/recording-run-25.md)), 119
-tests are pending and none has a provisional result: 80 recorded Level 1
-and 2 tests FerroBASIC does not build yet (72 Level 1, 8 Level 2), 12
+After recording run 25 ([report](research/recording-run-25.md)), 118
+tests are pending and none has a provisional result: 75 recorded Level 1
+and 2 tests FerroBASIC does not build yet (67 Level 1, 8 Level 2), 12
 negative Level 1 and 2 tests it refuses only as a later level
 ([refusals](compatibility-testing.md#refusals)), and
-27 probes for the next run: 11 Level 0
+31 probes for the next run: 11 Level 0
 (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
 `_string` and `_map`, `level0/process_globals_undeclared_read_before_assign`,
 `level0/exception_message_substring`, and
 `level0/keyword_name_case_dim_const`, `_dim_multi_first`,
 `_dim_multi_second` and `_dim_no_value`,
 `level0/uninitialized_list_to_object` and
-`level0/uninitialized_list_compare_null`) and 16 Level 1
+`level0/uninitialized_list_compare_null`) and 20 Level 1
 (`level1/class_me_identity`, `level1/class_me_identity_object`,
 `level1/class_missing_initialize_call`, `level1/bytes_utf8_replacement`,
 `level1/bytes_charset_names` and `level1/bytes_bounds_message`,
 and `level1/system_property_set` and `level1/is_dev_tool`, which record
-source-backed rules task F implements, and the eight Regex probes of
-L1L11).
+source-backed rules task F implements, the eight Regex probes of
+L1L11 and the four DateTime probes of L1L12).
 
 - [x] `For` evaluates the step, then the limit, then the start (recording:
       `level0/for_evaluation_order`). That the start is assigned after the
@@ -1188,11 +1188,8 @@ refuses one only as a later level, it is pending as well
 
 Sources, signatures and candidate output for each question are in
 [research/level1-library.md](research/level1-library.md). L1L1 to L1L10
-have single-module probes, all recorded in run 25; FerroBASIC passes
-`regex_invalid_literal` and still refuses the other 13
-(`ferro_rejects = true`), which count as pending until task F implements
-them
-([later level](compatibility-testing.md#recorded-tests-of-a-later-level)).
+have single-module probes, all recorded in run 25, and FerroBASIC passes
+all 14 since task F implemented their members.
 The probes of L1L9 and L1L10 keep to the
 [test contract](compatibility-testing.md#machine-dependent-values) of owner decision
 [OD5](roadmap.md#m2-owner-decisions): UTC as the default zone, the clock
@@ -1276,7 +1273,7 @@ initialization keywords, rather than changed as part of research.
   `=false`. No clock or time zone is used. FerroBASIC refuses DateTime as
   a Level 1 object.
   Recording run 25: `date=true; time=true`: the setters check the patterns at
-  run time.
+  run time. Implemented (task F), with the JDK's messages.
 - [x] **L1L8 — Smart date/time Object operand binding.**
   `level1/smart_datetime_object`: numeric text in Object gives
   `d=true; t=true; dt=true` if the runtime helper performs coercion;
@@ -1285,7 +1282,8 @@ initialization keywords, rather than changed as part of research.
   independent of locale and zone. FerroBASIC refuses DateTime and all
   three formatters at Level 0.
   Recording run 25: `d=true; t=true; dt=true`: the runtime helper converts the
-  Object's numeric text.
+  Object's numeric text. Implemented (task F): the formatters take any
+  value, read as a `Long`.
 - [x] **L1L9 — DateTime and the machine's clock and zone.** OD5 settles
   the [test contract](compatibility-testing.md#machine-dependent-values): the
   recorder forces `-Duser.timezone=UTC`, a test never prints a value
@@ -1315,7 +1313,9 @@ initialization keywords, rather than changed as part of research.
   `hour=0`, `01/01/1970 00:00:00`); `after=true`, `ordered=true`,
   `quick=true`, `total=5000050000`, so no re-run is needed; and TimeParse's
   date part is the start of today in UTC (`midnight=true`, `afternoon=true`,
-  `noon=true`).
+  `noon=true`). Implemented (task F): the three tests pass, and a zone
+  other than UTC, GMT or a fixed offset stops the members that need it
+  with `ferro.NotSupportedError` until `SetTimeZone` sets a fixed one.
 - [ ] DST gaps and overlaps of a real zone (L1L9): still open with no
   probe, as they need a per-test zone that the contract does not provide.
 - [x] **L1L10 — The process environment and system properties.** OD5
@@ -1388,6 +1388,30 @@ initialization keywords, rather than changed as part of research.
   not known. FerroBASIC refuses these conversions in `ferro check`, and
   printing a `Type` that holds a Matcher stops the program with
   `ferro.NotSupportedError`; no probe yet.
+- [ ] **L1L12 — B4J's DateTime on the recording machine's JDK.** jCore's
+  `DateTime` hands its patterns to `SimpleDateFormat` and its arithmetic
+  to a US `GregorianCalendar`, and FerroBASIC's own engine
+  (`crates/interp/src/java_date/`) reproduces them, checked against a
+  JDK, so the rules come from Java. These probes check, on the recording
+  machine's JVM, what a program meets most, each line a labelled result
+  whose JDK 19 value the probe's comment gives:
+  - `level1/datetime_device_defaults`: `DeviceDefaultDateFormat` and
+    `DeviceDefaultTimeFormat` in `en-US`: JDK 19's `MMM d, y` and
+    `h:mm:ss a`; JDK 20's CLDR 42 puts a narrow no-break space (8239)
+    before `a`, which the probe prints as its code.
+  - `level1/datetime_format_letters`: every pattern letter in UTC and in
+    zones `SetTimeZone` makes, the week year, zone names and offsets.
+  - `level1/datetime_parse_strict`: strict parsing: a prefix, blanks, the
+    width of adjacent numbers, invalid dates, a two-digit year and a week
+    date.
+  - `level1/datetime_add_calendar`: `Add` at a month's end and across the
+    Julian to Gregorian change of 1582, and its fields.
+
+  FerroBASIC runs them with JDK 19's rules meanwhile. A recording that
+  differs reopens the rule it shows. The formats of a locale other than
+  `en-US`, and zone names other than UTC's and GMT's in parsing, are not
+  implemented: FerroBASIC refuses them at run time, as their tables are
+  not known.
 
 ## Porting
 

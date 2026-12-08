@@ -1,0 +1,176 @@
+//! jCore's `DateTime` and the `$date{}`, `$time{}` and `$datetime{}`
+//! formatters in running programs. The calendar, pattern, format and
+//! parse engine's own tests are in `src/java_date/`; the expected values
+//! here are OpenJDK's, in the reference settings (UTC, `en-US`).
+
+mod common;
+
+use common::{app_start, run_on};
+use ferro_interp::Host;
+
+fn host(env: &[(&str, &str)]) -> Host {
+    Host::from_env(
+        env.iter()
+            .map(|&(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+    )
+}
+
+fn reference() -> Host {
+    host(&[("TZ", "UTC"), ("LC_ALL", "en_US.UTF-8")])
+}
+
+fn output_on(host: &Host, body: &str) -> String {
+    let (stdout, outcome) = run_on(host, &app_start(body));
+    assert_eq!(outcome.error, None, "{stdout}");
+    stdout
+}
+
+fn output(body: &str) -> String {
+    output_on(&reference(), body)
+}
+
+/// What the program printed before it stopped, and the error it stopped with.
+fn failure_on(host: &Host, body: &str) -> (String, String) {
+    let (stdout, outcome) = run_on(host, &app_start(body));
+    let error = outcome.error.expect("the program to stop with an error");
+    (stdout, format!("{error:?}"))
+}
+
+#[test]
+fn formats_and_constants() {
+    let out = output(
+        r#"Dim t As Long = 1700000000123
+Log(DateTime.Date(t) & " " & DateTime.Time(t))
+Log(DateTime.DateFormat & " " & DateTime.TimeFormat)
+Log(DateTime.TicksPerSecond & " " & DateTime.TicksPerMinute & " " & DateTime.TicksPerHour & " " & DateTime.TicksPerDay)
+DateTime.DateFormat = "EEEE, d MMMM yyyy G 'w'w D F u a h K k z Z X XXX S"
+Log(DateTime.Date(t))
+DateTime.SetTimeZone(-3.5)
+Log(DateTime.Date(t))
+Log(DateTime.TimeZoneOffset & " " & DateTime.GetTimeZoneOffsetAt(0))"#,
+    );
+    assert_eq!(
+        out,
+        "11/14/2023 22:13:20\nMM/dd/yyyy HH:mm:ss\n1000 60000 3600000 86400000\n\
+         Tuesday, 14 November 2023 AD w46 318 2 2 PM 10 10 22 UTC +0000 Z Z 123\n\
+         Tuesday, 14 November 2023 AD w46 318 2 2 PM 6 6 18 GMT-03:30 -0330 -03 -03:30 123\n\
+         -3.5 -3.5\n"
+    );
+}
+
+#[test]
+fn device_default_formats() {
+    // JDK 19's en-US patterns (CLDR 41), before JDK 20's narrow no-break
+    // space before AM and PM.
+    let out =
+        output("Log(DateTime.DeviceDefaultDateFormat & \"|\" & DateTime.DeviceDefaultTimeFormat)");
+    assert_eq!(out, "MMM d, y|h:mm:ss a\n");
+}
+
+#[test]
+fn smart_string_formatters() {
+    let out = output(
+        r#"Dim o As Object = "86400000"
+DateTime.TimeFormat = "HH:mm"
+Log($"${0} $date{0} $Time{0} $DateTime{o}"$)"#,
+    );
+    assert_eq!(out, "0 01/01/1970 00:00 01/02/1970 00:00\n");
+}
+
+#[test]
+fn fields_and_add() {
+    let out = output(
+        r#"Dim t As Long = 1706702400000 ' 2024-01-31T12:00:00Z, a Wednesday
+Log(DateTime.GetYear(t) & " " & DateTime.GetMonth(t) & " " & DateTime.GetDayOfMonth(t) & " " & DateTime.GetDayOfYear(t) & " " & DateTime.GetDayOfWeek(t) & " " & DateTime.GetHour(t) & " " & DateTime.GetMinute(t) & " " & DateTime.GetSecond(t))
+Log(DateTime.Add(t, 0, 1, 0)) ' pinned to 29 February
+Log(DateTime.Date(DateTime.Add(t, -1, 0, -31)))
+Dim before As Long = -12219292800001 ' the last millisecond of the Julian calendar
+Log(DateTime.GetYear(before) & " " & DateTime.GetMonth(before) & " " & DateTime.GetDayOfMonth(before) & " " & DateTime.GetDayOfYear(before) & " " & DateTime.GetDayOfWeek(before))"#,
+    );
+    assert_eq!(
+        out,
+        "2024 1 31 31 4 12 0 0\n1709208000000\n12/31/2022\n1582 10 4 277 5\n"
+    );
+}
+
+#[test]
+fn parsing() {
+    let out = output(
+        r#"Log(DateTime.DateParse("02/29/2024"))
+Log(DateTime.DateParse("2/3/2020xyz")) ' a prefix is enough
+Log(DateTime.DateParse(" 01/02/2020"))
+For Each s As String In Array As String("02/30/2023", "13/01/2020")
+    Try
+        Log(DateTime.DateParse(s))
+    Catch
+        Log(LastException.Message)
+    End Try
+Next
+DateTime.SetTimeZone(2) ' 01:30 at +2 is 23:30 the day before in UTC
+Log(DateTime.DateTimeParse("01/01/2020", "01:30:00"))
+Dim today As Long = DateTime.TimeParse("00:00:00")
+Log((today + 2 * DateTime.TicksPerHour) Mod DateTime.TicksPerDay)"#,
+    );
+    assert_eq!(
+        out,
+        "1709164800000\n1580688000000\n1577923200000\n\
+         java.text.ParseException: Unparseable date: \"02/30/2023\"\n\
+         java.text.ParseException: Unparseable date: \"13/01/2020\"\n\
+         1577835000000\n0\n"
+    );
+}
+
+#[test]
+fn invalid_patterns_raise_at_the_setters() {
+    let out = output(
+        r#"For Each p As String In Array As String("yyyy-MM-dd'T", "bad", "XXXX")
+    Try
+        DateTime.DateFormat = p
+    Catch
+        Log(LastException.Message)
+    End Try
+Next
+Log(DateTime.DateFormat & " " & DateTime.TimeFormat)"#,
+    );
+    assert_eq!(
+        out,
+        "java.lang.IllegalArgumentException: Unterminated quote\n\
+         java.lang.IllegalArgumentException: Illegal pattern character 'b'\n\
+         java.lang.IllegalArgumentException: invalid ISO 8601 format: length=4\n\
+         MM/dd/yyyy HH:mm:ss\n"
+    );
+}
+
+#[test]
+fn a_real_zone_is_refused_until_set_time_zone() {
+    let h = host(&[("TZ", "Europe/Rome"), ("LC_ALL", "en_US.UTF-8")]);
+    let (out, error) = failure_on(&h, "Log(DateTime.TicksPerDay)\nLog(DateTime.Date(0))");
+    assert_eq!(out, "86400000\n");
+    assert!(
+        error.contains("NotSupported") || error.contains("L1L9"),
+        "{error}"
+    );
+    let out = output_on(&h, "DateTime.SetTimeZone(1)\nLog(DateTime.Time(0))");
+    assert_eq!(out, "01:00:00\n");
+    // A two-digit year far from the edge of its hundred years does not
+    // depend on the zone the formats were made in.
+    let out = output_on(
+        &h,
+        "DateTime.SetTimeZone(1)\nDateTime.DateFormat = \"yy\"\nLog(DateTime.GetYear(DateTime.DateParse(\"05\")))",
+    );
+    assert_eq!(out, "2005\n");
+}
+
+#[test]
+fn another_locale_is_refused_where_it_formats() {
+    let h = host(&[("TZ", "UTC"), ("LC_ALL", "it_IT.UTF-8")]);
+    let out = output_on(&h, "Log(DateTime.GetYear(0) & \" \" & DateTime.DateFormat)");
+    assert_eq!(out, "1970 MM/dd/yyyy\n");
+    let (out, error) = failure_on(&h, "Log(DateTime.Date(0))");
+    assert_eq!(out, "");
+    assert!(
+        error.contains("it-IT") && error.contains("en_US.UTF-8"),
+        "{error}"
+    );
+}

@@ -170,6 +170,8 @@ pub struct Machine<'p, 'w> {
     pub(crate) patterns: HashMap<(Str, i32), Rc<crate::java_regex::Pattern>>,
     /// The machine the program runs on.
     pub host: Host,
+    /// jCore's `DateTime`, made at its first use.
+    pub(crate) datetime: Option<crate::java_date::DateTime>,
     /// The JVM's system properties: the host's initial ones, then what
     /// `SetSystemProperty` sets.
     pub properties: Properties,
@@ -213,6 +215,7 @@ impl<'p, 'w> Machine<'p, 'w> {
             },
             strings: HashMap::new(),
             host: Host::reference(),
+            datetime: None,
             properties: Vec::new(),
         }
     }
@@ -225,6 +228,14 @@ impl<'p, 'w> Machine<'p, 'w> {
             .map(|(k, v)| (k.encode_utf16().collect(), v.encode_utf16().collect()))
             .collect();
         self.host = host;
+    }
+
+    /// jCore's `DateTime`, made at the first use, as each B4J thread makes
+    /// its own.
+    pub(crate) fn datetime(&mut self) -> &mut crate::java_date::DateTime {
+        let host = &self.host;
+        self.datetime
+            .get_or_insert_with(|| crate::java_date::DateTime::new(host, now_millis()))
     }
 
     /// Runs `func` with `args` to completion.
@@ -663,7 +674,16 @@ impl<'p, 'w> Machine<'p, 'w> {
             }
             Rvalue::Format { format, value } => {
                 let v = self.operand(locals, value);
-                Value::str(&smart_format(format, &v, program)?)
+                if matches!(format.as_str(), "date" | "time" | "datetime") {
+                    // `BA.ObjectToLongNumber`, then DateTime's formats.
+                    let ticks = match convert(v, &Ty::Object, &Ty::Long, program)? {
+                        Value::Long(t) => t,
+                        _ => return Err(Exc::internal("expected a Long").into()),
+                    };
+                    Value::from_utf16(self.datetime().smart(format, ticks)?)
+                } else {
+                    Value::str(&smart_format(format, &v, program)?)
+                }
             }
             Rvalue::IterSize(c) => {
                 let c = self.operand(locals, c);
@@ -894,6 +914,14 @@ pub fn compare(
                 compare(op, CmpKind::Object, l, r, program)
             }
         }
+    }
+}
+
+/// `System.currentTimeMillis()`.
+pub fn now_millis() -> i64 {
+    match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        Ok(d) => d.as_millis() as i64,
+        Err(e) => -(e.duration().as_millis() as i64),
     }
 }
 

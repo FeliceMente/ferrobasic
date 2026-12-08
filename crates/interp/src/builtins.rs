@@ -119,6 +119,10 @@ fn arg(args: &[Value], i: usize) -> Result<&Value, Exc> {
     args.get(i).ok_or_else(|| Exc::internal("missing argument"))
 }
 
+fn text_value(s: Vec<u16>) -> Value {
+    Value::from_utf16(s)
+}
+
 fn text(s: Vec<u16>) -> Value {
     Value::from_utf16(s)
 }
@@ -649,7 +653,97 @@ impl Machine<'_, '_> {
 
             MatcherFind | MatcherGroup | MatcherGroupCount | MatcherMatch | MatcherGetStart
             | MatcherGetEnd | MatcherIsInitialized => Ok(matcher_member(b, &recv()?, &args)?),
+
+            DateTimeNow
+            | DateTimeTicksPerSecond
+            | DateTimeTicksPerMinute
+            | DateTimeTicksPerHour
+            | DateTimeTicksPerDay
+            | DateTimeDate
+            | DateTimeTime
+            | DateTimeDateParse
+            | DateTimeTimeParse
+            | DateTimeDateTimeParse
+            | DateTimeDateFormat
+            | DateTimeTimeFormat
+            | DateTimeSetDateFormat
+            | DateTimeSetTimeFormat
+            | DateTimeDeviceDefaultDateFormat
+            | DateTimeDeviceDefaultTimeFormat
+            | DateTimeSetTimeZone
+            | DateTimeTimeZoneOffset
+            | DateTimeGetTimeZoneOffsetAt
+            | DateTimeGetYear
+            | DateTimeGetMonth
+            | DateTimeGetDayOfMonth
+            | DateTimeGetDayOfYear
+            | DateTimeGetDayOfWeek
+            | DateTimeGetHour
+            | DateTimeGetMinute
+            | DateTimeGetSecond
+            | DateTimeAdd => Ok(self.datetime_member(b, &args)?),
         }
+    }
+
+    /// jCore's `DateTime` (`java_date/datetime.rs`).
+    fn datetime_member(&mut self, b: Builtin, args: &[Value]) -> Result<Value, Exc> {
+        use Builtin::*;
+        let long = |i: usize| -> Result<i64, Exc> {
+            arg(args, i)?
+                .integer_i64()
+                .ok_or_else(|| Exc::internal("expected a Long"))
+        };
+        let int = |i: usize| arg(args, i).and_then(int_of);
+        let text = |i: usize| -> Result<Option<&[u16]>, Exc> {
+            match arg(args, i)? {
+                Value::Str(s) => Ok(Some(s.as_slice())),
+                Value::Null => Ok(None),
+                _ => Err(Exc::internal("expected a String")),
+            }
+        };
+        let now = crate::machine::now_millis;
+        let fields = |d: &crate::java_date::DateTime| d.fields(long(0)?);
+        let d = self.datetime();
+        Ok(match b {
+            DateTimeNow => Value::Long(now()),
+            DateTimeTicksPerSecond => Value::Long(1_000),
+            DateTimeTicksPerMinute => Value::Long(60_000),
+            DateTimeTicksPerHour => Value::Long(3_600_000),
+            DateTimeTicksPerDay => Value::Long(86_400_000),
+            DateTimeDate => text_value(d.date(long(0)?)?),
+            DateTimeTime => text_value(d.time(long(0)?)?),
+            DateTimeDateParse => Value::Long(d.date_parse(text(0)?)?),
+            DateTimeTimeParse => Value::Long(d.time_parse(text(0)?, now())?),
+            DateTimeDateTimeParse => Value::Long(d.date_time_parse(text(0)?, text(1)?)?),
+            DateTimeDateFormat => text_value(d.date_format()),
+            DateTimeTimeFormat => text_value(d.time_format()),
+            DateTimeSetDateFormat => {
+                d.set_date_format(text(0)?)?;
+                Value::Null
+            }
+            DateTimeSetTimeFormat => {
+                d.set_time_format(text(0)?)?;
+                Value::Null
+            }
+            DateTimeDeviceDefaultDateFormat => text_value(d.device_date_format()?),
+            DateTimeDeviceDefaultTimeFormat => text_value(d.device_time_format()?),
+            DateTimeSetTimeZone => {
+                d.set_time_zone(arg(args, 0).and_then(f64_arg)?);
+                Value::Null
+            }
+            DateTimeTimeZoneOffset => Value::Double(d.time_zone_offset_at(now())?),
+            DateTimeGetTimeZoneOffsetAt => Value::Double(d.time_zone_offset_at(long(0)?)?),
+            DateTimeGetYear => Value::Int(fields(d)?.year as i32),
+            DateTimeGetMonth => Value::Int(fields(d)?.month as i32 + 1),
+            DateTimeGetDayOfMonth => Value::Int(fields(d)?.day_of_month as i32),
+            DateTimeGetDayOfYear => Value::Int(fields(d)?.day_of_year as i32),
+            DateTimeGetDayOfWeek => Value::Int(fields(d)?.day_of_week as i32),
+            DateTimeGetHour => Value::Int(fields(d)?.hour_of_day as i32),
+            DateTimeGetMinute => Value::Int(fields(d)?.minute as i32),
+            DateTimeGetSecond => Value::Int(fields(d)?.second as i32),
+            DateTimeAdd => Value::Long(d.add(long(0)?, int(1)?, int(2)?, int(3)?)?),
+            _ => return Err(Exc::internal("not a DateTime member")),
+        })
     }
 
     /// jCore's `Regex`: the methods without `2` pass options 0.

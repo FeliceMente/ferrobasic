@@ -404,8 +404,11 @@ fn undeclared_names() {
 fn later_level_features_have_precise_messages() {
     let d = errors(&program("Sleep(100)"));
     assert!(has(&d, "Level 2"), "{d:?}");
-    let d = errors(&program("Log(DateTime.Now)"));
-    assert!(has(&d, "DateTime"), "{d:?}");
+    let d = errors(&program("Log(Sender)"));
+    assert_eq!(
+        d,
+        ["`Sender` is not supported at Level 0: it needs events (Level 1)"]
+    );
     let d = errors(&program("Log(SubExists(Null, \"x\"))"));
     let message = "`SubExists` is not supported at Level 0: it needs dynamic calls (Level 2)";
     assert_eq!(d, [message]);
@@ -1131,12 +1134,36 @@ fn regex_and_matcher_members() {
 }
 
 #[test]
+fn datetime_members_and_properties() {
+    ok(&program(
+        "Log(DateTime.Date(DateTime.Now) & DateTime.TicksPerDay)\n\
+         DateTime.DateFormat = \"yyyy\"\nDateTime.timeformat = DateTime.DateFormat\n\
+         DateTime.SetTimeZone(5.5)\nLog(DateTime.Add(0, 1, 2, 3))",
+    ));
+    let d = errors(&program("DateTime.Now = 5"));
+    assert_eq!(d, ["cannot assign to this expression"]);
+    let d = errors(&program("Log(DateTime.Tomorrow)"));
+    assert_eq!(d, ["`DateTime` has no member `Tomorrow`"]);
+    let d = errors(&program("Log(DateTime)"));
+    assert_eq!(
+        d,
+        ["`DateTime` is used through its members, e.g. `DateTime.Now`"]
+    );
+    // Arguments convert as for any other call.
+    ok(&program(
+        "DateTime.DateFormat = 1.5\nLog(DateTime.GetYear(\"x\"))",
+    ));
+}
+
+#[test]
 fn smart_string_formatters() {
     ok(&program(
         "Dim x As Double = 2.5\nLog($\"${x} $1.2{x} $XML{\"<\"}\"$)",
     ));
-    let d = errors(&program("Log($\"$date{1}\"$)"));
-    assert!(has(&d, "DateTime"), "{d:?}");
+    // jCore takes any Object and reads it as a Long.
+    ok(&program(
+        "Dim o As Object = \"0\"\nLog($\"$date{1} $Time{o} $DateTime{DateTime.Now}\"$)",
+    ));
     let d = errors(&program("Log($\"$foo{1}\"$)"));
     assert!(has(&d, "unknown smart string formatter"), "{d:?}");
 }
