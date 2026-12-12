@@ -213,20 +213,22 @@ answer.
 
 Runtime questions investigated in `crates/mir` and `crates/interp`. Checked
 items link their evidence; unchecked parts still need investigation or probes.
-After recording run 25 ([report](research/recording-run-25.md)), 118
-tests are pending and none has a provisional result: 75 recorded Level 1
-and 2 tests FerroBASIC does not build yet (67 Level 1, 8 Level 2), 12
+After recording run 25 ([report](research/recording-run-25.md)) and the
+module table of task F, 116
+tests are pending and none has a provisional result: 64 recorded Level 1
+and 2 tests FerroBASIC does not build yet (56 Level 1, 8 Level 2), 6
 negative Level 1 and 2 tests it refuses only as a later level
 ([refusals](compatibility-testing.md#refusals)), and
-31 probes for the next run: 11 Level 0
+46 probes for the next run: 11 Level 0
 (`level0/process_globals_for_each_untyped_named_like_builtin_type_int`,
 `_string` and `_map`, `level0/process_globals_undeclared_read_before_assign`,
 `level0/exception_message_substring`, and
 `level0/keyword_name_case_dim_const`, `_dim_multi_first`,
 `_dim_multi_second` and `_dim_no_value`,
 `level0/uninitialized_list_to_object` and
-`level0/uninitialized_list_compare_null`) and 20 Level 1
-(`level1/class_me_identity`, `level1/class_me_identity_object`,
+`level0/uninitialized_list_compare_null`) and 35 Level 1
+(the fifteen module probes of Q37 to Q48 in [Level 1](#level-1),
+`level1/class_me_identity`, `level1/class_me_identity_object`,
 `level1/class_missing_initialize_call`, `level1/bytes_utf8_replacement`,
 `level1/bytes_charset_names` and `level1/bytes_bounds_message`,
 and `level1/system_property_set` and `level1/is_dev_tool`, which record
@@ -912,7 +914,10 @@ evidence, while unchecked parts remain open:
 
 Language questions of [spec/level1.md](spec/level1.md#questions-for-probes).
 Recording run 25 ([report](research/recording-run-25.md)) settles all but
-one. FerroBASIC builds none of these programs yet: the harnesses count a
+one. FerroBASIC builds the module programs of Q1 to Q8 (task F of
+[#146](https://github.com/FeliceMente/ferrobasic/issues/146)), and refuses
+what came up as open with them (Q36 to Q48, below). It builds none of the
+others yet: the harnesses count a
 recorded test of several modules
 ([layout](compatibility-testing.md#test-file-layout)), or a recorded
 single-file test it refuses
@@ -970,6 +975,60 @@ refuses one only as a later level, it is pending as well
 - [x] **Q8 — Cross-module type spelled Module2.Pt.** Recording run 25,
   `level1/module_type_qualified`: refused, "Unknown type: module2" (a negative
   test).
+- [ ] **Q36 — Order of `Process_Globals` with two other modules or
+  more.** The recordings cover Main and one module, and the recorder
+  names a test's modules in name order (`Module<n>` lines sorted by name),
+  so they cannot tell name order from `Module<n>` order. FerroBASIC runs
+  them in `Module<n>` order meanwhile, and does not call that order
+  recorded. A probe needs the recorder to write `Module<n>` lines in
+  another order than the modules' names.
+- [ ] **Q37 — Assign another module's variable.** Probe
+  `level1/module_public_write` prints `9` if `Module2.X = 9` sets it.
+  FerroBASIC refuses the assignment as not known yet.
+- [ ] **Q38 — Read another module's `Const`.** Probe
+  `level1/module_const_read` prints `3` if `Module2.C` reads it.
+  FerroBASIC refuses it as not known yet.
+- [ ] **Q39 — Read a variable another module declares by a loop.** Probe
+  `level1/module_loop_global_read` prints `3` if `Module2.I` reads the
+  counter of Module2's `For I`. FerroBASIC refuses it, and a variable
+  only an assignment declares, as not known yet.
+- [ ] **Q40 — A module's own name as a prefix.** Probe
+  `level1/module_own_prefix` prints `main f` if `Main.F` calls Main's own
+  `F`. FerroBASIC refuses it as not known yet.
+- [ ] **Q41 — A module's name as an `Object`.** Probe
+  `level1/module_value_object` prints `true` if `Module2` is `Null` there
+  too, `false` if it is an object. FerroBASIC accepts the name as a value
+  only as `Log`'s argument (recorded: `null`), and refuses it elsewhere as
+  not known yet.
+- [ ] **Q42 — Two modules declare a Type of one name.** Probe
+  `level1/module_type_twice` prints Main's class or Module2's. FerroBASIC
+  refuses the second declaration as not known yet.
+- [ ] **Q43 — A module variable or a Type named like a module.** Probes
+  `level1/module_name_global` (`4` if the variable wins, `null` if the
+  module does) and `level1/module_name_type`. FerroBASIC refuses both
+  declarations as not known yet.
+- [ ] **Q44 — Calls only the program's start makes.** Probes
+  `level1/module_process_globals_call` (`module2 globals` twice if Main can
+  call `Module2.Process_Globals`) and `level1/module_appstart_call`
+  (`appstart` twice if Module2 can call `Main.AppStart`). FerroBASIC
+  refuses both calls as not known yet.
+- [ ] **Q45 — A parameter named like a module, before a dot.** Probe
+  `level1/module_name_parameter_member` prints `2` if `Module2.Length` is
+  the `String` parameter's length, `5` if it is Module2's variable.
+  FerroBASIC refuses it as not known yet; the bare parameter wins
+  (recorded: `level1/module_name_parameter`).
+- [ ] **Q46 — A loop variable named like a module.** Probe
+  `level1/module_name_loop` prints `1` and `2` if `For Module2 = 1 To 2`
+  builds, as a `Dim` of the name does not (recorded:
+  `level1/module_name_local`). FerroBASIC refuses it, and a local only an
+  assignment declares, as not known yet.
+- [ ] **Q47 — A module's name as a statement or with arguments.** Probes
+  `level1/module_name_statement` (`sub` if the statement `Module2` calls
+  the Sub of that name) and `level1/module_name_arguments` (`6` if
+  `Module2(3)` does). FerroBASIC refuses both as not known yet.
+- [ ] **Q48 — A variable declared `Private`, then `Public`.** Probe
+  `level1/module_mixed_visibility` prints `2` if Main reads `Module2.V`.
+  FerroBASIC refuses the read as not known yet.
 - [x] **Q9 — Class without Initialize.** Recording run 25,
   `level1/class_missing_initialize`: builds, and the field of an instance
   never initialized reads its default: `declared`, `0`.
@@ -979,7 +1038,7 @@ refuses one only as a later level, it is pending as well
   `level1/class_missing_initialize_call` prints `after=5` if the call runs
   `Class_Globals` (`Public N As Int = 5`), `after=0` if it builds without
   running it; a build refusal prints nothing. FerroBASIC does not build
-  several modules yet.
+  classes yet.
 - [x] **Q9 — Class without Class_Globals.** Recording run 25,
   `level1/class_missing_class_globals`: refused, "Sub class_globals is
   missing." (a negative test).

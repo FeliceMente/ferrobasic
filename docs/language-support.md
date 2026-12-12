@@ -9,7 +9,8 @@ conformance tests in [`tests/conformance/level0/`](../tests/conformance/level0/)
 FerroBASIC currently implements **Level 0**: one console code module, run by
 the interpreter (`ferro run`) or bundled into a standalone executable
 (`ferro bundle`), or explored in the stateful `ferro repl` (which supplies
-the session structure instead of requiring AppStart/Process_Globals).
+the session structure instead of requiring AppStart/Process_Globals). Of
+Level 1, it builds a console project's several code modules.
 What a level contains, and the milestone that brings it, is
 in [spec/level0.md](spec/level0.md#language-levels) and
 [roadmap.md](roadmap.md).
@@ -38,7 +39,7 @@ The "not yet" rows come from the
 | A single code module (`.bas`) | ✅ | the main module of a B4J non-UI app; [cli.md](spec/cli.md#inputs) |
 | A B4J console project (`.b4j`), or the folder holding it | 🟡 | only a console app with the `jcore` library and no files; each line that stands in the way is an error ([project-files.md](spec/project-files.md)). Its modules are read (`Module<n>`, local or `|relative|`), each in its own file in diagnostics; one that cannot be found, and a class module, are errors. `ferro bundle` writes its program, every module embedded, into the project's folder ([cli.md](spec/cli.md#commands)). |
 | `Sub Process_Globals`, `Sub AppStart (Args() As String)` | ✅ | both required for file programs, as in B4J; REPL submissions omit them; [level0.md](spec/level0.md#program-structure); tests `process_globals_for`, `exit_code`, `missing_process_globals` |
-| Several modules, calling another module's Subs | ❌ | Level 1. A project's code modules are read and parsed, then the program is refused: "programs with several modules arrive at Level 1 (not implemented yet)". Startup, access and name resolution are recorded (run 25), not implemented yet. Tests include `level1/process_globals_order`, `level1/process_globals_unused` and `level1/module_unprefixed_call`. [Module probes](spec/level1.md#modules-1). |
+| Several code modules: `Module2.X`, `Module2.F(…)`, `Public`/`Private`/`Dim`, Types across modules | 🟡 | Level 1 ([level1.md](spec/level1.md#modules)): every module's `Process_Globals` before `AppStart`, Main's first; another module's public variables read and its public Subs called through its name, in any case; each module its own names; Types named without their module; `Log(Module2)` prints `null`; B4J's refusals (a module without `Process_Globals`, an unprefixed call, `Private` members, a local `Dim` named like a module, `Module2.Pt`). Tests include `level1/process_globals_order`, `level1/module_same_sub_name`, `level1/module_type_unqualified` and `level1/module_private_field` (negative). *(open)*, refused as not known yet: the order of two other modules or more (run in `Module<n>` order), assigning another module's variable, its `Const`s and loop variables, a module's own name as a prefix, its name as a value elsewhere than `Log`'s argument, and other names that collide with a module ([probes Q36 to Q48](spec/level1.md#modules-after-run-25)). `ferro lsp` checks a buffer with its project's other modules ([language-server.md](language-server.md#project-and-module-behavior)). |
 | Class modules (`Class_Globals`, `Initialize`, `Me`) | ❌ | Level 1. Class structure, initialization, properties and identity are recorded (run 25), not implemented yet; `Me = Other` is *(open)*: probe `level1/class_me_identity_object`. Tests include `level1/class_missing_class_globals` (negative), `level1/class_initialize_twice` and `level1/class_equal_alias`. [Class probes](spec/level1.md#classes-1). |
 | UI apps (`AppType=JavaFX`, `Form`, layouts), B4XPages | ❌ | Level 4 |
 | B4A, B4i and B4R projects | ❌ | later milestones ([roadmap.md](roadmap.md)) |
@@ -175,7 +176,7 @@ The "not yet" rows come from the
 | JVM backend: real B4J projects unchanged | ❌ | M3 |
 | Native and WebAssembly backends, microcontrollers | ❌ | M4, M5 |
 | REPL: `ferro repl` | ✅ | persistent statements, expressions, Subs and Types; terminal line editing and bounded in-memory multiline history; [tutorial](tutorial.md#9-the-interactive-repl); [deferred improvements](spec/cli.md#deferred-repl-improvements) |
-| Language server | ✅ | `ferro lsp`: Level 0 diagnostics for open buffers; [setup and project limitations](language-server.md); other editor features are deferred |
+| Language server | ✅ | `ferro lsp`: diagnostics for open buffers, each checked with its project's modules; [setup and project limitations](language-server.md); other editor features are deferred |
 | Formatter | ❌ | planned, not scheduled; `ferro fmt` is reserved |
 
 ## Keeping this page current

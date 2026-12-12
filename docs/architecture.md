@@ -165,12 +165,13 @@ item 3 diagnostics are implemented; the remaining tools are planned.
    completed mutations. See [the specification](spec/cli.md#interactive-repl)
    and [tutorial](tutorial.md#9-the-interactive-repl).
 3. **Language Server**: `ferro lsp` implements diagnostics in `crates/cli/src/lsp.rs`,
-   sharing `ferro-cli::check` and its header validation without changing HIR.
-   A serial event loop checks full open-buffer snapshots and publishes versioned
-   diagnostics; the process never reads or writes source files. The project
-   loader can resolve module paths, but the compiler still refuses multi-module
-   projects at Level 0. [The server guide](language-server.md) specifies that
-   boundary and position encodings. Type hover, completion, go to definition,
+   sharing `ferro-cli::check_program` and its header validation without changing HIR.
+   A serial event loop checks full open-buffer snapshots, each with its
+   project's other modules (`ferro-project::load_text_with` puts open buffers
+   in place of their files, and reads the others), and publishes versioned
+   diagnostics for open buffers; it never writes files.
+   [The server guide](language-server.md) specifies how a buffer's project
+   is found and position encodings. Type hover, completion, go to definition,
    rename and formatting remain planned.
 4. **Debug Adapter** on the interpreter: breakpoints, stepping, locals. Native
    binaries are debugged through LLDB later.

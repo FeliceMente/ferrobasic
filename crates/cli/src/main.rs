@@ -382,6 +382,12 @@ fn execute(sources: &ferro_cli::Sources, module: &ferro_hir::Module, args: &[Str
         &mut stderr.lock(),
     );
     if let Some(error) = &outcome.error {
+        // The statement's own module: its file's line, and its name.
+        let file = sources
+            .files
+            .get(error.module as usize)
+            .unwrap_or(sources.main());
+        let text = &file.text;
         let (line, _) = LineIndex::new(text).locate(text, usize::from(error.range.start()));
         let detail = if error.message.is_empty() {
             error.kind.to_string()
@@ -389,7 +395,8 @@ fn execute(sources: &ferro_cli::Sources, module: &ferro_hir::Module, args: &[Str
             format!("{}: {}", error.kind, error.message)
         };
         err(&format!(
-            "Error occurred on line: {line} (Main)\n{detail}\n"
+            "Error occurred on line: {line} ({})\n{detail}\n",
+            file.name
         ));
     }
     ExitCode::from(exit_status(outcome.exit_code))

@@ -12,7 +12,9 @@ mod file;
 mod project;
 
 pub use file::{HeaderFile, Line, Lines, MetaFile};
-pub use project::{Build, FileEntry, Module, ModuleRef, ModuleText, Project, load, load_text};
+pub use project::{
+    Build, FileEntry, Module, ModuleRef, ModuleText, Project, load, load_text, load_text_with,
+};
 
 /// One `Key=Value` line of a header.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,8 +67,7 @@ pub struct Problem {
     pub message: String,
 }
 
-/// Checks a project file (`.b4j`) read on its own, as the language server
-/// does: Level 0 runs only a console program (`AppType=StandardJava`) whose
+/// Checks a project file (`.b4j`) read on its own: Level 0 runs only a console program (`AppType=StandardJava`) whose
 /// one library is jCore, with no other module and no file of its own. Every
 /// problem is reported, each at its header line. Other keys (`Build1`,
 /// `Group`, `Version`, the `NumberOf…` counts) only describe the project in

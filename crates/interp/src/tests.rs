@@ -97,6 +97,7 @@ impl Fb {
     fn build(self) -> Function {
         Function {
             name: self.name,
+            module: 0,
             params: self.params,
             locals: self.locals,
             ret: self.ret,
@@ -155,6 +156,7 @@ impl Pb {
             init,
             entry: id,
             package: None,
+            modules: Vec::new(),
         };
         validate(&program).unwrap();
         program
@@ -1327,6 +1329,7 @@ fn records() {
     let id = RecordId(0);
     let init = pb.reserve();
     pb.records.push(Record {
+        module: 0,
         name: "Item".into(),
         fields: vec![
             RecordField {
@@ -2000,6 +2003,7 @@ fn sub_lists_are_read_only_views() {
             ty: Ty::Record(id),
         });
     pb.records.push(Record {
+        module: 0,
         name: "T".into(),
         fields: vec![RecordField {
             name: "N".into(),
@@ -2097,6 +2101,7 @@ fn case_insensitive_sorts_and_null() {
     let id = RecordId(0);
     let init = pb.reserve();
     pb.records.push(Record {
+        module: 0,
         name: "T".into(),
         fields: vec![RecordField {
             name: "Name".into(),

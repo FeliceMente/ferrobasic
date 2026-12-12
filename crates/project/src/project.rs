@@ -321,6 +321,18 @@ pub fn load(path: &Path) -> Result<Project, String> {
 /// `path`: the project file is not read again, only its `.b4j.meta` file
 /// and its modules.
 pub fn load_text(path: &Path, text: &str) -> Result<Project, String> {
+    load_text_with(path, text, &|_| None)
+}
+
+/// [`load_text`], with the text of some module files given by `open`
+/// instead of read from disk: the language server's unsaved buffers. Each
+/// module is still found on disk ([`ModuleRef::find`]); `open` gets the path
+/// found, and its answer, when it has one, is the module's text.
+pub fn load_text_with(
+    path: &Path,
+    text: &str,
+    open: &dyn Fn(&Path) -> Option<String>,
+) -> Result<Project, String> {
     let file = HeaderFile::parse(text).ok_or_else(|| {
         format!(
             "{}: not a project file: it has no header ending with `@EndOfDesignText@`",
@@ -356,6 +368,9 @@ pub fn load_text(path: &Path, text: &str) -> Result<Project, String> {
         }
         let reference = ModuleRef::parse(value);
         let read = reference.find(&dir).and_then(|found| {
+            if let Some(text) = open(&found) {
+                return Ok((found, text));
+            }
             fs::read_to_string(&found)
                 .map(|text| (found.clone(), text))
                 .map_err(|e| format!("{}: {e}", found.display()))

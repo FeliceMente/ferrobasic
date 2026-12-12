@@ -162,6 +162,9 @@ pub struct Machine<'p, 'w> {
     frames: Vec<Frame>,
     /// The error caught by the innermost `Catch` that ran.
     pub last_exception: Option<Rc<Exc>>,
+    /// The module of the statement that raised the uncaught error, once
+    /// one stops the program.
+    pub error_module: u32,
     pub random: Option<JavaRandom>,
     pub out: Output<'w>,
     /// String constants, converted to UTF-16 once (keyed by address).
@@ -206,6 +209,7 @@ impl<'p, 'w> Machine<'p, 'w> {
             globals,
             frames: Vec::new(),
             last_exception: None,
+            error_module: 0,
             random: None,
             patterns: HashMap::new(),
             out: Output {
@@ -356,6 +360,9 @@ impl<'p, 'w> Machine<'p, 'w> {
     /// as it is.
     fn raise(&mut self, e: Exc, range: TextRange) -> Result<(), Stop> {
         let catchable = !matches!(e.kind, STACK_OVERFLOW | OUT_OF_MEMORY | NOT_SUPPORTED);
+        if let Some(frame) = self.frames.last() {
+            self.error_module = self.program.function(frame.func).module;
+        }
         while let Some(frame) = self.frames.last_mut() {
             let function = self.program.function(frame.func);
             if catchable && let Some(h) = function.blocks.get(frame.block).and_then(|b| b.handler) {

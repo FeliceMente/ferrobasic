@@ -444,11 +444,25 @@ fn a_test_of_several_modules_is_built_as_a_project() {
         });
         fixture
     };
+    // A module that builds runs as part of the project.
+    let built = with_module(
+        program(
+            "several-built",
+            Status::Recorded,
+            false,
+            Some(("expected", "module2\n1\n")),
+        ),
+        ferro_corpus::ModuleKind::StaticCode,
+        "Sub Process_Globals\n    Log(\"module2\")\nEnd Sub\n",
+    );
+    let v = judge(&built, &Target::Interp, DEFAULT_TIMEOUT);
+    assert_eq!(v.state, State::Pass, "{}", v.detail);
+    // The others use `Me` in a code module, refused as Level 1.
     let code = |fixture| {
         with_module(
             fixture,
             ferro_corpus::ModuleKind::StaticCode,
-            "Sub Process_Globals\nEnd Sub\n",
+            "Sub Process_Globals\nEnd Sub\n\nSub S\n    Log(Me)\nEnd Sub\n",
         )
     };
     let recorded = code(program(

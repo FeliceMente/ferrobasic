@@ -718,6 +718,17 @@ impl Lowerer {
                         expr.ty,
                     )),
                     ExprKind::Error => Err(Unassignable::Reported),
+                    // Only a module variable named through its module.
+                    ExprKind::Var(VarRef::Global(id)) => {
+                        let name = self.module.global(id).name.clone();
+                        let message = Refusal::asked(
+                            format!("`{name}` is a module variable of another module"),
+                            "this module may assign it",
+                        )
+                        .message();
+                        self.error(range(node), message);
+                        Err(Unassignable::Reported)
+                    }
                     _ => {
                         self.error(range(node), "cannot assign to this expression");
                         Err(Unassignable::Reported)

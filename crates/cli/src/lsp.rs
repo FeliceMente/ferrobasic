@@ -2,6 +2,7 @@
 //! publish results after a newer snapshot. No source is read from or written to disk.
 use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
@@ -74,38 +75,74 @@ fn error(output: &mut impl Write, id: &Value, code: i32, message: &str) -> io::R
 struct Document {
     text: String,
     version: i64,
+    /// The project it was last checked with: its project file's path.
+    project: Option<PathBuf>,
+    /// The diagnostics last published for it.
+    published: Value,
 }
 
-/// Classify the decoded URI path, leaving the original URI as the document key.
-/// Query/fragment text and the authority are not part of the source file name.
-fn is_project_uri(uri: &str) -> bool {
+/// The source part of a URI: its authority and its percent-decoded path,
+/// without query or fragment, which are not part of the file name.
+fn decoded_path(uri: &str) -> Option<(&str, &str, Vec<u8>)> {
     let resource = uri.split(['?', '#']).next().unwrap_or(uri);
-    let Some((_, rest)) = resource.split_once(':') else {
-        return false;
-    };
-    let path = if let Some(authority_path) = rest.strip_prefix("//") {
-        authority_path.split_once('/').map_or("", |(_, path)| path)
-    } else {
-        rest
+    let (scheme, rest) = resource.split_once(':')?;
+    let (authority, path) = match rest.strip_prefix("//") {
+        Some(authority_path) => match authority_path.split_once('/') {
+            Some((authority, path)) => (authority, path),
+            None => (authority_path, ""),
+        },
+        None => ("", rest),
     };
     let mut decoded = Vec::with_capacity(path.len());
     let mut bytes = path.bytes();
     while let Some(byte) = bytes.next() {
         if byte == b'%' {
             let hex = |byte: u8| (byte as char).to_digit(16).map(|n| n as u8);
-            let pair = bytes.next().and_then(hex).zip(bytes.next().and_then(hex));
-            let Some((high, low)) = pair else {
-                return false;
-            };
+            let (high, low) = bytes.next().and_then(hex).zip(bytes.next().and_then(hex))?;
             decoded.push(high * 16 + low);
         } else {
             decoded.push(byte);
         }
     }
-    decoded
-        .rsplit(|byte| *byte == b'/')
-        .next()
-        .is_some_and(|name| name.len() >= 4 && name[name.len() - 4..].eq_ignore_ascii_case(b".b4j"))
+    Some((scheme, authority, decoded))
+}
+
+/// Classify the decoded URI path, leaving the original URI as the document key.
+/// Query/fragment text and the authority are not part of the source file name.
+fn is_project_uri(uri: &str) -> bool {
+    decoded_path(uri).is_some_and(|(_, _, path)| {
+        path.rsplit(|byte| *byte == b'/')
+            .next()
+            .is_some_and(|name| {
+                name.len() >= 4 && name[name.len() - 4..].eq_ignore_ascii_case(b".b4j")
+            })
+    })
+}
+
+/// The file a `file:` URI names on this machine, if it names one: no other
+/// scheme, and no host but `localhost`.
+fn file_path(uri: &str) -> Option<PathBuf> {
+    let (scheme, authority, path) = decoded_path(uri)?;
+    if !scheme.eq_ignore_ascii_case("file")
+        || !(authority.is_empty() || authority.eq_ignore_ascii_case("localhost"))
+    {
+        return None;
+    }
+    let path = String::from_utf8(path).ok()?;
+    // `file:///C:/App/App.b4j` is `C:/App/App.b4j` on Windows.
+    #[cfg(windows)]
+    let path = match path.as_bytes() {
+        [letter, b':', ..] if letter.is_ascii_alphabetic() => path,
+        _ => format!("/{path}"),
+    };
+    #[cfg(not(windows))]
+    let path = format!("/{path}");
+    Some(PathBuf::from(path))
+}
+
+/// The same file whatever path names it (`..`, links), when it exists.
+fn canonical(path: &Path) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
 /// One pass builds line starts and cumulative UTF-8/UTF-16 differences.
@@ -181,40 +218,322 @@ impl<'a> PositionIndex<'a> {
     }
 }
 
-fn publish(
-    output: &mut impl Write,
+const ERROR: u8 = 1;
+const INFORMATION: u8 = 3;
+
+/// An open document's path, when it is a file: the key that links it to
+/// a project's modules.
+fn document_path(uri: &str) -> Option<PathBuf> {
+    file_path(uri).map(|path| canonical(&path))
+}
+
+/// The project a document is checked with (`docs/language-server.md`,
+/// "Project and module behavior"): a project file is its own; a module
+/// file belongs to the one project file, open or in its folder, whose
+/// `Module<n>` lines name it. With none, or several, it is checked alone;
+/// several also give a note saying which.
+fn project_of(
+    documents: &HashMap<String, Document>,
     uri: &str,
-    doc: Option<&Document>,
+) -> (Option<PathBuf>, Option<String>) {
+    let Some(path) = document_path(uri) else {
+        return (None, None);
+    };
+    if is_project_uri(uri) {
+        return (Some(path), None);
+    }
+    // Every candidate project file, with its text: an open one's buffer,
+    // or else the file in the module's folder.
+    let mut candidates: Vec<(PathBuf, String)> = Vec::new();
+    for (other, doc) in documents {
+        if is_project_uri(other)
+            && let Some(project) = document_path(other)
+            && !candidates.iter().any(|(p, _)| *p == project)
+        {
+            candidates.push((project, doc.text.clone()));
+        }
+    }
+    if let Some(entries) = path.parent().and_then(|dir| std::fs::read_dir(dir).ok()) {
+        for entry in entries.flatten() {
+            let file = entry.path();
+            let is_project = file
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("b4j"));
+            if !is_project || !file.is_file() {
+                continue;
+            }
+            let file = canonical(&file);
+            if candidates.iter().any(|(p, _)| *p == file) {
+                continue;
+            }
+            if let Ok(text) = std::fs::read_to_string(&file) {
+                candidates.push((file, text));
+            }
+        }
+    }
+    let mut projects: Vec<PathBuf> = candidates
+        .into_iter()
+        .filter(|(project, text)| {
+            let dir = project.parent().unwrap_or(Path::new(""));
+            ferro_project::HeaderFile::parse(text).is_some_and(|file| {
+                file.numbered("Module").into_iter().any(|(_, value)| {
+                    ferro_project::ModuleRef::parse(value)
+                        .find(dir)
+                        .is_ok_and(|found| canonical(&found) == path)
+                })
+            })
+        })
+        .map(|(project, _)| project)
+        .collect();
+    projects.sort();
+    match projects.as_slice() {
+        [] => (None, None),
+        [project] => (Some(project.clone()), None),
+        several => {
+            let names: Vec<String> = several
+                .iter()
+                .map(|p| {
+                    p.file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned()
+                })
+                .collect();
+            let note = format!(
+                "checked alone: several projects name this module ({}), so none is chosen",
+                names.join(", ")
+            );
+            (None, Some(note))
+        }
+    }
+}
+
+/// A buffer's diagnostics, before conversion to LSP positions.
+type Found = Vec<(ferro_syntax::TextRange, String, u8)>;
+
+/// Checks a document on its own: a module file as `ferro check file.bas`
+/// does, a project file that is not a file on disk with no modules.
+fn check_alone(uri: &str, text: &str) -> Found {
+    let path = PathBuf::from(uri);
+    let sources = if is_project_uri(uri) {
+        let mut sources = ferro_cli::Sources::project(&path, text.to_string(), Vec::new());
+        // Its modules cannot be found, with no folder to look in.
+        for entry in ferro_project::header(text).unwrap_or_default() {
+            if is_module_key(entry.key) {
+                let name = ferro_project::ModuleRef::parse(entry.value)
+                    .name()
+                    .to_string();
+                sources.errors.push(ferro_cli::Error {
+                    file: 0,
+                    range: ferro_syntax::TextRange::empty(
+                        ferro_syntax::TextSize::try_from(entry.offset).unwrap_or_default(),
+                    ),
+                    message: format!(
+                        "module `{name}`: not read, as the project is not a file on disk"
+                    ),
+                });
+            }
+        }
+        sources.errors.sort_by_key(|e| e.range.start());
+        sources
+    } else {
+        ferro_cli::Sources::module(&path, text.to_string())
+    };
+    let checked = ferro_cli::check_program_files(&sources);
+    checked
+        .errors
+        .into_iter()
+        .map(|e| (e.range, e.message, ERROR))
+        .collect()
+}
+
+/// `Module<n>`, as `ferro-project` reads it.
+fn is_module_key(key: &str) -> bool {
+    key.strip_prefix("Module")
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Checks the project `project` with every module it names, open buffers
+/// in place of their files, and gives each open document of `members`
+/// (by URI) its diagnostics. The project file's text is the buffer `main`,
+/// when it is open, else its file: `None` when that cannot be read.
+fn check_project(
+    documents: &HashMap<String, Document>,
+    project: &Path,
+    main: Option<&str>,
+    members: &[String],
+) -> Option<Vec<(String, Found)>> {
+    let open: HashMap<PathBuf, &Document> = documents
+        .iter()
+        .filter(|(uri, _)| !is_project_uri(uri))
+        .filter_map(|(uri, doc)| Some((document_path(uri)?, doc)))
+        .collect();
+    let text = match main {
+        Some(uri) => documents[uri].text.clone(),
+        None => std::fs::read_to_string(project).ok()?,
+    };
+    let overlay = |found: &Path| open.get(&canonical(found)).map(|doc| doc.text.clone());
+    let sources = ferro_cli::Sources::load_project_with(project, text, &overlay);
+    let checked = ferro_cli::check_program_files(&sources);
+    let files: Vec<PathBuf> = sources
+        .files
+        .iter()
+        .enumerate()
+        .map(|(i, f)| {
+            if i == 0 {
+                project.to_path_buf()
+            } else {
+                canonical(&f.path)
+            }
+        })
+        .collect();
+    let mut found = Vec::new();
+    for uri in members {
+        let Some(file) = document_path(uri).and_then(|path| files.iter().position(|f| *f == path))
+        else {
+            continue;
+        };
+        let mut diagnostics: Found = checked
+            .errors
+            .iter()
+            .filter(|e| e.file == file)
+            .map(|e| (e.range, e.message.clone(), ERROR))
+            .collect();
+        if !checked.unparsed.is_empty() && !checked.unparsed.contains(&file) {
+            let names: Vec<String> = checked
+                .unparsed
+                .iter()
+                .map(|&i| {
+                    let path = &sources.files[i].path;
+                    let name = path.file_name().unwrap_or(path.as_os_str());
+                    format!("`{}`", name.to_string_lossy())
+                })
+                .collect();
+            diagnostics.push((
+                ferro_syntax::TextRange::empty(0.into()),
+                format!(
+                    "names are not checked: {} of this project {} a syntax error",
+                    names.join(", "),
+                    if names.len() == 1 { "has" } else { "have" }
+                ),
+                INFORMATION,
+            ));
+        }
+        found.push((uri.clone(), diagnostics));
+    }
+    Some(found)
+}
+
+fn to_lsp(text: &str, found: Found, utf8: bool) -> Value {
+    let positions = PositionIndex::new(text);
+    found
+        .into_iter()
+        .map(|(range, message, severity)| {
+            json!({
+                "range": {"start":positions.position(usize::from(range.start()), utf8),
+                           "end":positions.position(usize::from(range.end()), utf8)},
+                "severity":severity,"source":"ferro","message":message
+            })
+        })
+        .collect()
+}
+
+/// Checks again, after an open, change or close of `changed`, every
+/// document whose diagnostics it can change: `changed` itself (unless it
+/// was closed), and the documents of the projects it was and is checked
+/// with; after a project file's, every document. `changed` is published
+/// first, whatever its diagnostics; another document only when its
+/// diagnostics differ from those last published.
+fn analyze(
+    output: &mut impl Write,
+    documents: &mut HashMap<String, Document>,
+    changed: &str,
+    was: Option<PathBuf>,
     utf8: bool,
 ) -> io::Result<()> {
-    let diagnostics: Vec<_> = doc
-        .map(|doc| {
-            // The compiler does not link modules at Level 0. Preserve its project
-            // header errors rather than loading unsupported siblings from disk.
-            let project = is_project_uri(uri);
-            let (_, errors) =
-                ferro_cli::check(&doc.text, ferro_cli::header_errors(&doc.text, project));
-            let positions = PositionIndex::new(&doc.text);
-            errors
-                .into_iter()
-                .map(|(range, message)| {
-                    json!({
-                        "range": {"start":positions.position(usize::from(range.start()), utf8),
-                                   "end":positions.position(usize::from(range.end()), utf8)},
-                        "severity":1,"source":"ferro","message":message
-                    })
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    let mut params = json!({"uri":uri,"diagnostics":diagnostics});
-    if let Some(doc) = doc {
-        params["version"] = json!(doc.version);
+    let contexts: HashMap<String, (Option<PathBuf>, Option<String>)> = documents
+        .keys()
+        .map(|uri| (uri.clone(), project_of(documents, uri)))
+        .collect();
+    let mut touched: Vec<PathBuf> = was.into_iter().collect();
+    if let Some((Some(project), _)) = contexts.get(changed) {
+        touched.push(project.clone());
     }
-    send(
-        output,
-        json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":params}),
-    )
+    let everything = is_project_uri(changed);
+    let mut uris: Vec<&String> = documents
+        .iter()
+        .filter(|(uri, doc)| {
+            let now = &contexts[*uri].0;
+            *uri == changed
+                || everything
+                || [now, &doc.project]
+                    .into_iter()
+                    .flatten()
+                    .any(|p| touched.contains(p))
+        })
+        .map(|(uri, _)| uri)
+        .collect();
+    uris.sort_by_key(|uri| (*uri != changed, uri.as_str()));
+    let mut results: HashMap<String, Found> = HashMap::new();
+    for uri in &uris {
+        if results.contains_key(*uri) {
+            continue;
+        }
+        let (project, note) = &contexts[*uri];
+        if let Some(project) = project {
+            // A project file's buffer is checked with its own text; the
+            // modules take the first open project buffer's, or the file's.
+            let in_project = |u: &&&String| contexts[**u].0.as_ref() == Some(project);
+            let main = if is_project_uri(uri) {
+                Some(uri.as_str())
+            } else {
+                uris.iter()
+                    .filter(in_project)
+                    .find(|u| is_project_uri(u))
+                    .map(|u| u.as_str())
+            };
+            let members: Vec<String> = uris
+                .iter()
+                .filter(in_project)
+                .filter(|u| !is_project_uri(u) || Some(u.as_str()) == main)
+                .map(|u| (*u).clone())
+                .collect();
+            if let Some(found) = check_project(documents, project, main, &members) {
+                for (member, diagnostics) in found {
+                    results.entry(member).or_insert(diagnostics);
+                }
+                if results.contains_key(*uri) {
+                    continue;
+                }
+            }
+        }
+        let mut found = check_alone(uri, &documents[*uri].text);
+        if let Some(note) = note {
+            found.push((
+                ferro_syntax::TextRange::empty(0.into()),
+                note.clone(),
+                INFORMATION,
+            ));
+        }
+        results.insert((*uri).clone(), found);
+    }
+    let uris: Vec<String> = uris.into_iter().cloned().collect();
+    for uri in uris {
+        let found = results.remove(&uri).unwrap_or_default();
+        let doc = documents.get_mut(&uri).expect("an open document");
+        doc.project = contexts[&uri].0.clone();
+        let diagnostics = to_lsp(&doc.text, found, utf8);
+        if uri != changed && diagnostics == doc.published {
+            continue;
+        }
+        doc.published = diagnostics.clone();
+        let params = json!({"uri":uri,"diagnostics":diagnostics,"version":doc.version});
+        send(
+            output,
+            json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":params}),
+        )?;
+    }
+    Ok(())
 }
 
 /// Serve until exit or EOF. Exit without shutdown is unsuccessful, as LSP requires.
@@ -281,9 +600,11 @@ pub fn run(input: &mut impl BufRead, output: &mut impl Write) -> io::Result<u8> 
                         Document {
                             text: text.into(),
                             version,
+                            project: None,
+                            published: Value::Null,
                         },
                     );
-                    publish(output, uri, documents.get(uri), utf8)?;
+                    analyze(output, &mut documents, uri, None, utf8)?;
                 }
             }
             "textDocument/didChange" => {
@@ -310,11 +631,20 @@ pub fn run(input: &mut impl BufRead, output: &mut impl Write) -> io::Result<u8> 
                 }
                 doc.text = changes.last().unwrap()["text"].as_str().unwrap().into();
                 doc.version = version;
-                publish(output, uri, Some(doc), utf8)?;
+                let was = doc.project.clone();
+                analyze(output, &mut documents, uri, was, utf8)?;
             }
             "textDocument/didClose" => {
-                documents.remove(uri);
-                publish(output, uri, None, utf8)?;
+                let closed = documents.remove(uri);
+                send(
+                    output,
+                    json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics",
+                           "params":{"uri":uri,"diagnostics":[]}}),
+                )?;
+                // Its project's other open documents now see its file instead.
+                if let Some(closed) = closed {
+                    analyze(output, &mut documents, uri, closed.project, utf8)?;
+                }
             }
             _ => {}
         }
@@ -343,6 +673,32 @@ mod tests {
             "file:///App%.b4j",
         ] {
             assert!(!is_project_uri(uri), "{uri}");
+        }
+    }
+
+    #[test]
+    fn file_uris_name_local_files() {
+        #[cfg(not(windows))]
+        for (uri, path) in [
+            ("file:///home/a/App.b4j", "/home/a/App.b4j"),
+            ("file://localhost/home/a%20b/T.bas?x#y", "/home/a b/T.bas"),
+            ("FILE:///T%C3%BC.bas", "/T\u{fc}.bas"),
+        ] {
+            assert_eq!(file_path(uri), Some(PathBuf::from(path)), "{uri}");
+        }
+        #[cfg(windows)]
+        assert_eq!(
+            file_path("file:///C:/App/App.b4j"),
+            Some(PathBuf::from("C:/App/App.b4j"))
+        );
+        for uri in [
+            "untitled:App.bas",
+            "git:/home/a/App.b4j",
+            "file://server/share/App.b4j",
+            "file:///App%xy.bas",
+            "file:///%FF.bas",
+        ] {
+            assert_eq!(file_path(uri), None, "{uri}");
         }
     }
 

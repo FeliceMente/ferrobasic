@@ -10,7 +10,8 @@
 //! Shape:
 //!
 //! - A [`Program`] has records, globals and functions. `init` runs once
-//!   (`Process_Globals`), then `entry` (`AppStart`) with the command line.
+//!   (`Process_Globals`: the main module's, then every other module's, in
+//!   order), then `entry` (`AppStart`) with the command line.
 //! - A [`Function`] is a graph of [`BasicBlock`]s over typed locals.
 //!   Block 0 is the entry. Locals `0..params` are the parameters; the others
 //!   are the Sub's variables and compiler temporaries.
@@ -47,8 +48,9 @@ pub struct Program {
     pub records: Vec<Record>,
     pub globals: Vec<Global>,
     pub functions: Vec<Function>,
-    /// `Process_Globals` (an empty function if the module has none). Before
-    /// it runs, every global holds `Rvalue::Default` of its type.
+    /// `Process_Globals`, or with several modules a synthetic function
+    /// that calls each module's in turn. Before it runs, every global holds
+    /// `Rvalue::Default` of its type.
     pub init: FuncId,
     /// `AppStart`: one parameter, the arguments as `String()`.
     pub entry: FuncId,
@@ -56,11 +58,21 @@ pub struct Program {
     /// set by whoever reads the project file; `None` for a lone module, whose
     /// default the target profile supplies.
     pub package: Option<String>,
+    /// The names of the program's modules, which functions and records
+    /// index: the main module first. Empty for the main module alone.
+    pub modules: Vec<String>,
 }
 
 impl Program {
     pub fn function(&self, id: FuncId) -> &Function {
         &self.functions[id.0 as usize]
+    }
+
+    /// The name of module `index`: `Main` for the main module.
+    pub fn module_name(&self, index: u32) -> &str {
+        self.modules
+            .get(index as usize)
+            .map_or("Main", String::as_str)
     }
 }
 
@@ -68,6 +80,8 @@ impl Program {
 #[derive(Debug, Clone)]
 pub struct Record {
     pub name: String,
+    /// The module that declares it, an index into [`Program::modules`].
+    pub module: u32,
     pub fields: Vec<RecordField>,
     /// A synthetic function with one parameter, the record, that gives every
     /// field its initial value (defaults, and new arrays for fields declared
@@ -92,6 +106,8 @@ pub struct Global {
 pub struct Function {
     /// The Sub's name as written; synthetic functions use `Type.Initialize`.
     pub name: String,
+    /// The module of its source, an index into [`Program::modules`].
+    pub module: u32,
     pub params: u32,
     pub locals: Vec<Local>,
     /// `Ty::Void` for a Sub without `As`.

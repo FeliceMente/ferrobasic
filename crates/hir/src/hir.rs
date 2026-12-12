@@ -28,6 +28,20 @@ pub struct Module {
     pub process_globals: Option<SubId>,
     /// `AppStart(Args() As String)`, the entry point.
     pub app_start: Option<SubId>,
+    /// The program's modules: the main module first, then its other code
+    /// modules in the project's `Module<n>` order. Empty only in a module
+    /// no checker built.
+    pub modules: Vec<ModuleInfo>,
+}
+
+/// A module of the program.
+#[derive(Debug, Clone)]
+pub struct ModuleInfo {
+    /// `Main`, or the module's name as the project spells it.
+    pub name: String,
+    /// Its `Process_Globals`, which runs once before `AppStart`: the main
+    /// module's first, then the others' in order.
+    pub process_globals: Option<SubId>,
 }
 
 impl Module {
@@ -48,6 +62,8 @@ impl Module {
 #[derive(Debug, Clone)]
 pub struct Record {
     pub name: String,
+    /// The index in [`Module::modules`] of the module that declares it.
+    pub module: u32,
     pub fields: Vec<Field>,
     pub range: TextRange,
 }
@@ -74,6 +90,8 @@ pub struct Var {
 #[derive(Debug, Clone)]
 pub struct Sub {
     pub name: String,
+    /// The index in [`Module::modules`] of the module that declares it.
+    pub module: u32,
     /// Parameters are the first `params` locals.
     pub params: u32,
     /// Parameters, then every local of the Sub, hoisted (scope is the whole Sub).

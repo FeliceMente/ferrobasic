@@ -4,7 +4,7 @@ Build with `cargo build --release -p ferro-cli`, then start
 `/absolute/path/to/ferro lsp` from an LSP client. No arguments are needed.
 Use the plain FerroBASIC executable, not a bundled BASIC program.
 
-The first M1 server publishes Level 0 compiler diagnostics. Completion, hover,
+The server publishes compiler diagnostics, for a project's modules together. Completion, hover,
 definitions, rename, formatting and debugging are not implemented. There is
 no IDE or editor extension to install from this repository yet.
 
@@ -26,11 +26,14 @@ For editor setup, see the [VS Code example](#vs-code-example),
   Duplicate opens and malformed changes are ignored; close then reopen to
   reset the document version sequence.
 - Stores open-buffer text and checks it with the same header validation,
-  parser and HIR checker as `ferro check`. Syntax errors suppress type checking
+  parser and HIR checker as `ferro check`, with its project's other modules
+  (see [below](#project-and-module-behavior)). Syntax errors suppress type checking
   until parsing succeeds, just as in the CLI. Incomplete input is diagnosed;
   it does not wait for REPL-style continuation. BASIC code is never executed.
 - Publishes `textDocument/publishDiagnostics`, with the original URI, document
-  version, error severity, `ferro` source and compiler message. Ranges use
+  version, `ferro` source and compiler message. Compiler errors have error
+  severity; the two notes below (a module several projects name, a syntax
+  error in another file) have information severity. Ranges use
   zero-based lines and columns; compiler empty ranges (including EOF and header
   diagnostics) stay empty. Header/BOM bytes count in editor positions.
 - Chooses UTF-8 if the client's `general.positionEncodings` offers it;
@@ -51,34 +54,48 @@ For editor setup, see the [VS Code example](#vs-code-example),
 
 ## Project and module behavior
 
-`ferro-project::load` can read project metadata, resolve local and relative
-module references (including case-insensitive disk lookup), and report missing
-files. That is a **loader**, not a multi-module compiler. The current compiler
-checks a single module. The server deliberately uses this supported boundary:
+A buffer is checked as `ferro check` checks its project: with every module
+the project names ([level1.md](spec/level1.md#modules)), so `Module2.F`
+and `Main.X` resolve across files, and a change in one module shows at
+once where another uses it.
 
-- An open URI whose decoded path ends in `.b4j` (case-insensitive) is a
-  project: it checks its unsaved header and main code. URI queries and fragments
-  do not change the file type, and publications preserve the original URI.
-  Only console projects using jCore, with no
-  `Module<n>` or `File<n>` entries, pass Level 0 header validation. Unsupported
-  entries are diagnosed at the project header line, even if their files exist.
-- Every other URI is checked as an independent code module, including module
-  header validation (`Type=Class`, for example, is unsupported). As in
-  `ferro check file.bas`, file programs require the Level 0 program structure.
-  A module expecting names from another module may therefore report missing
-  structure or unresolved names; these are not project-wide diagnostics.
-- Project discovery, cross-file name/type resolution, workspace scanning,
-  library descriptors and diagnostics for unopened files are unavailable.
-  Opening a project and its modules does not link their scopes. Workspace roots
-  and folders do not change checking. Multi-module compilation is Level 1.
-- When project context is absent, ambiguous, unsupported or inaccessible, open
-  buffers are still checked independently. No project is silently selected.
-  The server does not call the disk loader, so it does not publish its missing
-  module or metadata I/O problems. Open the project buffer for header errors.
-- Sources are never read from or written to disk: unsaved changes are always
-  authoritative, including new files and `untitled:` buffers. Closing a buffer
-  clears diagnostics instead of falling back to a disk copy. No save or file
-  watcher notification is needed; unopened siblings are never substituted.
+- **Which project.** A buffer whose decoded URI path ends in `.b4j`
+  (case-insensitive) is a project file; it is checked with the modules its
+  `Module<n>` lines name. URI queries and fragments do not change the file
+  type, and publications preserve the original URI. Any other buffer is a
+  module: it is checked with the one project file that names it, open in
+  the editor or in the module's own folder on disk. A module in another
+  folder (`Module1=|relative|..\Shared\Tools`) is found from its project
+  only while that project file is open.
+- **Checked alone.** A module that no project file names is checked on its
+  own, as `ferro check file.bas` checks it, so it needs the program
+  structure (`Process_Globals`, `AppStart`) and cannot name other modules.
+  One that several project files name is checked alone too, with a note
+  (an information diagnostic at its start) naming them: no project is
+  chosen silently. So is any buffer that is not a `file:` URI on this
+  machine (`untitled:`, `git:`, another host): a project file among them
+  reports each `Module<n>` line as not read, having no folder to look in.
+- **Open buffers win.** The text of an open buffer is used in place of its
+  file, saved or not; every other module, and an unopened project file,
+  is read from disk at each check. A module must exist on disk to be
+  found, as `ferro check` finds it (by its `Module<n>` line, in any letter
+  case). Closing a buffer clears its diagnostics, and its project's other
+  buffers are checked again against the file. Nothing is written to disk.
+- **What is published.** Diagnostics go to open buffers only: each gets
+  the errors in its own file, with the project's header and module-reading
+  errors (a module not found, a library other than jCore) on the project
+  file. Errors in a module that is not open are not shown; open it, or run
+  `ferro check` on the project. As in the CLI, a syntax error in any file
+  of the project stops type checking of all of them: the other open
+  buffers then get a note naming the file with the syntax error.
+- **When buffers are checked again.** After an open, change or close, the
+  buffer itself is published, and so is every other open buffer of the
+  same project whose diagnostics changed (with its own, unchanged
+  version). A change to a project file checks every open buffer again, as
+  it can add or remove modules. Project files on disk are not watched: a
+  project or module changed outside the editor is seen at the next check.
+- Workspace roots and folders do not change checking. Library descriptors,
+  classes and diagnostics for unopened files are not available.
 
 ## VS Code example
 
@@ -145,7 +162,7 @@ any other files you open in Visual Basic mode within the workspace.
 For startup problems, check **View → Output → Generic LSP Client** and verify
 the executable path. After changing the configuration, reload the window to
 restart the client and clear diagnostics from the previous setup. Only the
-diagnostic features described above are available; the same single-module
+diagnostic features described above are available; the same project
 limits apply as in other editors.
 
 ## Zed integration status
@@ -211,5 +228,5 @@ with `vim.lsp.start` using the same configuration.
 
 The stdio integration tests in `crates/cli/tests/lsp.rs` exercise initialization,
 open/change/close, syntax/type/incomplete diagnostics, versions, rapid edits,
-Unicode, project/module limits, protocol purity and shutdown. The example above
+Unicode, projects and their modules, protocol purity and shutdown. The example above
 is also exercised against Neovim's built-in client during validation.
