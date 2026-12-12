@@ -92,11 +92,12 @@ The tooling plan is in [architecture.md](architecture.md#tooling-repl-lsp-dap-vs
       records the 39 Level 0 probes of
       [#148](https://github.com/FeliceMente/ferrobasic/pull/148), and
       [recording run 25](research/recording-run-25.md) (2026-12-06) the
-      120 probes after them. Both targets now report 495 tests: 368
-      passing, 9 documented deviations, 118 pending (11 Level 0, 98 Level 1
+      120 probes after them. Both targets now report 510 tests: 385
+      passing, 9 documented deviations, 116 pending (11 Level 0, 96 Level 1
       and 9 Level 2), no failures or provisional passes. (366 passing
       before the negative tests of a later level became pending:
-      [refusals](compatibility-testing.md#refusals).)
+      [refusals](compatibility-testing.md#refusals); 368 before the
+      module table of task F.)
 
 The conformance gate and the M1 tooling items above are implemented.
 REPL history and line editing are implemented with bounded in-memory multiline
@@ -185,11 +186,15 @@ every refusal of something still open is a "not known yet" diagnostic.
     `run` and `bundle` on a project, the bundle embedding every module;
     every harness building a test of several modules as a project, with
     one rule for refusals ([compatibility-testing.md](compatibility-testing.md#refusals));
-  - `ferro-hir`: a module table; `Module2.F` and `Module2.X`; `Public`,
+  - [x] `ferro-hir`: a module table; `Module2.F` and `Module2.X`; `Public`,
     `Private` and `Dim` visibility of process variables and Subs; the
     same name in two modules; modules' `Type`s; diagnostics for an
-    unprefixed call and for private members, as recorded (Q1–Q8);
-  - each module's `Process_Globals`, run once, in the recorded order;
+    unprefixed call and for private members, as recorded (Q1–Q8); what
+    came up as open with them refused as not known yet, with fifteen
+    probes (Q36–Q48 of [spec/level1.md](spec/level1.md#modules-after-run-25));
+  - [x] each module's `Process_Globals`, run once, in the recorded order
+    (Main's, then the others' in `Module<n>` order, which is open with
+    two other modules or more: Q36);
   - `ferro lsp` checking a buffer with its project's other modules
     (today it checks one module: [language-server.md](language-server.md)).
 - [ ] **Classes** (Level 1), after several modules:

@@ -33,6 +33,33 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   each class is loaded: "… (X and Y are in module java.base of loader
   'bootstrap')".
 
+### Modules (Level 1)
+
+- Programs of several code modules build and run (task F of #146), as
+  recording run 25 shows: each module's `Process_Globals` runs once
+  before `AppStart`, the main module's first, then the others' in the
+  project's `Module<n>` order (with two other modules or more, the order
+  is not recorded yet); `Module2.X` reads a variable another module
+  declares with `Public` or `Dim`, and `Module2.F(…)` calls its Sub, in
+  any case; each module has its own names; a module's `Type` is named
+  without its module, and its class is the module's
+  (`b4j.example.module2$_pt`); `Log(Module2)` prints `null`, also beside
+  a Sub named `Module2`, and a parameter named like a module hides it.
+  B4J's refusals are refused with its meaning: a code module without
+  `Process_Globals`, a call to another module's Sub without its name, a
+  `Private` variable or Sub of another module, a local `Dim` named like a
+  module, and `Module2.Pt` as a type.
+- Refused as not known yet, with a probe each for the next run: assigning
+  another module's variable, reading its `Const`, a variable only a loop
+  declares, or one declared both `Private` and `Public`; a module's own
+  name as a prefix; a module's name as a value other than `Log`'s
+  argument, as a statement or with arguments; two modules' Types of one
+  name; a module variable, a `Type` or a loop variable named like a
+  module; a parameter named like a module before a `.`; and a call to
+  `Process_Globals` or `AppStart` from another module.
+- A runtime error in a module names its module and its line in the
+  module's file: `Error occurred on line: 14 (Zeta)`.
+
 ### Level 1 library
 
 - `GetEnvironmentVariable`, `GetSystemProperty`, `SetSystemProperty` and
@@ -102,9 +129,9 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   17 probes B4J refused are negative tests but one, whose question a
   new probe asks again. Level 0 recordings that need FerroBASIC changes
   land with them.
-- 495 conformance tests: 368 pass in the interpreter and as standalone
-  binaries, 9 are documented deviations (D1, D3–D7, D9) and 118 are
-  pending (11 Level 0, 98 Level 1, 9 Level 2).
+- 510 conformance tests: 385 pass in the interpreter and as standalone
+  binaries, 9 are documented deviations (D1, D3–D7, D9) and 116 are
+  pending (11 Level 0, 96 Level 1, 9 Level 2).
 
 ### Command line
 
@@ -112,9 +139,8 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   `Module<n>` lines name, local or `|relative|`, and report an error in a
   module at its own file and line; a module that cannot be found is an
   error at its `Module<n>` line, a class module one at its `Type` line.
-  `ferro bundle` embeds every module. A program of several modules is
-  still refused, as arriving at Level 1, until the module table lands
-  (task F of #146).
+  `ferro bundle` embeds every module, and the program runs them all
+  (Modules, above).
 
 ### Testing and tools
 

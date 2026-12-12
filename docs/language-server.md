@@ -53,8 +53,9 @@ For editor setup, see the [VS Code example](#vs-code-example),
 
 `ferro-project::load` can read project metadata, resolve local and relative
 module references (including case-insensitive disk lookup), and report missing
-files. That is a **loader**, not a multi-module compiler. The current compiler
-checks a single module. The server deliberately uses this supported boundary:
+files. `ferro check`, `run` and `bundle` build a project's modules together
+([level1.md](spec/level1.md#modules)); the server does not yet, and checks
+each buffer alone, as follows:
 
 - An open URI whose decoded path ends in `.b4j` (case-insensitive) is a
   project: it checks its unsaved header and main code. URI queries and fragments
@@ -70,7 +71,9 @@ checks a single module. The server deliberately uses this supported boundary:
 - Project discovery, cross-file name/type resolution, workspace scanning,
   library descriptors and diagnostics for unopened files are unavailable.
   Opening a project and its modules does not link their scopes. Workspace roots
-  and folders do not change checking. Multi-module compilation is Level 1.
+  and folders do not change checking. Checking a buffer with its project's
+  other modules is the next part of task F
+  ([roadmap](roadmap.md#m2-task-breakdown), "Several modules").
 - When project context is absent, ambiguous, unsupported or inaccessible, open
   buffers are still checked independently. No project is silently selected.
   The server does not call the disk loader, so it does not publish its missing

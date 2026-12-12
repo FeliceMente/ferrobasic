@@ -26,18 +26,18 @@ every milestone. Do not add a CLAUDE.md, or Claude Code will stop reading this f
   The REPL walkthrough is in `docs/tutorial.md`, section 9.
   The Level 0 corpus is recorded with B4J 10.70 on a Windows
   machine by `tools/recorder`; new pending tests go into the next recording
-  run. Recording run 25 is imported: 495 conformance tests, 368 passing,
-  9 deviations, 118 pending (11 Level 0, 98 Level 1, 9 Level 2) and none
+  run. Recording run 25 is imported: 510 conformance tests, 385 passing,
+  9 deviations, 116 pending (11 Level 0, 96 Level 1, 9 Level 2) and none
   provisional. Every recorded Level 0 test is imported; the recorded
   Level 1 and 2 ones wait for their implementation (task F), and so do the
-  12 negative ones FerroBASIC refuses only as a later level; 31 probes (11 Level 0, 20 Level 1) wait
+  6 negative ones FerroBASIC refuses only as a later level; 46 probes (11 Level 0, 35 Level 1) wait
   for the next run. A
   test of several modules is a folder holding `Main.bas`
   (`docs/compatibility-testing.md`, "Test file layout"); every harness
   builds it as a project, and judges a refusal by one rule ("Refusals").
-  `ferro check`, `run` and `bundle` read a project's code modules, and
-  refuse a program of several modules until the module table lands
-  (task F, "several modules"). See
+  `ferro check`, `run` and `bundle` build a project's code modules, with
+  the module table of `docs/spec/level1.md`, "Modules"; `ferro lsp` still
+  checks a buffer alone (task F, "several modules"). See
   `docs/roadmap.md`.
 
 ## Read before working
