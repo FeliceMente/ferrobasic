@@ -16,45 +16,6 @@ pub const EXIT_COMPILE_ERRORS: u8 = 3;
 /// remaining deep recursion from crashing. Only touched pages use memory.
 pub const STACK_SIZE: usize = 256 * 1024 * 1024;
 
-/// What Level 0 cannot honour in a header: a project's type, libraries,
-/// modules and files, or a module's type. Each error is at the offset of
-/// its header line.
-pub fn header_errors(text: &str, is_project: bool) -> Vec<(TextRange, String)> {
-    let problems = if is_project {
-        ferro_project::check_project(text)
-    } else {
-        ferro_project::check_module(text)
-    };
-    problems
-        .into_iter()
-        .map(|p| {
-            let at = TextSize::try_from(p.offset).unwrap_or_default();
-            (TextRange::empty(at), p.message)
-        })
-        .collect()
-}
-
-/// Parses and type-checks `text`. Its errors follow `header_errors`; the
-/// module comes back only when there is none. Type checking runs only on a
-/// tree without syntax errors.
-pub fn check(
-    text: &str,
-    header_errors: Vec<(TextRange, String)>,
-) -> (Option<ferro_hir::Module>, Vec<(TextRange, String)>) {
-    let parse = ferro_syntax::parse(text);
-    let mut errors = header_errors;
-    let module = if parse.errors().is_empty() {
-        let (module, diags) = ferro_hir::check(&parse.syntax());
-        errors.extend(diags.into_iter().map(|d| (d.range, d.message)));
-        Some(module)
-    } else {
-        let syntax = parse.errors().iter().map(|e| (e.range, e.message.clone()));
-        errors.extend(syntax);
-        None
-    };
-    (module.filter(|_| errors.is_empty()), errors)
-}
-
 /// One file of a program: its main module (a module file, or a project
 /// file holding the main module's code) or another module.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,7 +91,18 @@ impl Sources {
     /// A project file with no header is an error in it, and names no
     /// module.
     pub fn load_project(path: &Path, text: String) -> Sources {
-        let Ok(project) = ferro_project::load_text(path, &text) else {
+        Sources::load_project_with(path, text, &|_| None)
+    }
+
+    /// [`Sources::load_project`], with the text of some modules given by
+    /// `open` instead of read from disk ([`ferro_project::load_text_with`]):
+    /// the language server's unsaved buffers.
+    pub fn load_project_with(
+        path: &Path,
+        text: String,
+        open: &dyn Fn(&Path) -> Option<String>,
+    ) -> Sources {
+        let Ok(project) = ferro_project::load_text_with(path, &text, open) else {
             return Sources::project(path, text, Vec::new());
         };
         let modules = project
@@ -170,6 +142,24 @@ fn file_errors(file: usize, problems: Vec<ferro_project::Problem>) -> Vec<Error>
 /// [`Sources::errors`], and the module comes back only when there is none.
 /// Type checking runs only when no file has a syntax error.
 pub fn check_program(sources: &Sources) -> (Option<ferro_hir::Module>, Vec<Error>) {
+    let checked = check_program_files(sources);
+    (checked.module, checked.errors)
+}
+
+/// What [`check_program_files`] found.
+#[derive(Debug)]
+pub struct Checked {
+    /// The checked program, when there is no error.
+    pub module: Option<ferro_hir::Module>,
+    pub errors: Vec<Error>,
+    /// The files with a syntax error, by index into [`Sources::files`]:
+    /// when there is one, no file was type-checked.
+    pub unparsed: Vec<usize>,
+}
+
+/// [`check_program`], also saying which files kept the program from being
+/// type-checked: the language server says so in the other files.
+pub fn check_program_files(sources: &Sources) -> Checked {
     let mut errors = sources.errors.clone();
     let parses: Vec<_> = sources
         .files
@@ -183,7 +173,10 @@ pub fn check_program(sources: &Sources) -> (Option<ferro_hir::Module>, Vec<Error
             message: e.message.clone(),
         }));
     }
-    let syntax_ok = parses.iter().all(|p| p.errors().is_empty());
+    let unparsed: Vec<usize> = (0..parses.len())
+        .filter(|&i| !parses[i].errors().is_empty())
+        .collect();
+    let syntax_ok = unparsed.is_empty();
     let module = syntax_ok.then(|| {
         let roots: Vec<_> = parses.iter().map(|p| p.syntax()).collect();
         let modules: Vec<_> = sources
@@ -203,7 +196,11 @@ pub fn check_program(sources: &Sources) -> (Option<ferro_hir::Module>, Vec<Error
         }));
         module
     });
-    (module.filter(|_| errors.is_empty()), errors)
+    Checked {
+        module: module.filter(|_| errors.is_empty()),
+        errors,
+        unparsed,
+    }
 }
 
 /// Lowers and interprets a module checked from `source`, whose header (a

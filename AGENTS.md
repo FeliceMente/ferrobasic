@@ -36,8 +36,8 @@ every milestone. Do not add a CLAUDE.md, or Claude Code will stop reading this f
   (`docs/compatibility-testing.md`, "Test file layout"); every harness
   builds it as a project, and judges a refusal by one rule ("Refusals").
   `ferro check`, `run` and `bundle` build a project's code modules, with
-  the module table of `docs/spec/level1.md`, "Modules"; `ferro lsp` still
-  checks a buffer alone (task F, "several modules"). See
+  the module table of `docs/spec/level1.md`, "Modules", and `ferro lsp`
+  checks a buffer with its project's other modules. See
   `docs/roadmap.md`.
 
 ## Read before working
@@ -49,7 +49,7 @@ every milestone. Do not add a CLAUDE.md, or Claude Code will stop reading this f
 - `docs/spec/level1.md` — draft spec of Levels 1 and 2 (modules, classes,
   events, resumable subs) for M2, with each rule's source; not implemented.
 - `docs/spec/level0-builtins.md` — keywords and library members at Level 0.
-- `docs/language-server.md` — stdio protocol, editor setup, single-module limits.
+- `docs/language-server.md` — stdio protocol, editor setup, projects and their limits.
 - `docs/spec/cli.md` — `ferro check/run/bundle/repl/lsp`, planned commands, exit codes, standalone binaries.
 - `docs/spec/project-files.md` — project (`.b4j`) and module (`.bas`) file headers, and their sources.
 - `docs/research/level0-semantics.md` — where each Level 0 rule comes from.

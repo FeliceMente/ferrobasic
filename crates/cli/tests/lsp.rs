@@ -216,7 +216,13 @@ fn project_headers_and_modules_remain_independent() {
     for (i, d) in ds.iter().enumerate() {
         assert_eq!(d["range"]["start"]["line"], i);
     }
-    assert!(ds[2]["message"].as_str().unwrap().contains("Level 1"));
+    assert!(
+        ds[2]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("module `Tools`: "),
+        "{result}"
+    );
     let module = c.open(
         "file:///virtual/Tools.bas",
         &format!("Type=Class\n@EndOfDesignText@\n{GOOD}"),
@@ -293,7 +299,15 @@ fn project_checks_follow_decoded_uri_paths() {
     ] {
         let response = c.open(uri, &text);
         assert_eq!(response["params"]["uri"], uri);
-        assert_eq!(diagnostics(&response), diagnostics(&baseline), "{uri}");
+        let (ds, expected) = (diagnostics(&response), diagnostics(&baseline));
+        // The same header errors; a project that is not a file has no
+        // folder to find its modules in.
+        assert_eq!(ds[..2], expected[..2], "{uri}");
+        assert_eq!(ds[2]["range"], expected[2]["range"], "{uri}");
+        let file = uri.starts_with("file:");
+        let message = ds[2]["message"].as_str().unwrap();
+        assert_eq!(message == expected[2]["message"], file, "{uri}: {message}");
+        assert_eq!(message.ends_with("not a file on disk"), !file, "{uri}");
         c.change(
             uri,
             2,
@@ -326,4 +340,140 @@ fn error_heavy_buffers_publish_then_clear() {
         assert!(diagnostics(&c.receive()).is_empty());
     }
     c.finish();
+}
+
+/// A fresh folder of its own under the system's temporary folder.
+fn folder(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("ferro-lsp-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// The `file:` URI of `path`, as editors send it.
+fn file_uri(path: &std::path::Path) -> String {
+    let path = path.to_string_lossy().replace('\\', "/");
+    if path.starts_with('/') {
+        format!("file://{path}")
+    } else {
+        format!("file:///{path}")
+    }
+}
+
+const PROJECT: &str = "AppType=StandardJava\nBuild1=Default,b4j.example\nLibrary1=jcore\nModule1=Tools\nNumberOfModules=1\n@EndOfDesignText@\n";
+const MAIN: &str = "Sub Process_Globals\n    Public Count As Int = 2\nEnd Sub\n\nSub AppStart (Args() As String)\n    Tools.Hello\nEnd Sub\n";
+const TOOLS: &str = "Type=StaticCode\n@EndOfDesignText@\nSub Process_Globals\nEnd Sub\n\nPublic Sub Hello\n    Log(Main.Count)\nEnd Sub\n";
+
+/// A console project with one other module, `Tools`, on disk.
+fn project(name: &str) -> (std::path::PathBuf, String, String) {
+    let dir = folder(name);
+    std::fs::write(dir.join("App.b4j"), format!("{PROJECT}{MAIN}")).unwrap();
+    std::fs::write(dir.join("Tools.bas"), TOOLS).unwrap();
+    let app = file_uri(&dir.join("App.b4j"));
+    let tools = file_uri(&dir.join("Tools.bas"));
+    (dir, app, tools)
+}
+
+#[test]
+fn buffers_are_checked_with_their_projects_modules() {
+    let (dir, app, tools) = project("modules");
+    let mut c = Client::new();
+    c.initialize(Value::Null);
+    // A module alone resolves `Main.Count` through the project file in its
+    // folder, though the project is not open.
+    let opened = c.open(&tools, TOOLS);
+    assert_eq!(opened["params"]["uri"], tools);
+    assert!(diagnostics(&opened).is_empty(), "{opened}");
+    // The project resolves `Tools.Hello` in the open buffer.
+    let opened = c.open(&app, &format!("{PROJECT}{MAIN}"));
+    assert_eq!(opened["params"]["uri"], app);
+    assert!(diagnostics(&opened).is_empty(), "{opened}");
+    // An unsaved rename in Tools: Tools first, then the project that calls it.
+    c.change(&tools, 2, &TOOLS.replace("Hello", "Greet"));
+    let changed = c.receive();
+    assert_eq!(changed["params"]["uri"], tools);
+    assert!(diagnostics(&changed).is_empty(), "{changed}");
+    let caller = c.receive();
+    assert_eq!(caller["params"]["uri"], app);
+    assert_eq!(caller["params"]["version"], 1);
+    let ds = diagnostics(&caller);
+    assert_eq!(ds.len(), 1, "{caller}");
+    assert_eq!(ds[0]["range"]["start"]["line"], 11);
+    assert!(
+        ds[0]["message"].as_str().unwrap().contains("Hello"),
+        "{caller}"
+    );
+    // Closing Tools: the project sees the file again, whose `Hello` it finds.
+    c.send(
+        json!({"jsonrpc":"2.0","method":"textDocument/didClose","params":{
+        "textDocument":{"uri":tools}}}),
+    );
+    let closed = c.receive();
+    assert_eq!(closed["params"]["uri"], tools);
+    assert!(diagnostics(&closed).is_empty());
+    let caller = c.receive();
+    assert_eq!(caller["params"]["uri"], app);
+    assert!(diagnostics(&caller).is_empty(), "{caller}");
+    // A project buffer that drops the module: `Tools` is no longer known.
+    c.change(
+        &app,
+        2,
+        &format!("{}{MAIN}", PROJECT.replace("Module1=Tools\n", "")),
+    );
+    let ds = diagnostics(&c.receive()).to_vec();
+    assert!(!ds.is_empty());
+    assert!(
+        ds.iter()
+            .any(|d| d["message"].as_str().unwrap().contains("Tools"))
+    );
+    c.finish();
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn another_modules_syntax_error_is_named() {
+    let (dir, app, tools) = project("syntax");
+    let mut c = Client::new();
+    c.initialize(Value::Null);
+    let broken = TOOLS.replace("End Sub\n\nPublic", "\n\nPublic");
+    let opened = c.open(&tools, &broken);
+    assert!(!diagnostics(&opened).is_empty());
+    // The project is not type-checked, and says why.
+    let opened = c.open(&app, &format!("{PROJECT}{MAIN}"));
+    let ds = diagnostics(&opened);
+    assert_eq!(ds.len(), 1, "{opened}");
+    assert_eq!(ds[0]["severity"], 3);
+    assert!(ds[0]["message"].as_str().unwrap().contains("`Tools.bas`"));
+    c.change(&tools, 2, TOOLS);
+    assert!(diagnostics(&c.receive()).is_empty());
+    let caller = c.receive();
+    assert_eq!(caller["params"]["uri"], app);
+    assert!(diagnostics(&caller).is_empty(), "{caller}");
+    c.finish();
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn modules_of_no_project_or_several_are_checked_alone() {
+    let (dir, _, tools) = project("several");
+    let mut c = Client::new();
+    c.initialize(Value::Null);
+    // A module no project names is checked alone, as `ferro check` would.
+    let other = file_uri(&dir.join("Other.bas"));
+    std::fs::write(dir.join("Other.bas"), TOOLS).unwrap();
+    let ds = diagnostics(&c.open(&other, TOOLS)).to_vec();
+    assert!(ds.iter().all(|d| d["severity"] == 1));
+    assert!(
+        ds.iter()
+            .any(|d| d["message"].as_str().unwrap().contains("Main"))
+    );
+    // Two projects name Tools: neither is chosen, and a note says so.
+    std::fs::write(dir.join("Copy.b4j"), format!("{PROJECT}{MAIN}")).unwrap();
+    let opened = c.open(&tools, TOOLS);
+    let ds = diagnostics(&opened);
+    let note = ds.iter().find(|d| d["severity"] == 3).expect("a note");
+    let message = note["message"].as_str().unwrap();
+    assert!(message.contains("App.b4j, Copy.b4j"), "{message}");
+    c.finish();
+    std::fs::remove_dir_all(dir).unwrap();
 }

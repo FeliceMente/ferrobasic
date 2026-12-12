@@ -180,7 +180,7 @@ every refusal of something still open is a "not known yet" diagnostic.
       Recorded Level 1 and 2 tests that FerroBASIC refuses stay `recorded`
       with `ferro_rejects`, pending until their construct is implemented
       ([the rule](compatibility-testing.md#recorded-tests-of-a-later-level)).
-- [ ] **Several modules** (Level 1), after the run:
+- [x] **Several modules** (Level 1), after the run:
   - [x] `ferro-project`: load a console `.b4j` with its code modules (paths
     as [spec/project-files.md](spec/project-files.md) says); `ferro check`,
     `run` and `bundle` on a project, the bundle embedding every module;
@@ -195,8 +195,8 @@ every refusal of something still open is a "not known yet" diagnostic.
   - [x] each module's `Process_Globals`, run once, in the recorded order
     (Main's, then the others' in `Module<n>` order, which is open with
     two other modules or more: Q36);
-  - `ferro lsp` checking a buffer with its project's other modules
-    (today it checks one module: [language-server.md](language-server.md)).
+  - [x] `ferro lsp` checking a buffer with its project's other modules
+    ([language-server.md](language-server.md#project-and-module-behavior)).
 - [ ] **Classes** (Level 1), after several modules:
   - `Type=Class` modules: `Class_Globals`, `Initialize` with any
     signature, instances as references, `Dim` giving an uninitialised one;

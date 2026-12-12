@@ -141,6 +141,14 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   error at its `Module<n>` line, a class module one at its `Type` line.
   `ferro bundle` embeds every module, and the program runs them all
   (Modules, above).
+- `ferro lsp` checks a buffer with its project's other modules: a module
+  with the one project file that names it, open or in its folder; a
+  project file with every module it names. Open buffers are used in place
+  of their files, unsaved; the other modules are read from disk. A change
+  in one module republishes the project's other open buffers whose
+  diagnostics change. A module that several projects name is checked
+  alone, with a note naming them; a syntax error in another file of the
+  project is named in a note too (`docs/language-server.md`).
 
 ### Testing and tools
 
