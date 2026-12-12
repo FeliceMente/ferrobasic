@@ -51,8 +51,11 @@ pub struct RuntimeError {
     pub kind: String,
     /// Empty for an exception without a message (Java `getMessage()` null).
     pub message: String,
-    /// The statement that raised it.
+    /// The statement that raised it, in module `module`.
     pub range: TextRange,
+    /// The index of that statement's module in the program's modules
+    /// (`ferro_mir::Program::modules`): 0 for the main module.
+    pub module: u32,
 }
 
 /// Runs `init`, then `entry` with `args`, on the machine this process runs
@@ -80,7 +83,7 @@ pub fn run_on(
     stderr: &mut dyn Write,
 ) -> Outcome {
     if let Err(message) = ferro_mir::validate(program) {
-        return failure(value::Exc::internal(message), TextRange::default());
+        return failure(value::Exc::internal(message), TextRange::default(), 0);
     }
     let mut m = machine::Machine::new(program, stdout, stderr);
     m.set_host(host.clone());
@@ -99,17 +102,18 @@ pub fn run_on(
             exit_code: code,
             error: None,
         },
-        Err(machine::Stop::Error(e, range)) => failure(e, range),
+        Err(machine::Stop::Error(e, range)) => failure(e, range, m.error_module),
     }
 }
 
-fn failure(e: value::Exc, range: TextRange) -> Outcome {
+fn failure(e: value::Exc, range: TextRange, module: u32) -> Outcome {
     Outcome {
         exit_code: 1,
         error: Some(RuntimeError {
             kind: e.kind.to_string(),
             message: e.message.unwrap_or_default(),
             range,
+            module,
         }),
     }
 }
@@ -170,7 +174,7 @@ impl SessionState {
         });
         if let Some(message) = error {
             return SessionOutcome {
-                outcome: failure(value::Exc::internal(message), TextRange::default()),
+                outcome: failure(value::Exc::internal(message), TextRange::default(), 0),
                 exited: false,
             };
         }
@@ -220,7 +224,7 @@ impl SessionState {
                 },
                 true,
             ),
-            Err(machine::Stop::Error(error, range)) => (failure(error, range), false),
+            Err(machine::Stop::Error(error, range)) => (failure(error, range, 0), false),
         };
         SessionOutcome { outcome, exited }
     }

@@ -4,6 +4,7 @@
 //! points marked open there are implemented as their provisional rule.
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use ferro_syntax::{NodeOrToken, SyntaxKind, SyntaxKind::*, SyntaxNode, SyntaxToken, TextRange};
 
@@ -15,8 +16,11 @@ use crate::ty::{RecordId, Ty, builtin_type, can_convert};
 mod consts;
 mod expr;
 mod items;
+mod modules;
 mod stmt;
 mod subs;
+
+pub use modules::lower_program;
 
 /// Lowers a parsed module.
 pub fn lower(root: &SyntaxNode) -> (Module, Vec<Diagnostic>) {
@@ -67,7 +71,25 @@ pub fn lower_session(
 
 #[derive(Default)]
 struct Lowerer {
+    /// The program's tree so far: every module's Subs, module variables and
+    /// Types, which each module's ids index.
     module: Module,
+    /// The module being lowered: its index in the program (0 for the main
+    /// module, and for a module checked alone).
+    module_index: u32,
+    /// The id of its first Sub.
+    sub_base: u32,
+    /// Its Subs, in source order.
+    sub_nodes: Vec<SyntaxNode>,
+    /// Its `Type` declarations, whose names are declared before their
+    /// fields.
+    record_decls: Vec<SyntaxNode>,
+    /// Its `Process_Globals` and, in the main module, `AppStart`.
+    process_globals: Option<SubId>,
+    app_start: Option<SubId>,
+    /// The program's modules, for names such as `Module2.X`: empty for a
+    /// module checked alone.
+    table: Rc<Vec<modules::ModuleEntry>>,
     diags: Vec<Diagnostic>,
     records: HashMap<String, RecordId>,
     subs: HashMap<String, SubId>,
@@ -124,6 +146,9 @@ struct Lowerer {
     /// Loops and Selects: what `Exit` can leave.
     exits: u32,
 }
+
+/// The main module's name.
+const MAIN_MODULE: &str = "Main";
 
 fn key(name: &str) -> String {
     name.to_ascii_lowercase()

@@ -29,12 +29,19 @@ pub fn lower(module: &ferro_hir::Module) -> Program {
         .map(|sub| lower_sub(module, sub))
         .collect();
 
-    let init = FuncId(
-        module
-            .process_globals
-            .expect("a module without `Process_Globals` has diagnostics")
-            .0,
-    );
+    let init = match module.modules.as_slice() {
+        [_, _, ..] => {
+            let id = FuncId(functions.len() as u32);
+            functions.push(lower_program_init(module));
+            id
+        }
+        _ => FuncId(
+            module
+                .process_globals
+                .expect("a module without `Process_Globals` has diagnostics")
+                .0,
+        ),
+    };
     let entry = FuncId(
         module
             .app_start
@@ -48,6 +55,7 @@ pub fn lower(module: &ferro_hir::Module) -> Program {
         functions.push(lower_record_init(module, RecordId(i as u32), record));
         records.push(Record {
             name: record.name.clone(),
+            module: record.module,
             fields: record
                 .fields
                 .iter()
@@ -74,7 +82,30 @@ pub fn lower(module: &ferro_hir::Module) -> Program {
         init,
         entry,
         package: None,
+        modules: match module.modules.as_slice() {
+            [_, _, ..] => module.modules.iter().map(|m| m.name.clone()).collect(),
+            _ => Vec::new(),
+        },
     }
+}
+
+/// The start of a program of several modules: each module's
+/// `Process_Globals`, the main module's first, then the others' in the
+/// project's `Module<n>` order, before `AppStart` (recording run 25:
+/// `process_globals_order`, `process_globals_unused`; the order of two
+/// other modules or more is open, `docs/open-questions.md`).
+fn lower_program_init(module: &h::Module) -> Function {
+    let mut b = Builder::new(module, Vec::new(), TextRange::default());
+    for info in &module.modules {
+        let sub = info
+            .process_globals
+            .expect("a module without `Process_Globals` has diagnostics");
+        b.push(StatementKind::Eval(Rvalue::Call {
+            func: FuncId(sub.0),
+            args: Vec::new(),
+        }));
+    }
+    b.finish("Process_Globals".into(), 0, Ty::Void, 0)
 }
 
 fn lower_sub(module: &h::Module, sub: &h::Sub) -> Function {
@@ -88,7 +119,7 @@ fn lower_sub(module: &h::Module, sub: &h::Sub) -> Function {
         .collect();
     let mut b = Builder::new(module, locals, sub.range);
     b.block(&sub.body);
-    b.finish(sub.name.clone(), sub.params, sub.ret.clone())
+    b.finish(sub.name.clone(), sub.params, sub.ret.clone(), sub.module)
 }
 
 /// `<Type>.Initialize`: assigns every field its default value, a new
@@ -122,7 +153,12 @@ fn lower_record_init(module: &h::Module, id: RecordId, record: &h::Record) -> Fu
             value,
         });
     }
-    b.finish(format!("{}.Initialize", record.name), 1, Ty::Void)
+    b.finish(
+        format!("{}.Initialize", record.name),
+        1,
+        Ty::Void,
+        record.module,
+    )
 }
 
 /// What `Exit` and `Continue` can jump to.
@@ -159,11 +195,12 @@ impl<'m> Builder<'m> {
     }
 
     /// Falls through to `Return(None)` at the end of the body.
-    fn finish(mut self, name: String, params: u32, ret: Ty) -> Function {
+    fn finish(mut self, name: String, params: u32, ret: Ty, module: u32) -> Function {
         let last = self.current;
         self.terminate_into(Terminator::Return(None), last);
         Function {
             name,
+            module,
             params,
             locals: self.locals,
             ret,

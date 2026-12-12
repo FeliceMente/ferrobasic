@@ -291,16 +291,52 @@ fn a_project_reads_its_modules() {
     {
         let out = ferro(cwd, &[command, input]);
         let stderr = text(&out.stderr);
-        assert_eq!(out.status.code(), Some(3), "{command}: {stderr}");
-        // Read and parsed, then refused until the module table lands.
-        assert!(
-            stderr.lines().next().unwrap_or_default().ends_with(
-                "Tools.bas:1:1: error: module `tools`: programs with several modules \
-                 arrive at Level 1 (not implemented yet)"
-            ),
-            "{command}: {stderr}"
-        );
+        assert_eq!(out.status.code(), Some(0), "{command}: {stderr}");
+        if command == "run" {
+            assert_eq!(text(&out.stdout), "1\n", "{stderr}");
+        }
     }
+}
+
+#[test]
+fn modules_start_in_order_and_a_runtime_error_names_its_module() {
+    let dir = Scratch::new("module-order");
+    let main = "Sub Process_Globals\r\n\tLog(\"main\")\r\nEnd Sub\r\n\r\n\
+                Sub AppStart (Args() As String)\r\n\tLog(Alpha.Twice(Zeta.N))\r\n\tZeta.Boom\r\nEnd Sub\r\n";
+    dir.file(
+        "App/App.b4j",
+        &format!(
+            "AppType=StandardJava\r\nBuild1=Default,b4j.example\r\nGroup=Default Group\r\n\
+             Library1=jcore\r\nModule1=Zeta\r\nModule2=Alpha\r\nNumberOfFiles=0\r\n\
+             NumberOfLibraries=1\r\nNumberOfModules=2\r\nVersion=10\r\n@EndOfDesignText@\r\n{main}"
+        ),
+    );
+    dir.file(
+        "App/Zeta.bas",
+        &module_file(
+            "StaticCode",
+            "Sub Process_Globals\r\n\tPublic N As Int = 21\r\n\tLog(\"zeta\")\r\nEnd Sub\r\n\r\n\
+             Sub Boom\r\n\tDim a(1) As Int\r\n\tLog(a(3))\r\nEnd Sub\r\n",
+        ),
+    );
+    dir.file(
+        "App/Alpha.bas",
+        &module_file(
+            "StaticCode",
+            "Sub Process_Globals\r\n\tLog(\"alpha\")\r\nEnd Sub\r\n\r\n\
+             Public Sub Twice (x As Int) As Int\r\n\tReturn x * 2\r\nEnd Sub\r\n",
+        ),
+    );
+    let out = ferro(&dir.0, &["run", "App"]);
+    let stderr = text(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{stderr}");
+    // In `Module<n>` order, which no recording settles yet with two
+    // modules beside the main one (docs/open-questions.md).
+    assert_eq!(text(&out.stdout), "main\nzeta\nalpha\n42\n");
+    assert!(
+        stderr.starts_with("Error occurred on line: 14 (Zeta)\n"),
+        "{stderr}"
+    );
 }
 
 #[test]

@@ -27,8 +27,17 @@ pub fn validate(program: &Program) -> Result<(), String> {
     {
         return Err("entry must take one `String()` parameter".into());
     }
+    let modules = program.modules.len().max(1);
+    let check_module = |module: u32, what: &str| -> Result<(), String> {
+        if (module as usize) < modules {
+            Ok(())
+        } else {
+            Err(format!("{what} is in missing module {module}"))
+        }
+    };
     for (i, record) in program.records.iter().enumerate() {
         check_func(record.init, &format!("record {}", record.name))?;
+        check_module(record.module, &format!("record {}", record.name))?;
         let init = program.function(record.init);
         if init.params != 1
             || init.locals.first().map(|l| &l.ty) != Some(&Ty::Record(RecordId(i as u32)))
@@ -40,6 +49,7 @@ pub fn validate(program: &Program) -> Result<(), String> {
         }
     }
     for function in &program.functions {
+        check_module(function.module, &function.name)?;
         Checker { program, function }
             .check()
             .map_err(|e| format!("{}: {e}", function.name))?;
@@ -230,6 +240,7 @@ mod tests {
     fn function(name: &str, params: u32, locals: Vec<Local>, blocks: Vec<BasicBlock>) -> Function {
         Function {
             name: name.into(),
+            module: 0,
             params,
             locals,
             ret: Ty::Void,
@@ -282,6 +293,7 @@ mod tests {
             init: FuncId(0),
             entry: FuncId(1),
             package: None,
+            modules: Vec::new(),
         }
     }
 
@@ -314,11 +326,18 @@ mod tests {
         p.functions[1].locals[0].ty = Ty::String;
         assert!(validate(&p).unwrap_err().contains("entry must take"));
 
+        let mut p = hello();
+        p.functions[1].module = 1;
+        assert!(validate(&p).unwrap_err().contains("in missing module 1"));
+        p.modules = vec!["Main".into(), "Module2".into()];
+        assert!(validate(&p).is_ok());
+
         // A record initialiser with a parameter but no locals is rejected,
         // not a panic.
         let mut p = hello();
         p.records.push(Record {
             name: "R".into(),
+            module: 0,
             fields: vec![],
             init: FuncId(2),
         });

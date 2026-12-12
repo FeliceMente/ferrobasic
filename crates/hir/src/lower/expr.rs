@@ -185,7 +185,7 @@ impl Lowerer {
         }
     }
 
-    fn sub_call(&mut self, id: SubId, args: &[SyntaxNode], full: TextRange) -> Expr {
+    pub(super) fn sub_call(&mut self, id: SubId, args: &[SyntaxNode], full: TextRange) -> Expr {
         let sub = self.module.sub(id);
         let params: Vec<Ty> = sub.locals[..sub.params as usize]
             .iter()
@@ -250,6 +250,11 @@ impl Lowerer {
                 Some(args) => self.index(var_expr, args, full),
             };
         }
+        // A module wins over a Sub of its name (recording run 25:
+        // `module_name_sub`).
+        if self.module_named(&name).is_some() {
+            return self.module_value(node, &name, args, full);
+        }
         if let Some(&id) = self.subs.get(&key(&name)) {
             return self.sub_call(id, args.unwrap_or(&[]), full);
         }
@@ -304,7 +309,7 @@ impl Lowerer {
         error_expr(full)
     }
 
-    fn index(&mut self, array: Expr, args: &[SyntaxNode], at: TextRange) -> Expr {
+    pub(super) fn index(&mut self, array: Expr, args: &[SyntaxNode], at: TextRange) -> Expr {
         let (elem, rank) = match &array.ty {
             Ty::Array(elem, rank) => ((**elem).clone(), *rank),
             Ty::Error => return error_expr(at),
@@ -468,6 +473,22 @@ impl Lowerer {
             return error_expr(at);
         }
         let name = name_of(member);
+        if receiver.kind() == NAME_REF
+            && let Some(index) = self.module_named(&name_of(receiver))
+        {
+            if self.lookup_var(&name_of(receiver)).is_none() {
+                return self.module_member(index, node, member, args, at);
+            }
+            // A parameter hides the module as a value (recording run 25:
+            // `module_name_parameter`), not recorded before a dot.
+            let message = Refusal::asked(
+                format!("`{}` is a module and a variable", name_of(receiver)),
+                "the variable hides the module before a `.`",
+            )
+            .message();
+            self.error(range(receiver), message);
+            return error_expr(at);
+        }
         let static_object = if receiver.kind() == NAME_REF {
             let object = name_of(receiver);
             builtins::static_object(&object).filter(|_| self.lookup_var(&object).is_none())
