@@ -35,8 +35,8 @@ pub struct DateTime {
     /// know its rules.
     zone: Result<Zone, String>,
     /// Each format's own zone: the application's, but for a zone name the
-    /// format has parsed since `SetTimeZone` or the last `TimeParse` or
-    /// `DateTimeParse`, which reset it.
+    /// format has parsed since `SetTimeZone` or the last `DateTimeParse`,
+    /// which reset both, or, for the time format, the last `TimeParse`.
     date_zone: Result<Zone, String>,
     time_zone: Result<Zone, String>,
     /// Why the formats of the locale are not known, when they are not.
@@ -182,15 +182,16 @@ impl DateTime {
             super::ParseError::NotSupported(why) => Exc::new(NOT_SUPPORTED, why),
         };
         if let Some(century) = self.century {
-            return parse(pattern, text, zone, century, named).map_err(error);
+            // The century is known when the default zone is.
+            return parse(pattern, text, zone, century, true, named).map_err(error);
         }
         // Java took the start of the hundred years a two-digit year falls
         // in, 80 years before the formats were made, in the zone of then,
         // which FerroBASIC did not know: any offset a zone can have gives
         // the same answer, or the answer is not known.
         let start = |offset| Century::new(self.created, offset);
-        let early = parse(pattern, text, zone, start(MAX_OFFSET), named);
-        let late = parse(pattern, text, zone, start(-MAX_OFFSET), &mut None);
+        let early = parse(pattern, text, zone, start(MAX_OFFSET), false, named);
+        let late = parse(pattern, text, zone, start(-MAX_OFFSET), false, &mut None);
         if early != late {
             return Err(Exc::new(
                 NOT_SUPPORTED,

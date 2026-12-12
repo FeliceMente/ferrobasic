@@ -389,3 +389,67 @@ fn a_zone_name_sets_the_zone_but_not_the_offset() {
         assert_eq!(plus, format!("{plus_two}\n"), "{text}");
     }
 }
+
+#[test]
+fn zone_text_that_names_no_zone_does_not_parse() {
+    // OpenJDK 19 raises `ParseException` for a text that starts with no
+    // zone name it knows (`Z`, `UT` and `Zulu` are none, nor the generic
+    // `PT`), and FerroBASIC refuses a real zone's name (`PST`, even as a
+    // prefix: `PSTX`), whose rules it does not know.
+    let parse = |text: &str| {
+        format!(
+            "DateTime.DateFormat = \"yyyy-MM-dd z\"\nTry\n    Log(DateTime.DateParse(\"2020-01-01 {text}\"))\n\
+             Catch\n    Log(LastException.Message)\nEnd Try"
+        )
+    };
+    for text in ["bananas", "Z", "UT", "Zulu", "PT", "1"] {
+        let out = output(&parse(text));
+        assert_eq!(
+            out,
+            format!("java.text.ParseException: Unparseable date: \"2020-01-01 {text}\"\n")
+        );
+    }
+    for text in [
+        "PST",
+        "pstx",
+        "CET",
+        "Pacific Standard Time",
+        "Réunion Time",
+    ] {
+        let (out, error) = failure_on(&reference(), &parse(text));
+        assert_eq!(out, "", "{text}");
+        assert!(error.contains("other than UTC or GMT"), "{text}: {error}");
+    }
+}
+
+#[test]
+fn gmt_names_are_refused_while_the_default_zone_is_not_known() {
+    // Europe/London's names are GMT's too, and Java prefers the default
+    // zone's own names: in a real default zone, which FerroBASIC does not
+    // know, `Greenwich Mean Time` is refused, while `UTC`, which no real
+    // zone shares, still parses.
+    let rome = host(&[("TZ", "Europe/Rome"), ("LC_ALL", "en_US.UTF-8")]);
+    let body = |text: &str| {
+        format!(
+            "DateTime.SetTimeZone(1)\nDateTime.DateFormat = \"HH:mm z\"\n\
+             Log(DateTime.DateParse(\"00:00 {text}\"))"
+        )
+    };
+    assert_eq!(output_on(&rome, &body("UTC")), "0\n");
+    let (out, error) = failure_on(&rome, &body("Greenwich Mean Time"));
+    assert_eq!(out, "");
+    assert!(error.contains("default time zone is not known"), "{error}");
+    assert_eq!(output(&body("Greenwich Mean Time")), "0\n");
+}
+
+#[test]
+fn time_parse_resets_only_the_time_format_zone() {
+    let out = output(
+        r#"DateTime.SetTimeZone(2)
+DateTime.DateFormat = "yyyy-MM-dd HH:mm z"
+Log(DateTime.DateParse("1970-01-01 00:00 UTC"))
+DateTime.TimeParse("00:00:00")
+Log(DateTime.Date(0))"#,
+    );
+    assert_eq!(out, "0\n1970-01-01 00:00 UTC\n");
+}

@@ -223,10 +223,12 @@ A zone name `DateParse` reads (`z` or `Z`: `UTC`, `Greenwich Mean
 Time`, not `GMT` alone or an offset) becomes the date format's own zone,
 as `SimpleDateFormat` sets it, even when the parse then fails, and the
 zone of the fields after it. It sets no offset: an offset read before or
-after it in the same text still decides the instant. `Date`
-formats in that zone until `SetTimeZone`, `TimeParse` or `DateTimeParse`
-sets both formats back to the application's zone. A parse that reads
-nothing (an empty pattern) raises `ParseException`.
+after it in the same text still decides the instant. `Date` formats in
+that zone until `SetTimeZone` or `DateTimeParse` sets both formats back
+to the application's zone; `TimeParse` sets back only the time format's.
+Text in a zone field that starts with no zone name OpenJDK 19 knows in
+`en-US` (`Z`, `UT`, `bananas`) raises `ParseException`, and so does a
+parse that reads nothing (an empty pattern).
 
 The smart-string formatters `$date{v}`, `$time{v}` and `$datetime{v}`
 take any value, read as a `Long` as `BA.ObjectToLongNumber` does, and
@@ -238,7 +240,10 @@ DST FerroBASIC does not know yet (L1L9), the members that need the zone
 stop the program with `ferro.NotSupportedError` until `SetTimeZone`
 replaces it. The formats know only the `en-US` locale: in another,
 formatting and parsing stop with `ferro.NotSupportedError` too. Parsing
-a zone name other than UTC's or GMT's (`z`) stops the same way, and so
+the name of a zone other than UTC or GMT (`z`: `PST`, `Central European
+Standard Time`; the list is `crates/interp/src/java_date/zone_names.txt`)
+stops the same way, as does parsing GMT's names while the machine's zone
+is a real one, whose own names they may be (Europe/London's), and so
 does parsing a two-digit year within a day of the edge of its hundred
 years when the zone was a real one at the first use of `DateTime`, as
 Java took that edge in the zone of then.

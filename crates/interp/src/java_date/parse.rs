@@ -120,12 +120,16 @@ impl Century {
 ///
 /// A zone name that `z` or `Z` reads becomes the format's own zone, as
 /// `SimpleDateFormat` sets it while it parses, even when the parse then
-/// fails: `named` is that zone, when a name was read.
+/// fails: `named` is that zone, when a name was read. Java looks a name
+/// up among the default zone's names before the others: `default_known`
+/// says whether that zone is one FerroBASIC knows (UTC, GMT or a fixed
+/// offset, whose names are UTC's or GMT's or none).
 pub fn parse(
     pattern: &Pattern,
     text: &[u16],
     zone: &Zone,
     century: Century,
+    default_known: bool,
     named: &mut Option<Zone>,
 ) -> Result<i64, ParseError> {
     let mut set = Set {
@@ -158,6 +162,7 @@ pub fn parse(
                     obey_count,
                     &current,
                     century,
+                    default_known,
                     &mut set,
                     &mut ambiguous_year,
                     named,
@@ -174,13 +179,14 @@ pub fn parse(
     // it, gives the offset when no field set one.
     let zone = named.as_ref().unwrap_or(zone);
     let millis = resolve(&set, zone).ok_or(ParseError::Unparseable)?;
-    if let Some(field) = ambiguous_year
-        && millis < century.start
-    {
+    if ambiguous_year.is_some() && millis < century.start {
         // The year of the century's start itself, before it: a hundred
-        // years on.
-        let year = set.get(field).unwrap_or(1970) + 100;
-        set.values[field] = Some((year, set.stamp(field)));
+        // years on, for every year read, whichever gave the date.
+        for field in [YEAR, WEEK_YEAR] {
+            if let Some(year) = set.get(field) {
+                set.values[field] = Some((year + 100, set.stamp(field)));
+            }
+        }
         return resolve(&set, zone).ok_or(ParseError::Unparseable);
     }
     Ok(millis)
@@ -293,6 +299,7 @@ fn field(
     obey_count: bool,
     zone: &Zone,
     century: Century,
+    default_known: bool,
     set: &mut Set,
     ambiguous_year: &mut Option<usize>,
     named: &mut Option<Zone>,
@@ -393,7 +400,7 @@ fn field(
         }
         b'K' => int(set, HOUR)?.1,
         b'z' | b'Z' => {
-            let (offset, end, name) = zone_text(text, start, pos, zone)?;
+            let (offset, end, name) = zone_text(text, start, pos, zone, default_known)?;
             if name.is_some() {
                 *named = name;
             }
@@ -438,6 +445,7 @@ fn zone_text(
     start: usize,
     pos: usize,
     zone: &Zone,
+    default_known: bool,
 ) -> Result<(Option<i64>, usize, Option<Zone>), ParseError> {
     let fail = ParseError::Unparseable;
     let c = *text.get(pos).ok_or(fail.clone())?;
@@ -468,15 +476,36 @@ fn zone_text(
     ];
     if let Some((i, end)) = match_name(text, pos, &zero) {
         let kind = if i < 2 { ZoneKind::Utc } else { ZoneKind::Gmt };
+        // GMT's names are also those of real zones (Europe/London, …),
+        // which Java prefers when the default zone is one of them.
+        if kind == ZoneKind::Gmt && !default_known {
+            return Err(ParseError::NotSupported(
+                "parsing the name `Greenwich Mean Time` or `GMT` is not supported yet while the \
+                 default time zone is not known: it may be the default zone's own name"
+                    .into(),
+            ));
+        }
         return Ok((None, end, Some(Zone { offset: 0, kind })));
     }
-    let letter = u8::try_from(c).is_ok_and(|c| c.is_ascii_alphabetic());
-    if letter {
+    if is_zone_name_at(text, pos) {
         return Err(ParseError::NotSupported(
             "parsing the name of a time zone other than UTC or GMT is not supported yet".into(),
         ));
     }
     Err(fail)
+}
+
+/// Whether the text at `pos` starts with the name of a zone Java knows
+/// (`zone_names.txt`), whatever its case.
+fn is_zone_name_at(text: &[u16], pos: usize) -> bool {
+    static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    let names = NAMES.get_or_init(|| {
+        include_str!("zone_names.txt")
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect()
+    });
+    match_name(text, pos, names).is_some()
 }
 
 /// The hours and minutes of an offset after its sign, in minutes: `hh`,
@@ -682,6 +711,39 @@ mod tests {
     }
 
     #[test]
+    fn the_century_rollover_moves_every_year_read() {
+        // A century from 1946-06-01T00:00Z, in UTC: OpenJDK 19's results.
+        let century = Century {
+            start: -744_336_000_000,
+            year: 1946,
+        };
+        let utc = Zone::offset(0);
+        let cases = [
+            ("YY yyyy-MM-dd", "46 1900-01-01", Some("2000-01-01 AD")),
+            ("yyyy-MM-dd YY", "1900-01-01 46", Some("2045-12-31 AD")),
+            ("yy", "46", Some("2046-01-01 AD")),
+            ("yy MM", "46 01", Some("2046-01-01 AD")),
+            ("YY ww EEE", "46 02 Mon", Some("2046-01-08 AD")),
+            ("yy YY MM dd", "46 46 01 05", Some("2045-12-31 AD")),
+            ("yy yyyy", "46 1900", Some("2000-01-01 AD")),
+            ("yyyy yy", "1900 46", Some("2046-01-01 AD")),
+            ("yy yy", "46 47", Some("1947-01-01 AD")),
+            ("yy yy", "47 46", Some("2046-01-01 AD")),
+            ("YY yy", "46 47", Some("1947-01-01 AD")),
+            ("yyyy-MM-dd G YY", "0005-01-01 BC 46", None),
+            ("YYYY ww EEE yy", "1900 02 Mon 46", Some("2046-01-08 AD")),
+        ];
+        let out = compile(&utf16("yyyy-MM-dd G")).unwrap();
+        for (pattern, text, expected) in cases {
+            let pattern = compile(&utf16(pattern)).unwrap();
+            let got = parse(&pattern, &utf16(text), &utc, century, true, &mut None)
+                .ok()
+                .map(|t| String::from_utf16(&crate::java_date::format(&out, t, &utc)).unwrap());
+            assert_eq!(got.as_deref(), expected, "{text}");
+        }
+    }
+
+    #[test]
     fn the_century_year_is_taken_in_the_zone_the_format_was_made_in() {
         // Made at 2026-01-01T01:00Z in a zone two hours west of UTC, where
         // it was still 2025: the century starts in 1945 there, though the
@@ -690,7 +752,7 @@ mod tests {
         assert_eq!(century.year, 1945);
         let pattern = compile(&utf16("yy")).unwrap();
         let utc = Zone::offset(0);
-        let read = |text| parse(&pattern, &utf16(text), &utc, century, &mut None);
+        let read = |text| parse(&pattern, &utf16(text), &utc, century, true, &mut None);
         assert_eq!(read("45"), Ok(2_366_841_600_000));
         assert_eq!(read("46"), Ok(-757_382_400_000));
         assert_eq!(read("47"), Ok(-725_846_400_000));
