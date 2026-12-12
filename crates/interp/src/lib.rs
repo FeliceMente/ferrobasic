@@ -23,6 +23,7 @@ mod case_mapping;
 mod charsets;
 mod convert;
 pub mod host;
+mod java_date;
 mod java_regex;
 mod java_words;
 mod machine;
@@ -125,6 +126,9 @@ pub struct SessionState {
     /// The system properties, once the first submission has read the host.
     properties: Option<machine::Properties>,
     host: Option<Host>,
+    /// jCore's `DateTime` (its patterns and zones), once a submission has
+    /// used it.
+    datetime: Option<java_date::DateTime>,
 }
 
 /// A submission's result; an explicit ExitApplication is distinct from return.
@@ -178,7 +182,8 @@ impl SessionState {
                 .map(|g| convert::default_value(&g.ty, program)),
         );
         // A fresh machine has no frames or address-keyed string cache. Only
-        // persistent values, RNG and LastException move across executions.
+        // persistent values, RNG, LastException, the system properties and
+        // DateTime's state move across executions.
         let mut machine = machine::Machine::with_globals(
             program,
             std::mem::take(&mut self.globals),
@@ -192,12 +197,14 @@ impl SessionState {
         if let Some(properties) = self.properties.take() {
             machine.properties = properties;
         }
+        machine.datetime = self.datetime.take();
         let result = machine.call(program.init, Vec::new());
         machine.out.flush();
         self.globals = std::mem::take(&mut machine.globals);
         self.random = machine.random.take();
         self.last_exception = machine.last_exception.take();
         self.properties = Some(std::mem::take(&mut machine.properties));
+        self.datetime = machine.datetime.take();
         let (outcome, exited) = match result {
             Ok(()) => (
                 Outcome {

@@ -6,7 +6,9 @@ November 2026. This covers the single-module library work in
 events and the multi-module recorder. Task F implements these findings
 family by family; each section says when its members are implemented.
 Implemented so far: the environment, system properties and `IsDevTool`;
-`BytesToString`, `CharsToString`, `Initialized` and `NotInitialized`.
+`BytesToString`, `CharsToString`, `Initialized` and `NotInitialized`;
+`Regex` and `Matcher`; `DateTime` and the `$date{}`, `$time{}` and
+`$datetime{}` formatters.
 The 14
 probes below were recorded in **recording run 25** (B4J 10.70 on Windows,
 OpenJDK 19, 2026-12-06; [report](recording-run-25.md)), which answers
@@ -250,6 +252,38 @@ inputs (`SetTimeZone` with a fixed offset, explicit dates). Probes:
 `level1/datetime_timeparse_today` (TimeParse's date part, by relation).
 The DST of a real zone stays open: it needs a per-test zone, which the
 contract does not provide.
+
+**Implemented** (task F): every `DateTime` member and the three
+formatters, on FerroBASIC's own date engine (`crates/interp/src/java_date/`,
+no dependency): the hybrid Julian and Gregorian calendar of
+`GregorianCalendar` (US weeks: Sunday first, one minimal day),
+`SimpleDateFormat`'s pattern compiler with the JDK's
+`IllegalArgumentException` texts, formatting of every letter
+(`GyMdkHmsSEDFwWahKzZYuXL`) with en-US names, and strict parsing: number
+widths that bind only before another number, blanks before numbers and
+zones, two-digit years in the 100 years from 80 years before the
+formats were made, week dates, which field wins when several give the
+day (the calendar's stamps), and the final check of every field that was
+read. It is written from the documentation and from behaviour, not from
+the JDK's code. What the documentation leaves out was settled by running
+the same operations on a JDK: about 80,000 random and realistic formats,
+parses and additions agree with OpenJDK, but for zone names other than
+UTC's and GMT's, which FerroBASIC refuses to parse. jCore's own
+algorithms (`TimeParse`'s day start, `DateTimeParse`'s two offsets) are
+in `crates/interp/src/java_date/datetime.rs`.
+
+What FerroBASIC refuses, with `ferro.NotSupportedError`: the members that
+need the zone while it is a real one (its DST is not known, L1L9), until
+`SetTimeZone` replaces it; formatting and parsing in a locale other than
+`en-US`, whose names and `DeviceDefault` patterns are not known; and
+parsing a zone name other than UTC's or GMT's.
+
+**L1L12** *(open)*: the JDK of the recording machine is JDK 19, whose
+rules FerroBASIC follows. Probes check what a program meets most:
+`level1/datetime_device_defaults` (JDK 19's `MMM d, y` and
+`h:mm:ss a`, which JDK 20's CLDR 42 changes to a narrow no-break space
+before `a`), `level1/datetime_format_letters`,
+`level1/datetime_parse_strict` and `level1/datetime_add_calendar`.
 
 ## DateTime arithmetic and fields
 
@@ -532,11 +566,11 @@ as pending until task F implements them
 | L1L4 `initialized_wrapped_object` | State preserved: `direct=false,true; boxed=false,true`; lost state: corresponding `true,false`; eager unwrapping error: `direct=error` / `boxed=error`; build refusal: no stdout | refuses both keywords (Level 1) | `direct=false,true; boxed=error` |
 | L1L5 `initialized_record` | Field observed: `unset=false,true; ready=true,false`; only null checked: `unset=true,false; ready=true,false`; runtime errors: label `=error`; build refusal: no stdout | refuses both keywords (Level 1) | `unset=false,true; ready=true,false` |
 | L1L6 `regex_invalid_literal` | Runtime validation: `pattern=true`; compile-time validation: no stdout, build refusal; no validation: `false; accepted` (or `true; accepted`); other error: `pattern=false` | refused Regex (Level 1); passes since task F | `pattern=true` |
-| L1L7 `datetime_invalid_patterns` | Runtime validation: `date=true; time=true`; compile-time validation: no stdout, build refusal; accepted setter: `date=accepted` / `time=accepted`; other error: label `=false` | refuses DateTime (Level 1) | `date=true; time=true` |
-| L1L8 `smart_datetime_object` | Object coercion: `d=true; t=true; dt=true`; runtime error: `error` (possibly after prior lines); different semantics: corresponding `false`; compile-time refusal: no stdout | refuses DateTime and all three formatters (Level 1) | `d=true; t=true; dt=true` |
-| L1L9 `datetime_default_zone` | Forced zone reaches DateTime: `offset=0; july=0; hour=0; 01/01/1970 00:00:00`; another zone: its offsets and local time | refuses DateTime (Level 1) | `offset=0; july=0; hour=0; 01/01/1970 00:00:00` |
-| L1L9 `datetime_now_relations` | `after=true; ordered=true; quick=true; total=5000050000`; a `false` is the answer to look at, or a rare wall-clock step, which a re-run settles | refuses DateTime (Level 1) | `after=true; ordered=true; quick=true; total=5000050000` |
-| L1L9 `datetime_timeparse_today` | Start of today in UTC for both parses: `midnight=true; afternoon=true; noon=true`; epoch-only parser: `midnight=false; afternoon=false`; another zone's day start: all three `false` | refuses DateTime (Level 1) | `midnight=true; afternoon=true; noon=true` |
+| L1L7 `datetime_invalid_patterns` | Runtime validation: `date=true; time=true`; compile-time validation: no stdout, build refusal; accepted setter: `date=accepted` / `time=accepted`; other error: label `=false` | refuses DateTime (Level 1); passes since task F | `date=true; time=true` |
+| L1L8 `smart_datetime_object` | Object coercion: `d=true; t=true; dt=true`; runtime error: `error` (possibly after prior lines); different semantics: corresponding `false`; compile-time refusal: no stdout | refuses DateTime and all three formatters (Level 1); passes since task F | `d=true; t=true; dt=true` |
+| L1L9 `datetime_default_zone` | Forced zone reaches DateTime: `offset=0; july=0; hour=0; 01/01/1970 00:00:00`; another zone: its offsets and local time | refuses DateTime (Level 1); passes since task F | `offset=0; july=0; hour=0; 01/01/1970 00:00:00` |
+| L1L9 `datetime_now_relations` | `after=true; ordered=true; quick=true; total=5000050000`; a `false` is the answer to look at, or a rare wall-clock step, which a re-run settles | refuses DateTime (Level 1); passes since task F | `after=true; ordered=true; quick=true; total=5000050000` |
+| L1L9 `datetime_timeparse_today` | Start of today in UTC for both parses: `midnight=true; afternoon=true; noon=true`; epoch-only parser: `midnight=false; afternoon=false`; another zone's day start: all three `false` | refuses DateTime (Level 1); passes since task F | `midnight=true; afternoon=true; noon=true` |
 | L1L10 `environment_test_variables` | `set=b4x; unset=fallback; empty=`; another `unset` value: the name was not removed, or the default unused | refuses GetEnvironmentVariable (Level 1) | `set=b4x; unset=fallback; empty=` |
 | L1L10 `environment_name_case` | Case-insensitive names: `lower=true; mixed=true`; case-sensitive: both `false` | refuses GetEnvironmentVariable (Level 1) | `lower=true; mixed=true` |
 | L1L10 `system_property_fixed` | `zone=UTC; language=en; country=US`, the formatting locale's (falling back to the base properties), as the recorder chooses the machine-locale run, which prints the machine's | refuses GetSystemProperty (Level 1) | `zone=UTC; language=en; country=US` (it-IT run: `it`, `IT`) |

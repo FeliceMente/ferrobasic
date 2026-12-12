@@ -778,7 +778,7 @@ today and what does not yet. These are the main gaps, and the compiler tells
 you when you use one of them:
 
 - **classes and several modules:** `Class_Globals` (Level 1);
-- **libraries:** `DateTime`, `File`, `Regex`, `Timer`;
+- **libraries:** `File`, `Timer`;
 - **resumable subs and events:** `Sleep`, `Wait For` (Level 2);
 - **conditional compilation:** `#If`;
 - **projects with more than a console module:** UI projects, other

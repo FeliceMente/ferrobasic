@@ -71,6 +71,11 @@ impl Lowerer {
                 let (Some(target), Some(value)) = (parts.first(), parts.get(1)) else {
                     return;
                 };
+                if let Some(sig) = self.property_setter(target) {
+                    let call = self.builtin(sig, None, std::slice::from_ref(value), range(node));
+                    push(out, StmtKind::Expr(call));
+                    return;
+                }
                 match self.place(target) {
                     Ok((place, ty)) => {
                         let value = self.expr(value);
@@ -559,6 +564,25 @@ impl Lowerer {
             },
             range: range(node),
         });
+    }
+
+    /// The setter an assignment to `target` calls, when it is a property
+    /// of a static object: `DateTime.DateFormat = …`.
+    fn property_setter(&mut self, target: &SyntaxNode) -> Option<&'static Signature> {
+        if target.kind() != MEMBER_EXPR {
+            return None;
+        }
+        let children: Vec<SyntaxNode> = target.children().collect();
+        let [receiver, member] = children.as_slice() else {
+            return None;
+        };
+        if receiver.kind() != NAME_REF {
+            return None;
+        }
+        let object = name_of(receiver);
+        let owner =
+            builtins::static_object(&object).filter(|_| self.lookup_var(&object).is_none())?;
+        builtins::setter(owner, &name_of(member))
     }
 
     /// The target of an assignment and its type.

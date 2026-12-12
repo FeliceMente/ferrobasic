@@ -568,7 +568,7 @@ fn a_recorded_test_of_a_later_level_waits_for_its_construct() {
     };
     // Refused for a construct of a later level: pending.
     for (name, body) in [
-        ("later-member", "    Log(DateTime.Now)"),
+        ("later-member", "    Log(Sender)"),
         ("later-type", "    Dim t As Timer"),
         ("later-keyword", "    Log(SubExists(Null, \"x\"))"),
         ("later-me", "    Log(Me)"),
@@ -581,9 +581,9 @@ fn a_recorded_test_of_a_later_level_waits_for_its_construct() {
     }
     // The same through the text `ferro bundle` prints, as the standalone
     // target reads it.
-    let fixture = later("later-bundle", "    Log(DateTime.Now)");
+    let fixture = later("later-bundle", "    Log(Sender)");
     let first = first_error(
-        "t.bas:5:9: error: `DateTime` is not supported at Level 0: it needs the DateTime object (Level 1)\n",
+        "t.bas:5:9: error: `Sender` is not supported at Level 0: it needs events (Level 1)\n",
     );
     let v = verdict(&fixture, Run::Rejected(first));
     assert_eq!(v.detail, "Level 1: not supported yet (recorded)");
@@ -623,7 +623,7 @@ fn a_recorded_test_of_a_later_level_waits_for_its_construct() {
     // Its recording is still required.
     let mut unrecorded = program("later-unrec", Status::Recorded, true, None);
     unrecorded.level = Some(1);
-    source(&unrecorded, "    Log(DateTime.Now)");
+    source(&unrecorded, "    Log(Sender)");
     assert_eq!(
         judge(&unrecorded, &Target::Interp, DEFAULT_TIMEOUT).detail,
         "recorded, but has no .expected output"
@@ -660,7 +660,7 @@ fn a_recorded_test_of_a_later_level_waits_for_its_construct() {
         false,
         Some(("expected", "1\n")),
     );
-    source(&level0, "    Log(DateTime.Now)");
+    source(&level0, "    Log(Sender)");
     let v = judge(&level0, &Target::Interp, DEFAULT_TIMEOUT);
     assert_eq!(v.state, State::Fail);
     assert!(

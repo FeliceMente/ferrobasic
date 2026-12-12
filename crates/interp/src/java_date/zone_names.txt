@@ -1,0 +1,619 @@
+# The time zone names OpenJDK 19 parses in the en-US locale (jdk-19.0.2+7:
+# DateFormatSymbols.getZoneStrings(), each zone's long and short standard
+# and daylight names), one per line, each once whatever its case. A text
+# that starts with one of them is a zone name SimpleDateFormat would
+# parse: FerroBASIC refuses it, unless it is UTC's or GMT's, as the zone's
+# rules are not known yet; any other text in a zone field does not parse.
+# Read by crates/interp/src/java_date/parse.rs.
+ACDT
+Acre Standard Time
+Acre Summer Time
+ACST
+ACT
+ACWDT
+ACWST
+ADT
+AEDT
+AEST
+Afghanistan Summer Time
+Afghanistan Time
+AFST
+AFT
+AKDT
+AKST
+Alaska Daylight Time
+Alaska Standard Time
+Alma-Ata Summer Time
+ALMST
+ALMT
+Amazon Standard Time
+Amazon Summer Time
+AMST
+AMT
+Anadyr Standard Time
+Anadyr Summer Time
+ANAST
+ANAT
+Apia Daylight Time
+Apia Standard Time
+Aqtau Summer Time
+Aqtobe Summer Time
+AQTST
+AQTT
+Arabian Daylight Time
+Arabian Standard Time
+Argentina Standard Time
+Argentina Summer Time
+Argentine Summer Time
+Argentine Time
+Armenia Standard Time
+Armenia Summer Time
+ARST
+ART
+AST
+Astrakhan Standard Time
+Atlantic Daylight Time
+Atlantic Standard Time
+Atyrau Daylight Time
+Australian Central Daylight Time
+Australian Central Standard Time
+Australian Central Western Daylight Time
+Australian Central Western Standard Time
+Australian Eastern Daylight Time
+Australian Eastern Standard Time
+Australian Western Daylight Time
+Australian Western Standard Time
+AWDT
+AWST
+Azerbaijan Standard Time
+Azerbaijan Summer Time
+Azores Standard Time
+Azores Summer Time
+AZOST
+AZOT
+AZST
+AZT
+Bangladesh Standard Time
+Bangladesh Summer Time
+Barnaul Daylight Time
+Barnaul Standard Time
+BDST
+BDT
+Bhutan Summer Time
+Bhutan Time
+BNST
+BNT
+Bolivia Summer Time
+Bolivia Time
+BOST
+BOT
+Bougainville Daylight Time
+Bougainville Standard Time
+Brasilia Standard Time
+Brasilia Summer Time
+British Summer Time
+BRST
+BRT
+Brunei Darussalam Time
+Brunei Summer Time
+BST
+BTST
+BTT
+Cape Verde Standard Time
+Cape Verde Summer Time
+Casey Time
+CAST
+CAT
+CCST
+CCT
+CDT
+Central Africa Time
+Central African Summer Time
+Central Daylight Time
+Central European Standard Time
+Central European Summer Time
+Central European Time
+Central Indonesia Summer Time
+Central Indonesia Time
+Central Standard Time
+CEST
+CET
+CHADT
+Chamorro Daylight Time
+Chamorro Standard Time
+CHAST
+Chatham Daylight Time
+Chatham Standard Time
+ChDT
+Chile Standard Time
+Chile Summer Time
+Chile Time
+China Daylight Time
+China Standard Time
+CHOST
+CHOT
+Christmas Island Summer Time
+Christmas Island Time
+ChST
+CHUST
+CHUT
+Chuuk Summer Time
+Chuuk Time
+CIST
+CKHST
+CKT
+CLST
+CLT
+Cocos Islands Summer Time
+Cocos Islands Time
+Colombia Standard Time
+Colombia Summer Time
+Cook Islands Half Summer Time
+Cook Islands Standard Time
+Coordinated Universal Time
+COST
+COT
+CST
+Cuba Daylight Time
+Cuba Standard Time
+CVST
+CVT
+CXST
+CXT
+Davis Summer Time
+Davis Time
+DAVST
+DAVT
+DDUST
+DDUT
+Dumont-d'Urville Summer Time
+Dumont-d’Urville Time
+EASST
+EAST
+East Africa Time
+East Greenland Standard Time
+East Greenland Summer Time
+East Indonesia Summer Time
+East Kazakhstan Time
+East Timor Time
+Easter Island Standard Time
+Easter Island Summer Time
+Eastern African Summer Time
+Eastern Daylight Time
+Eastern European Standard Time
+Eastern European Summer Time
+Eastern European Time
+Eastern Indonesia Time
+Eastern Standard Time
+EAT
+ECST
+ECT
+Ecuador Summer Time
+Ecuador Time
+EDT
+EEST
+EET
+EGST
+EGT
+EIST
+EST
+Falkland Islands Standard Time
+Falkland Islands Summer Time
+Fernando de Noronha Standard Time
+Fernando de Noronha Summer Time
+Fiji Standard Time
+Fiji Summer Time
+FJST
+FJT
+FKST
+FKT
+FNST
+FNT
+French Guiana Summer Time
+French Guiana Time
+French Southern & Antarctic Lands Summer Time
+French Southern & Antarctic Time
+Galapagos Summer Time
+Galapagos Time
+GALST
+GALT
+Gambier Summer Time
+Gambier Time
+GAMST
+GAMT
+GDT
+Georgia Standard Time
+Georgia Summer Time
+GEST
+GET
+GFST
+GFT
+Ghana Summer Time
+GHST
+Gilbert Is. Summer Time
+Gilbert Islands Time
+GILST
+GILT
+GMT
+GMT+03:00
+GMT+04:00
+GMT+05:00
+GMT+07:00
+GMT-03:00
+Greenwich Mean Time
+GST
+Gulf Daylight Time
+Gulf Standard Time
+Guyana Summer Time
+Guyana Time
+GYST
+GYT
+HADT
+HAST
+Hawaii Standard Time
+Hawaii-Aleutian Daylight Time
+Hawaii-Aleutian Standard Time
+HDT
+HKST
+HKT
+Hong Kong Standard Time
+Hong Kong Summer Time
+Hovd Standard Time
+Hovd Summer Time
+HOVST
+HOVT
+HST
+ICST
+ICT
+IDT
+India Daylight Time
+India Standard Time
+Indian Ocean Territory Summer Time
+Indian Ocean Time
+Indochina Summer Time
+Indochina Time
+IOST
+IOT
+Iran Daylight Time
+Iran Standard Time
+IRDT
+Irish Standard Time
+IRKST
+IRKT
+Irkutsk Standard Time
+Irkutsk Summer Time
+IRST
+Israel Daylight Time
+Israel Standard Time
+IST
+Japan Daylight Time
+Japan Standard Time
+JDT
+JST
+KDT
+KGST
+KGT
+Kirgizstan Summer Time
+Kirov Daylight Time
+Kirov Standard Time
+Korean Daylight Time
+Korean Standard Time
+Kosrae Summer Time
+Kosrae Time
+KOSST
+KOST
+Kostanay Summer Time
+Krasnoyarsk Standard Time
+Krasnoyarsk Summer Time
+KRAST
+KRAT
+KST
+Kyrgyzstan Time
+LHDT
+LHST
+Line Is. Summer Time
+Line Islands Time
+LINST
+LINT
+Lord Howe Daylight Time
+Lord Howe Standard Time
+Magadan Standard Time
+Magadan Summer Time
+MAGST
+MAGT
+Malaysia Summer Time
+Malaysia Time
+Maldives Summer Time
+Maldives Time
+Marquesas Summer Time
+Marquesas Time
+Marshall Islands Summer Time
+Marshall Islands Time
+MARST
+MART
+Mauritius Standard Time
+Mauritius Summer Time
+Mawson Summer Time
+Mawson Time
+MAWST
+MAWT
+MDT
+MEST
+MET
+Mexican Pacific Daylight Time
+Mexican Pacific Standard Time
+MHST
+MHT
+Middle Europe Summer Time
+Middle Europe Time
+MMST
+MMT
+Moscow Standard Time
+Moscow Summer Time
+Mountain Daylight Time
+Mountain Standard Time
+MSD
+MSK
+MST
+MUST
+MUT
+MVST
+MVT
+Myanmar Summer Time
+Myanmar Time
+MYST
+MYT
+Nauru Summer Time
+Nauru Time
+NCST
+NCT
+NDT
+Nepal Summer Time
+Nepal Time
+New Caledonia Standard Time
+New Caledonia Summer Time
+New Zealand Daylight Time
+New Zealand Standard Time
+Newfoundland Daylight Time
+Newfoundland Standard Time
+NFST
+NFT
+Niue Summer Time
+Niue Time
+Norfolk Island Daylight Time
+Norfolk Island Standard Time
+Northwest Mexico Daylight Time
+Northwest Mexico Standard Time
+Novosibirsk Standard Time
+Novosibirsk Summer Time
+NOVST
+NOVT
+NPST
+NPT
+NRST
+NRT
+NST
+NUST
+NUT
+NZDT
+NZST
+Omsk Standard Time
+Omsk Summer Time
+OMSST
+OMST
+Oral Summer Time
+ORAST
+ORAT
+Pacific Daylight Time
+Pacific Standard Time
+Pakistan Standard Time
+Pakistan Summer Time
+Palau Summer Time
+Palau Time
+Papua New Guinea Summer Time
+Papua New Guinea Time
+Paraguay Standard Time
+Paraguay Summer Time
+PDT
+Peru Standard Time
+Peru Summer Time
+PEST
+PET
+Petropavlovsk-Kamchatski Standard Time
+Petropavlovsk-Kamchatski Summer Time
+PETST
+PETT
+PGST
+PGT
+Philippine Standard Time
+Philippine Summer Time
+Phoenix Is. Summer Time
+Phoenix Islands Time
+PHOST
+PHOT
+Pitcairn Daylight Time
+Pitcairn Time
+PKST
+PKT
+PMDT
+PMST
+Pohnpei Summer Time
+Ponape Time
+PONST
+PONT
+PST
+Punta Arenas Standard Time
+PWST
+PWT
+PYST
+PYT
+QOSST
+QOST
+QYZST
+QYZT
+Qyzylorda Summer Time
+REST
+RET
+Reunion Summer Time
+Rothera Summer Time
+Rothera Time
+ROTST
+ROTT
+Réunion Time
+Sakhalin Standard Time
+Sakhalin Summer Time
+SAKST
+SAKT
+Samara Standard Time
+Samara Summer Time
+Samoa Daylight Time
+Samoa Standard Time
+SAMST
+SAMT
+Saratov Standard Time
+SAST
+SBST
+SBT
+SCST
+SCT
+SDT
+Seychelles Summer Time
+Seychelles Time
+SGST
+SGT
+Singapore Standard Time
+Singapore Summer Time
+Solomon Is. Summer Time
+Solomon Islands Time
+South Africa Standard Time
+South Africa Summer Time
+South Georgia Daylight Time
+South Georgia Time
+Srednekolymsk Daylight Time
+Srednekolymsk Time
+SREDT
+SRET
+SRST
+SRT
+SST
+St. Pierre & Miquelon Daylight Time
+St. Pierre & Miquelon Standard Time
+Suriname Summer Time
+Suriname Time
+SYOST
+SYOT
+Syowa Summer Time
+Syowa Time
+Tahiti Summer Time
+Tahiti Time
+TAHST
+TAHT
+Taipei Daylight Time
+Taipei Standard Time
+Tajikistan Summer Time
+Tajikistan Time
+TFST
+TFT
+Timor-Leste Summer Time
+TJST
+TJT
+TKST
+TKT
+TLST
+TLT
+TMST
+TMT
+Tokelau Summer Time
+Tokelau Time
+Tomsk Daylight Time
+Tomsk Standard Time
+Tonga Standard Time
+Tonga Summer Time
+TOST
+TOT
+TRST
+TRT
+Turkey Summer Time
+Turkey Time
+Turkmenistan Standard Time
+Turkmenistan Summer Time
+Tuvalu Summer Time
+Tuvalu Time
+TVST
+TVT
+Ulaanbaatar Standard Time
+Ulaanbaatar Summer Time
+ULAST
+ULAT
+Ulyanovsk Standard Time
+Uruguay Standard Time
+Uruguay Summer Time
+UTC
+UYST
+UYT
+Uzbekistan Standard Time
+Uzbekistan Summer Time
+UZST
+UZT
+Vanuatu Standard Time
+Vanuatu Summer Time
+Venezuela Summer Time
+Venezuela Time
+VEST
+VET
+Vladivostok Standard Time
+Vladivostok Summer Time
+VLAST
+VLAT
+Volgograd Standard Time
+Volgograd Summer Time
+VOSST
+VOST
+Vostok Summer Time
+Vostok Time
+VUST
+VUT
+Wake Island Time
+Wake Summer Time
+WAKST
+WAKT
+Wallis & Futuna Summer Time
+Wallis & Futuna Time
+WAST
+WAT
+WEST
+West Africa Standard Time
+West Africa Summer Time
+West Greenland Standard Time
+West Greenland Summer Time
+West Indonesia Summer Time
+West Kazakhstan Time
+Western African Time
+Western European Standard Time
+Western European Summer Time
+Western European Time
+Western Indonesia Time
+WET
+WFST
+WFT
+WGST
+WGT
+WIB
+WIST
+WIT
+WITA
+WSDT
+WSST
+Xinjiang Daylight Time
+Xinjiang Standard Time
+XJDT
+XJT
+YAKST
+YAKT
+Yakutsk Standard Time
+Yakutsk Summer Time
+Yekaterinburg Standard Time
+Yekaterinburg Summer Time
+YEKST
+YEKT
+Yukon Time

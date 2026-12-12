@@ -51,3 +51,22 @@ fn storage_schema_and_validation_failures_do_not_destroy_session_values() {
     );
     assert_eq!(out, b"7\n");
 }
+
+#[test]
+fn datetime_settings_persist_across_submissions() {
+    let mut state = SessionState::default();
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let mut bindings = SessionBindings::default();
+    for line in [
+        "DateTime.DateFormat = \"yyyy\"",
+        "Log(DateTime.DateFormat)",
+        "DateTime.SetTimeZone(2)",
+        "Log(DateTime.TimeZoneOffset)",
+    ] {
+        let (submission, next) = program(line, &bindings);
+        let outcome = state.execute(&submission, &mut out, &mut err).outcome;
+        assert!(outcome.error.is_none(), "{line}: {:?}", outcome.error);
+        bindings = next;
+    }
+    assert_eq!(String::from_utf8(out).unwrap(), "yyyy\n2\n");
+}

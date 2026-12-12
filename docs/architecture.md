@@ -101,7 +101,8 @@ How the code gets there:
   kinds and their names (`crates/interp/src/value.rs`), number formatting
   (`number.rs`), Java's final-sigma rule and word boundaries
   (`java_words.rs`), the JDK's charsets and UTF-8 decoding
-  (`charsets.rs`), `java.util.regex` (`java_regex/`), what the JVM reads
+  (`charsets.rs`), `java.util.regex` (`java_regex/`), `SimpleDateFormat`,
+  `GregorianCalendar` and jCore's `DateTime` (`java_date/`), what the JVM reads
   from the machine (environment, default zone and locale, system property
   names: `host.rs`), and JDK message texts.
 - The profile abstraction comes with the second profile's recordings, not

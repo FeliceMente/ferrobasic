@@ -283,6 +283,8 @@ impl Lowerer {
             "`Bit` is used through its functions, e.g. `Bit.And(a, b)`".to_string()
         } else if name.eq_ignore_ascii_case("Regex") {
             "`Regex` is used through its members, e.g. `Regex.IsMatch(Pattern, Text)`".to_string()
+        } else if name.eq_ignore_ascii_case("DateTime") {
+            "`DateTime` is used through its members, e.g. `DateTime.Now`".to_string()
         } else if self.records.contains_key(&key(&name)) || builtin_type(&name).is_some() {
             format!("`{name}` is a type, not a value")
         } else if args.is_none() && !self.assigned_or_looped(node, &name) {
@@ -386,7 +388,7 @@ impl Lowerer {
             .collect()
     }
 
-    fn builtin(
+    pub(super) fn builtin(
         &mut self,
         sig: &Signature,
         receiver: Option<Expr>,
@@ -481,7 +483,7 @@ impl Lowerer {
                     } else {
                         "member"
                     };
-                    let object = if owner == Owner::Bit { "Bit" } else { "Regex" };
+                    let object = builtins::static_object_name(owner);
                     self.error(range(member), format!("`{object}` has no {what} `{name}`"));
                     error_expr(at)
                 }
@@ -932,8 +934,10 @@ impl Lowerer {
                     } else if is_number_format(&format) {
                         Ty::Object
                     } else if matches!(format.as_str(), "date" | "time" | "datetime") {
-                        self.error(range(&n), format!("the `${format}{{}}` formatter needs DateTime, which arrives at Level 1"));
-                        Ty::Error
+                        // jCore's `SmartStringFormatter` takes an Object and
+                        // reads it as a Long (recorded:
+                        // `level1/smart_datetime_object`).
+                        Ty::Object
                     } else {
                         self.error(
                             range(&n),

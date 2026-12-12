@@ -13,7 +13,7 @@ When the M3 library-descriptor reader lands, this list must agree with the
 `jCore` `.xml` descriptor. The descriptor wins.
 
 A member not listed here gets a precise diagnostic. For example:
-`'DateTime.Now' is not supported at Level 0 (needs the DateTime object, Level 1)`.
+`` `File` is not supported at Level 0: it needs the File object (Level 3) ``.
 
 ## Keywords and constants
 
@@ -44,7 +44,7 @@ A member not listed here gets a precise diagnostic. For example:
 | `Bit.And`, `Bit.Or`, `Bit.Xor`, `Bit.Not`, `Bit.ShiftLeft`, `Bit.ShiftRight`, `Bit.UnsignedShiftRight`, `Bit.ToHexString`, `Bit.ToBinaryString`, `Bit.ToOctalString`, `Bit.ParseInt(Value, Radix)` | Java `int` semantics; `ParseInt` accepts any Unicode decimal digit, as `Integer.parseInt` does |
 
 Not in Level 0: `Sleep`, `CallSub*`, `CallSubDelayed*`, `Sender`, `Me`,
-`StartMessageLoop`/`StopMessageLoop`, `File`, `DateTime`, `Timer`,
+`StartMessageLoop`/`StopMessageLoop`, `File`, `Timer`,
 `ResumableSub`,
 `SubExists`,
 `Density`, `DipToCurrent`.
@@ -195,6 +195,58 @@ and printing a `Type` that holds one stops the program with
 `ferro.NotSupportedError`. `Initialized` and `NotInitialized` treat an
 unassigned `Matcher` as uninitialised, and a `Matcher()` array holds
 Matchers.
+
+## DateTime (Level 1)
+
+`DateTime` is a predefined object holding, as jCore's does, a date
+pattern, a time pattern and a time zone; its formats are Java's
+`SimpleDateFormat` (JDK 19, non-lenient) over a US-locale
+`GregorianCalendar` (Julian before 15 October 1582), which FerroBASIC's
+own engine reproduces (`crates/interp/src/java_date/`,
+[research](../research/level1-library.md#datetime-parsing-and-formatting)).
+Ticks are milliseconds since 1970-01-01T00:00:00Z, as a `Long`.
+
+| Member | Behaviour |
+| --- | --- |
+| `Now As Long` | the wall clock |
+| `TicksPerSecond`, `TicksPerMinute`, `TicksPerHour`, `TicksPerDay` | 1000, 60000, 3600000, 86400000 |
+| `Date(Ticks) As String`, `Time(Ticks) As String` | `ticks` formatted with the date or time pattern |
+| `DateFormat As String`, `TimeFormat As String` | the patterns, first `MM/dd/yyyy` and `HH:mm:ss`; assigning one applies it (`applyPattern`): an invalid pattern raises `IllegalArgumentException` with the JDK's message, `Null` `NullPointerException` |
+| `DeviceDefaultDateFormat`, `DeviceDefaultTimeFormat` | JDK 19's medium en-US patterns, `MMM d, y` and `h:mm:ss a` *(open, L1L12)* |
+| `DateParse(Date) As Long`, `TimeParse(Time) As Long`, `DateTimeParse(Date, Time) As Long` | strict parsing as jCore does it: `TimeParse` reads the time in a zone with no offset and adds it to the start of today; `DateTimeParse` reads both with no offset, then moves the sum by the zone's offsets. A text that does not parse raises `ParseException` (`Unparseable date: "…"`) |
+| `SetTimeZone(OffsetHours As Double)` | a fixed zone, the offset rounded to the millisecond |
+| `TimeZoneOffset As Double`, `GetTimeZoneOffsetAt(Ticks) As Double` | the zone's offset in hours |
+| `GetYear`, `GetMonth`, `GetDayOfMonth`, `GetDayOfYear`, `GetDayOfWeek`, `GetHour`, `GetMinute`, `GetSecond` (`Ticks`) `As Int` | the calendar's fields; months 1–12, Sunday 1 |
+| `Add(Ticks, Years, Months, Days) As Long` | `Calendar.add` on the years, the months, then the days, the day of the month pinned to the month's length but in a year numbered 1582 (AD or BC), where it overflows into the next month as Java's lenient calendar does (31 January 1582 + 1 month is 3 March) |
+
+A zone name `DateParse` reads (`z` or `Z`: `UTC`, `Greenwich Mean
+Time`, not `GMT` alone or an offset) becomes the date format's own zone,
+as `SimpleDateFormat` sets it, even when the parse then fails, and the
+zone of the fields after it. It sets no offset: an offset read before or
+after it in the same text still decides the instant. `Date` formats in
+that zone until `SetTimeZone` or `DateTimeParse` sets both formats back
+to the application's zone; `TimeParse` sets back only the time format's.
+Text in a zone field that starts with no zone name OpenJDK 19 knows in
+`en-US` (`Z`, `UT`, `bananas`) raises `ParseException`, and so does a
+parse that reads nothing (an empty pattern).
+
+The smart-string formatters `$date{v}`, `$time{v}` and `$datetime{v}`
+take any value, read as a `Long` as `BA.ObjectToLongNumber` does, and
+give `Date(v)`, `Time(v)`, or both joined by a space.
+
+The zone is the machine's when it is UTC, GMT or a fixed offset
+(`docs/spec/cli.md`, "The machine a program sees"); in a real zone, whose
+DST FerroBASIC does not know yet (L1L9), the members that need the zone
+stop the program with `ferro.NotSupportedError` until `SetTimeZone`
+replaces it. The formats know only the `en-US` locale: in another,
+formatting and parsing stop with `ferro.NotSupportedError` too. Parsing
+the name of a zone other than UTC or GMT (`z`: `PST`, `Central European
+Standard Time`; the list is `crates/interp/src/java_date/zone_names.txt`)
+stops the same way, as does parsing GMT's names while the machine's zone
+is a real one, whose own names they may be (Europe/London's), and so
+does parsing a two-digit year within a day of the edge of its hundred
+years when the zone was a real one at the first use of `DateTime`, as
+Java took that edge in the zone of then.
 
 ## Printing collections
 

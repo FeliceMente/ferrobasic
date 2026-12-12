@@ -64,6 +64,17 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   `ferro.NotSupportedError`. Converting a `Matcher` to another type is
   refused as not known yet. Eight probes record JDK 19's rules on B4J in
   the next run.
+- `DateTime` and the `$date{}`, `$time{}` and `$datetime{}` smart-string
+  formatters (task F of #146), on FerroBASIC's own date engine, written
+  from `SimpleDateFormat`'s and `GregorianCalendar`'s documented and
+  observed behaviour and checked against a JDK, with no new dependency:
+  every pattern letter, the Julian calendar before 15 October 1582, week
+  years, strict parsing and the JDK's error messages. `DateFormat` and
+  `TimeFormat` can be assigned. A real zone with DST stops the members
+  that need it with `ferro.NotSupportedError` until `SetTimeZone` sets a
+  fixed one, and so do formatting and parsing in a locale other than
+  `en-US` and parsing a zone name other than UTC's or GMT's. Four probes
+  record JDK 19's date formats and calendar on B4J in the next run.
 
 ### Known deviations
 
@@ -91,9 +102,9 @@ yet is pending until the next recording run (`docs/compatibility-testing.md`).
   17 probes B4J refused are negative tests but one, whose question a
   new probe asks again. Level 0 recordings that need FerroBASIC changes
   land with them.
-- 491 conformance tests: 363 pass in the interpreter and as standalone
-  binaries, 9 are documented deviations (D1, D3–D7, D9) and 119 are
-  pending (11 Level 0, 99 Level 1, 9 Level 2).
+- 495 conformance tests: 368 pass in the interpreter and as standalone
+  binaries, 9 are documented deviations (D1, D3–D7, D9) and 118 are
+  pending (11 Level 0, 98 Level 1, 9 Level 2).
 
 ### Command line
 

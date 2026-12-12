@@ -15,6 +15,8 @@ pub enum Owner {
     Bit,
     /// `Regex.IsMatch(p, t)`: members of the static `Regex` object.
     Regex,
+    /// `DateTime.Now`: members of the static `DateTime` object.
+    DateTime,
     String,
     List,
     Map,
@@ -267,6 +269,36 @@ builtins! {
     MatcherGetStart = Matcher "GetStart"(Int) -> Int;
     MatcherGetEnd = Matcher "GetEnd"(Int) -> Int;
     MatcherIsInitialized = Matcher "IsInitialized"() -> Bool;
+    // DateTime (Level 1). The setters of `DateFormat` and `TimeFormat`
+    // are reached by assigning them (`setter`), never by name.
+    DateTimeNow = DateTime "Now"() -> Long;
+    DateTimeTicksPerSecond = DateTime "TicksPerSecond"() -> Long;
+    DateTimeTicksPerMinute = DateTime "TicksPerMinute"() -> Long;
+    DateTimeTicksPerHour = DateTime "TicksPerHour"() -> Long;
+    DateTimeTicksPerDay = DateTime "TicksPerDay"() -> Long;
+    DateTimeDate = DateTime "Date"(Long) -> Str;
+    DateTimeTime = DateTime "Time"(Long) -> Str;
+    DateTimeDateParse = DateTime "DateParse"(Str) -> Long;
+    DateTimeTimeParse = DateTime "TimeParse"(Str) -> Long;
+    DateTimeDateTimeParse = DateTime "DateTimeParse"(Str, Str) -> Long;
+    DateTimeDateFormat = DateTime "DateFormat"() -> Str;
+    DateTimeTimeFormat = DateTime "TimeFormat"() -> Str;
+    DateTimeSetDateFormat = DateTime "DateFormat ="(Str) -> Void;
+    DateTimeSetTimeFormat = DateTime "TimeFormat ="(Str) -> Void;
+    DateTimeDeviceDefaultDateFormat = DateTime "DeviceDefaultDateFormat"() -> Str;
+    DateTimeDeviceDefaultTimeFormat = DateTime "DeviceDefaultTimeFormat"() -> Str;
+    DateTimeSetTimeZone = DateTime "SetTimeZone"(Double) -> Void;
+    DateTimeTimeZoneOffset = DateTime "TimeZoneOffset"() -> Double;
+    DateTimeGetTimeZoneOffsetAt = DateTime "GetTimeZoneOffsetAt"(Long) -> Double;
+    DateTimeGetYear = DateTime "GetYear"(Long) -> Int;
+    DateTimeGetMonth = DateTime "GetMonth"(Long) -> Int;
+    DateTimeGetDayOfMonth = DateTime "GetDayOfMonth"(Long) -> Int;
+    DateTimeGetDayOfYear = DateTime "GetDayOfYear"(Long) -> Int;
+    DateTimeGetDayOfWeek = DateTime "GetDayOfWeek"(Long) -> Int;
+    DateTimeGetHour = DateTime "GetHour"(Long) -> Int;
+    DateTimeGetMinute = DateTime "GetMinute"(Long) -> Int;
+    DateTimeGetSecond = DateTime "GetSecond"(Long) -> Int;
+    DateTimeAdd = DateTime "Add"(Long, Int, Int, Int) -> Long;
 }
 
 impl Builtin {
@@ -323,10 +355,33 @@ pub fn owner_of(ty: &Ty) -> Option<Owner> {
     })
 }
 
+const STATIC_OBJECTS: [(&str, Owner); 3] = [
+    ("Bit", Owner::Bit),
+    ("Regex", Owner::Regex),
+    ("DateTime", Owner::DateTime),
+];
+
+/// The name of a static object.
+pub fn static_object_name(owner: Owner) -> &'static str {
+    STATIC_OBJECTS
+        .iter()
+        .find(|(_, o)| *o == owner)
+        .map_or("", |(n, _)| n)
+}
+
+/// The setter of a static object's property, which an assignment to
+/// `Object.Name` calls: `DateTime.DateFormat = "dd/MM/yyyy"`.
+pub fn setter(owner: Owner, name: &str) -> Option<&'static Signature> {
+    let setter = format!("{name} =");
+    SIGNATURES
+        .iter()
+        .find(|s| s.owner == owner && s.name.eq_ignore_ascii_case(&setter))
+}
+
 /// The static objects used through their members, such as `Bit.And(a, b)`
 /// and `Regex.IsMatch(p, t)`, with the owner of those members.
 pub fn static_object(name: &str) -> Option<Owner> {
-    [("Bit", Owner::Bit), ("Regex", Owner::Regex)]
+    STATIC_OBJECTS
         .iter()
         .find(|(n, _)| n.eq_ignore_ascii_case(name))
         .map(|&(_, owner)| owner)
@@ -347,7 +402,6 @@ const LATER: &[(&str, &str)] = &[
     ("Me", "classes (Level 1)"),
     ("StartMessageLoop", "the message loop (Level 2)"),
     ("StopMessageLoop", "the message loop (Level 2)"),
-    ("DateTime", "the DateTime object (Level 1)"),
     ("File", "the File object (Level 3)"),
     ("Timer", "timers and events (Level 1)"),
     ("Density", "UI support (Level 4)"),
@@ -420,6 +474,7 @@ mod tests {
         assert_eq!(lookup(Owner::Global, "log").unwrap().id, Builtin::Log);
         assert_eq!(lookup(Owner::Map, "KEYS").unwrap().id, Builtin::MapKeys);
         assert!(lookup(Owner::List, "Put").is_none());
-        assert!(later_level("datetime").is_some());
+        assert!(later_level("timer").is_some());
+        assert!(later_level("datetime").is_none());
     }
 }
