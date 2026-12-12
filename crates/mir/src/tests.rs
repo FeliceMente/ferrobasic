@@ -725,3 +725,45 @@ fn dim_object_without_value_is_a_new_object() {
     assert_eq!(news("P.Initialize"), 1, "{}", dump(&p));
     assert!(all_rvalues(app(&p)).any(|r| matches!(r, Rvalue::NewArray { .. })));
 }
+
+#[test]
+fn the_start_of_several_modules_runs_each_process_globals_in_order() {
+    let header = "B4J=true\nType=StaticCode\nVersion=10\n@EndOfDesignText@\n";
+    let texts = [
+        "Sub Process_Globals\nEnd Sub\nSub AppStart (Args() As String)\nEnd Sub\n".to_string(),
+        format!("{header}Sub Process_Globals\nEnd Sub\n"),
+        format!("{header}Sub Process_Globals\nEnd Sub\n"),
+    ];
+    let parses: Vec<_> = texts.iter().map(|t| ferro_syntax::parse(t)).collect();
+    let roots: Vec<_> = parses.iter().map(|p| p.syntax()).collect();
+    let sources: Vec<ferro_hir::Source> = ["Main", "Zeta", "Alpha"]
+        .iter()
+        .zip(&roots)
+        .map(|(name, root)| ferro_hir::Source { name, root })
+        .collect();
+    let (module, diags) = ferro_hir::check_program(&sources);
+    assert!(diags.is_empty(), "{diags:?}");
+    let p = lower(&module);
+    validate(&p).unwrap();
+    assert_eq!(p.modules, ["Main", "Zeta", "Alpha"]);
+    let init = p.function(p.init);
+    let called: Vec<(&str, u32)> = init.blocks[0]
+        .stmts
+        .iter()
+        .map(|s| match &s.kind {
+            StatementKind::Eval(Rvalue::Call { func, .. }) => {
+                let f = p.function(*func);
+                (f.name.as_str(), f.module)
+            }
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        called,
+        [
+            ("Process_Globals", 0),
+            ("Process_Globals", 1),
+            ("Process_Globals", 2)
+        ]
+    );
+}

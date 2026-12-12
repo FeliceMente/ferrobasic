@@ -111,11 +111,11 @@ IDE and are ignored at Level 0.
 [Reading a project](#reading-a-project) says, and check each module's
 header as [below](#module-file-bas): a module that cannot be found or read
 is an error at its `Module<n>` line, a class module one at its `Type` line.
-A program of several modules, its modules all code modules, is still
-refused until Level 1's module table lands
-([cli.md](cli.md#inputs)). The language server, which checks one file at a
-time, still reports each `Module<n>` line as "programs with several modules
-arrive at Level 1" ([language-server.md](../language-server.md)).
+A program of several code modules builds, as Level 1's module table says
+([level1.md](level1.md#modules), [cli.md](cli.md#inputs)). The language
+server, which checks one file at a time, still reports each `Module<n>`
+line as "programs with several modules arrive at Level 1"
+([language-server.md](../language-server.md)).
 
 `ferro bundle` writes a project's program into the project's directory,
 named after the project file: `MyApp/MyApp.b4j` → `MyApp/MyApp`

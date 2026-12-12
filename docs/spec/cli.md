@@ -50,13 +50,15 @@ App.b4j:9:1: error: module `Tools`: Tools.bas not found
 
 Every such problem is reported, together with the program's other errors,
 each in the file it is in (`Tools.bas:7:1: error: …`). A project whose code
-modules pass these checks is read and parsed whole, but a program of
-several modules is still refused, at the start of its second module, until
-the module table of Level 1 lands
-([roadmap](../roadmap.md#m2-task-breakdown), "Several modules"):
+modules pass these checks is checked and run whole, with Level 1's module
+table ([level1.md](level1.md#modules)): each module's `Process_Globals`
+runs once before `AppStart`, Main's first, then the others' in `Module<n>`
+order. A runtime error names the module of the statement that raised it,
+and its line in that module's file:
 
 ```text
-Tools.bas:1:1: error: module `Tools`: programs with several modules arrive at Level 1 (not implemented yet)
+Error occurred on line: 14 (Zeta)
+java.lang.ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 1
 ```
 
 Source text:

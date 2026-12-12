@@ -20,7 +20,7 @@ impl Lowerer {
             .collect();
         self.sub_named_loops.clear();
         self.in_class_globals = self.class_globals == Some(id);
-        self.in_process_globals = self.module.process_globals == Some(id) || self.in_class_globals;
+        self.in_process_globals = self.process_globals == Some(id) || self.in_class_globals;
         self.loops = 0;
         self.exits = 0;
         self.params = self.module.sub(id).params as usize;
@@ -54,6 +54,7 @@ impl Lowerer {
         } else {
             self.refuse_unrecorded_keyword_dims(&body);
             self.hoist_locals(&body);
+            self.refuse_locals_named_like_modules();
         }
         let block = self.block(&body);
         let sub = &mut self.module.subs[id.0 as usize];

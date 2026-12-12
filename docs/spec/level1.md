@@ -1,7 +1,9 @@
 # Language specification — Level 1 and Level 2
 
-**November 2026; recording run 25, December 2026.** Nothing here is
-implemented yet. This page states what the public sources say about what
+**November 2026; recording run 25, December 2026.** Only
+[Modules](#modules) is implemented (task F of
+[#146](https://github.com/FeliceMente/ferrobasic/issues/146), "several
+modules"); its rules marked *(open)* are refused as not known yet. This page states what the public sources say about what
 Levels 1 and 2 add to [Level 0](level0.md), and what B4J 10.70 printed for
 the probes of its questions in recording run 25
 ([report](../research/recording-run-25.md)), so that the M2 work
@@ -109,6 +111,11 @@ listed at the [end of the page](#jcore-references).
   `level1/module_globals_read_main`, `5`), and Main's sees another
   module's at their defaults (recorded: `level1/main_globals_read_module`,
   `0`) (Q2).
+- With two other modules or more, their order is *(open)* (Q36):
+  FerroBASIC runs them in the project's `Module<n>` order. The recordings
+  have Main and one module only, and the recorder names a test's modules
+  in name order, so no recording can tell name order from `Module<n>`
+  order yet.
 - Process variables are the only variables other modules can reach. `Dim`
   and `Public` declare a public one; `Private` one that only its own module
   sees (docs: Language §2.6.1; forum:
@@ -121,7 +128,15 @@ listed at the [end of the page](#jcore-references).
 
 - Another module's process variable is written with its module's name as
   a prefix: `MyModule.MyVar = "Text"`; inside `MyModule` it is `MyVar`
-  (docs: Language §2.6.1).
+  (docs: Language §2.6.1). Reading one builds (recorded:
+  `level1/main_globals_read_module`, `level1/module_globals_read_main`);
+  assigning one is *(open)* (Q37), and so is reading one a `Const`
+  declares (Q38), one only a loop or an assignment of `Process_Globals`
+  declares (Q39), and one declared both `Private` and `Public` (Q48).
+- A module's own name as a prefix of its own member, `Main.F` inside Main,
+  is *(open)* (Q40), and so is calling another module's
+  `Process_Globals`, or Main's `AppStart`, which only the program's start
+  calls (Q44).
 - A Sub of a code module is called from another module with the module's
   name as a prefix, `MyModule.CalcInterest(1234, 5.2)`, "instead of"
   `CalcInterest(1234, 5.2)` (docs: Language §4.6.3). The unprefixed call,
@@ -140,7 +155,10 @@ listed at the [end of the page](#jcore-references).
 - Names are case-insensitive (docs: Language §2.2), module names included:
   `module2.f` calls `Module2.F` (recorded: `level1/module_name_case`, Q6).
 - A module's name as a value is `Null`: `Log(Module2)` prints `null`
-  (recorded: `level1/module_component_log`, Q30). It is passed as the
+  (recorded: `level1/module_component_log`, Q30). Anywhere else but as
+  `Log`'s argument, the value is *(open)* (Q41), and so is the bare name
+  as a statement or with arguments, also beside a Sub of its name (Q47).
+  It is passed as the
   `Component` of `CallSub*`, `CallSubDelayed*` and `SubExists` (docs:
   Language §4.2, `CallSub(Main, "RefreshData")`), where it reaches the
   module ([below](#callsub-callsubdelayed-and-subexists)).
@@ -150,14 +168,19 @@ listed at the [end of the page](#jcore-references).
   inside its Sub (recorded: `level1/module_name_parameter`, `8`); and a
   Sub named like one builds, but the bare name is still the module:
   `Log(Module2)` prints `null`, not the Sub's value (recorded:
-  `level1/module_name_sub`). A module variable named like a module, and a
-  module named like a `Type`, a Sub or a keyword, are *(open)*; FerroBASIC
-  refuses them meanwhile.
+  `level1/module_name_sub`). A module variable or a `Type` named like a
+  module (Q43), a loop variable named like one (Q46), a parameter named
+  like one before a `.` (Q45), and a module named like a keyword, are
+  *(open)*; FerroBASIC refuses them meanwhile.
 - A module's `Type`s are used from another module unprefixed: `Dim p As
   Pt` builds, and its Java class is the declaring module's,
   `b4j.example.module2$_pt` (recorded: `level1/module_type_unqualified`).
   `Module2.Pt` is refused, "Unknown type: module2" (recorded:
-  `level1/module_type_qualified`) (Q8).
+  `level1/module_type_qualified`) (Q8). Two modules' `Type`s of one name
+  are *(open)* (Q42).
+- A runtime error names the module of the statement that raised it, as
+  B4J's log does, and FerroBASIC gives that statement's line in the
+  module's file: `Error occurred on line: 14 (Zeta)`.
 
 ## Classes
 
@@ -625,7 +648,8 @@ capital `G`, is no property: `p.Text` is refused, "Unknown member: text"
 
 ## What FerroBASIC refuses meanwhile
 
-FerroBASIC builds none of Level 1 or 2 yet: every construct is refused
+FerroBASIC builds several code modules ([Modules](#modules)), and none of
+the rest of Level 1 or 2 yet: every other construct is refused
 with a diagnostic naming its level, and the recorded tests count as
 pending until task F of
 [#146](https://github.com/FeliceMente/ferrobasic/issues/146) implements
@@ -667,7 +691,8 @@ Each question is meant to be answered by one small program's printed
 output (task D of [#146](https://github.com/FeliceMente/ferrobasic/issues/146)
 turned them into probes). Recording run 25 answers all but Q16's
 `Me = Other` and Q9's call to a missing `Initialize`, which new probes ask
-again; each question ends with B4J 10.70's answers. "Module2" is a
+again; each question ends with B4J 10.70's answers. Q36 to Q48 came after
+it, with the module table ([below](#modules-after-run-25)). "Module2" is a
 code module, "Person" a class, unless the question says otherwise. Programs that use the message
 loop end it with `StopMessageLoop` or `ExitApplication`, so every probe
 terminates.
@@ -1030,6 +1055,56 @@ terminates.
     `false`, `true`; `subexists_boxed_instance`: finds Person's `F`: `true`;
     `callsub_boxed_instance`: dispatches to the instance: `instance f`,
     `false`.
+
+### Modules, after run 25
+
+What FerroBASIC refuses as not known yet across modules since task F
+builds them. Each probe has Main and a code module Module2, and is
+refused by FerroBASIC until its recording; Q36 has no probe yet.
+
+36. **Three modules or more.** In what order do the `Process_Globals` of
+    two code modules run: by name, or in the project's `Module<n>` order?
+    A probe needs modules whose `Module<n>` order is not their name order,
+    which the recorder does not write yet.
+37. **Assign another module's variable.** Main runs `Module2.X = 9`, then
+    `Module2.Show` logs `X`: `9`, or a build refusal?
+    Probe `level1/module_public_write`.
+38. **Another module's `Const`.** `Log(Module2.C)`, with
+    `Public Const C As Int = 3` in Module2: `3`, or a build refusal?
+    Probe `level1/module_const_read`.
+39. **A variable only a loop declares.** Module2's `Process_Globals` runs
+    `For I = 1 To 2`: does `Log(Module2.I)` print `3`?
+    Probe `level1/module_loop_global_read`.
+40. **A module's own name as a prefix.** Main calls `Main.F`: does it call
+    Main's `F`? Probe `level1/module_own_prefix`.
+41. **A module's name as an `Object`.** `Dim o As Object = Module2`, then
+    `Log(o = Null)`: `true`, `false`, or a build refusal?
+    Probe `level1/module_value_object`.
+42. **Two modules declare a Type of one name.** Main and Module2 each
+    declare `Pt`: what does Main's `GetType` of a `Pt` print, Main's class
+    or Module2's? Probe `level1/module_type_twice`.
+43. **A module variable or a Type named like a module.** Main's
+    `Process_Globals` declares `Dim Module2 As Int = 4`, then `AppStart`
+    logs `Module2`: `4` or `null`? And a `Type Module2`, used by
+    `Dim p As Module2`?
+    Probes `level1/module_name_global`, `level1/module_name_type`.
+44. **Calls only the start makes.** Main calls `Module2.Process_Globals`,
+    and Module2 calls `Main.AppStart`: do they build and run again?
+    Probes `level1/module_process_globals_call`,
+    `level1/module_appstart_call`.
+45. **A parameter named like a module, before a dot.** A Sub's `String`
+    parameter `Module2` and Module2's `Public Length As Int = 5`: does
+    `Module2.Length` give the parameter's length or Module2's variable?
+    Probe `level1/module_name_parameter_member`.
+46. **A loop variable named like a module.** `For Module2 = 1 To 2`, logging
+    it: does it build, as a `Dim` of the name does not?
+    Probe `level1/module_name_loop`.
+47. **A module's name as a statement or with arguments.** Beside a Sub
+    named `Module2`: does `Module2` alone call the Sub, and
+    `Module2(3)`? Probes `level1/module_name_statement`,
+    `level1/module_name_arguments`.
+48. **A variable declared `Private`, then `Public`.** Can Main read
+    `Module2.V`? Probe `level1/module_mixed_visibility`.
 
 ## jCore references
 

@@ -196,8 +196,8 @@ What FerroBASIC refusing a test means is one rule, `Program::refusal` in
 `crates/corpus`, which every harness applies to the refusal's first
 diagnostic. A diagnostic *names a later level* when it says "(Level N)" or
 "arrive at Level N", N from 1 up, as for a keyword, object or library type
-the checker knows to be of a later level, a class module, or a program of
-several modules while those are not built; "unknown type `X`", which any
+the checker knows to be of a later level, or a class module;
+"unknown type `X`", which any
 unresolved type name gets, does not. Then:
 
 - A `negative` test refused with a diagnostic that names a later level is
@@ -274,15 +274,15 @@ file: its expected stdout, derived by hand from the sources in
 
 [Run 25](research/recording-run-25.md) (2026-12-06) recorded 223 tests:
 the 97 negative and 6 deviation tests, and 120 probes (18 Level 0, 93
-Level 1, 9 Level 2). Both conformance targets report **495 tests, 368
-passing, 9 documented deviations, 0 failures, 118 pending and 0 passes
+Level 1, 9 Level 2). Both conformance targets report **510 tests, 385
+passing, 9 documented deviations, 0 failures, 116 pending and 0 passes
 against provisional output**. Passes include negative tests rejected as
 expected. By level:
 
 | Level | pass | fail | deviation | pending |
 | --- | ---: | ---: | ---: | ---: |
 | 0 | 354 | 0 | 9 | 11 |
-| 1 | 14 | 0 | 0 | 98 |
+| 1 | 31 | 0 | 0 | 96 |
 | 2 | 0 | 0 | 0 | 9 |
 
 Of the 120 probes, 17 were refused: 16 are negative tests, and
@@ -304,13 +304,17 @@ source-backed rules of members task F implements:
 more, the Regex probes of L1L11 in
 [open-questions.md](open-questions.md#level-1-library), check JDK 19's
 rules on B4J, and four, the DateTime probes of L1L12, JDK 19's date
-formats and calendar. The 75 recorded Level 1 and 2 tests still waiting are
-pending until FerroBASIC implements them (the
+formats and calendar. Fifteen more, the module probes of Q37 to Q48 in
+[spec/level1.md](spec/level1.md#modules-after-run-25), ask what FerroBASIC refuses
+as not known yet across modules, such as `level1/module_public_write`.
+The module table of task F passes the 17 module tests of run 25
+(11 recorded, 6 negative). The 64 recorded Level 1 and 2 tests still
+waiting are pending until FerroBASIC implements them (the
 [folder rule](#test-file-layout) and
 [recorded tests of a later level](#recorded-tests-of-a-later-level)), and
-so are the 12 negative Level 1 and 2 tests it refuses only with a
-diagnostic that names a later level ([Refusals](#refusals)): the module
-and class tests of several modules, and `level1/resumable_as_int`.
+so are the 6 negative Level 1 and 2 tests it refuses only with a
+diagnostic that names a later level ([Refusals](#refusals)): the class
+tests of several modules, and `level1/resumable_as_int`.
 [Run 24](research/recording-run-24.md) (2026-11-21) recorded the 39
 Level 0 probes before them. No `.provisional` files remain. The conformance gate is
 satisfied, and the first M1 [Language Server diagnostics](language-server.md)

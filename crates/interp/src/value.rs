@@ -1210,15 +1210,17 @@ pub fn java_class_name(v: &Value, program: &Program) -> Option<String> {
 
 /// Java's name of a Type's class: a static class nested in its module's
 /// class, named in lower case after an underscore: `b4j.example.main$_point`
-/// (`level0/record_get_type`). Level 0 declares Types in Main only.
+/// (`level0/record_get_type`), `b4j.example.module2$_pt` for a Type of
+/// `Module2` (recording run 25: `module_type_unqualified`).
 pub fn record_class_name(id: RecordId, program: &Program) -> String {
+    let record = program.records.get(id.0 as usize);
     format!(
-        "{}.main$_{}",
+        "{}.{}$_{}",
         program.package.as_deref().unwrap_or(DEFAULT_PACKAGE),
         program
-            .records
-            .get(id.0 as usize)
-            .map_or(String::new(), |rec| rec.name.to_lowercase())
+            .module_name(record.map_or(0, |rec| rec.module))
+            .to_lowercase(),
+        record.map_or(String::new(), |rec| rec.name.to_lowercase())
     )
 }
 

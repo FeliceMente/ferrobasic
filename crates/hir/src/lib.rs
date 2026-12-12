@@ -42,25 +42,19 @@ pub struct Source<'a> {
 /// other code modules, in the project's `Module<n>` order. Every tree is
 /// free of syntax errors. Panics on an empty list.
 ///
-/// Only the main module alone is checked so far: a program of several
-/// modules is refused, with a diagnostic that names Level 1, until the
-/// module table lands (track F of M2, `docs/roadmap.md`).
+/// A module reaches another's public Subs and module variables through its
+/// name (`Module2.F`), and every module's Types by their bare names
+/// (`docs/spec/level1.md`, "Modules"). A main module alone is checked as
+/// [`check`] checks it.
 pub fn check_program(modules: &[Source<'_>]) -> (Module, Vec<Diagnostic>) {
     match modules {
         [main] => check(main.root),
-        [_, second, ..] => {
-            let diagnostic = Diagnostic {
-                module: 1,
-                range: TextRange::default(),
-                message: format!(
-                    "module `{}`: programs with several modules arrive at Level 1 \
-                     (not implemented yet)",
-                    second.name
-                ),
-            };
-            (Module::default(), vec![diagnostic])
-        }
         [] => panic!("check_program needs at least the main module"),
+        _ => {
+            let sources: Vec<(&str, &SyntaxNode)> =
+                modules.iter().map(|m| (m.name, m.root)).collect();
+            lower::lower_program(&sources)
+        }
     }
 }
 

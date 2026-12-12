@@ -5,7 +5,7 @@ use super::*;
 impl Lowerer {
     pub(super) fn error(&mut self, range: TextRange, message: impl Into<String>) {
         self.diags.push(Diagnostic {
-            module: 0,
+            module: self.module_index as usize,
             range,
             message: message.into(),
         });
@@ -78,7 +78,27 @@ impl Lowerer {
         }
     }
 
+    /// The whole of a module checked alone: each phase of
+    /// [`lower_program`](super::lower_program), in turn.
     pub(super) fn module_items(&mut self, root: &SyntaxNode) {
+        self.prelude(root);
+        self.declare_record_names(root);
+        self.declare_record_fields();
+        self.declare_subs(root);
+        self.declare_module_variables();
+        self.lower_pending_bounds();
+        self.lower_bodies();
+        self.require_subs(root);
+        self.module.process_globals = self.process_globals;
+        self.module.app_start = self.app_start;
+        self.module.modules = vec![ModuleInfo {
+            name: MAIN_MODULE.into(),
+            process_globals: self.process_globals,
+        }];
+    }
+
+    /// Directives and inline Java, which are refused.
+    pub(super) fn prelude(&mut self, root: &SyntaxNode) {
         for node in root.children() {
             match node.kind() {
                 DIRECTIVE_LINE => self.unsupported_directive(&node),
@@ -86,21 +106,39 @@ impl Lowerer {
                 _ => {}
             }
         }
-        let subs: Vec<SyntaxNode> = root.children().filter(|n| n.kind() == SUB_DECL).collect();
-        self.declare_records(root);
-        for sub in &subs {
-            self.declare_sub(sub);
+    }
+
+    /// Declares the module's Subs, after every Type of the program.
+    pub(super) fn declare_subs(&mut self, root: &SyntaxNode) {
+        self.sub_base = self.module.subs.len() as u32;
+        self.sub_nodes = root.children().filter(|n| n.kind() == SUB_DECL).collect();
+        for sub in self.sub_nodes.clone() {
+            self.declare_sub(&sub);
         }
-        // The main module's loops declare module variables too;
-        // `Class_Globals` was not recorded.
-        if let Some(id) = self.module.process_globals {
-            let node = subs[id.0 as usize].clone();
+    }
+
+    /// The syntax of one of the module's Subs.
+    pub(super) fn sub_node(&self, id: SubId) -> SyntaxNode {
+        self.sub_nodes[(id.0 - self.sub_base) as usize].clone()
+    }
+
+    /// The module variables: those of `Process_Globals`, whose loops
+    /// declare module variables too, and those of `Class_Globals` (not
+    /// recorded).
+    pub(super) fn declare_module_variables(&mut self) {
+        if let Some(id) = self.process_globals {
+            let node = self.sub_node(id);
             self.declare_process_globals(&node);
         }
         if let Some(id) = self.class_globals {
-            let node = subs[id.0 as usize].clone();
+            let node = self.sub_node(id);
             self.declare_globals(&node);
         }
+    }
+
+    /// The bounds of the array fields of the module's Types, once every
+    /// module variable and Sub exists.
+    pub(super) fn lower_pending_bounds(&mut self) {
         for (id, field, node) in std::mem::take(&mut self.pending_bounds) {
             let bounds = exprs(&node)
                 .iter()
@@ -111,20 +149,55 @@ impl Lowerer {
                 .collect();
             self.module.records[id.0 as usize].fields[field].bounds = bounds;
         }
-        for (i, node) in subs.iter().enumerate() {
-            self.lower_sub(SubId(i as u32), node);
+    }
+
+    pub(super) fn lower_bodies(&mut self) {
+        for (i, node) in self.sub_nodes.clone().iter().enumerate() {
+            self.lower_sub(SubId(self.sub_base + i as u32), node);
         }
-        let at = TextRange::empty(root.text_range().start());
+    }
+
+    /// Where the module's code starts: after its header, if it has one.
+    pub(super) fn code_start(root: &SyntaxNode) -> TextRange {
+        let start = root
+            .children_with_tokens()
+            .filter_map(|e| e.into_token())
+            .take_while(|t| matches!(t.kind(), HEADER | BOM))
+            .last()
+            .map_or(root.text_range().start(), |t| t.text_range().end());
+        TextRange::empty(start)
+    }
+
+    /// The Subs a module must have.
+    pub(super) fn require_subs(&mut self, root: &SyntaxNode) {
+        let at = if self.module_index == 0 {
+            TextRange::empty(root.text_range().start())
+        } else {
+            Self::code_start(root)
+        };
+        if self.module_index != 0 {
+            // B4J: "Sub process_globals is missing." (recording run 25:
+            // `module_missing_process_globals`). A class has
+            // `Class_Globals` instead, and gets its own Level 1 error.
+            if self.process_globals.is_none() && self.class_globals.is_none() {
+                self.error(
+                    at,
+                    "missing `Sub Process_Globals`: every code module needs one, even an \
+                     empty one",
+                );
+            }
+            return;
+        }
         // The original toolchain refuses a main module without it, even
         // when the program has no module variables. A class has
         // `Class_Globals` instead, and gets its own Level 1 error.
-        if self.module.process_globals.is_none() && self.class_globals.is_none() {
+        if self.process_globals.is_none() && self.class_globals.is_none() {
             self.error(
                 at,
                 "missing `Sub Process_Globals`: the main module needs one, even an empty one",
             );
         }
-        if self.module.app_start.is_none() {
+        if self.app_start.is_none() {
             self.error(
                 at,
                 "missing `Sub AppStart (Args() As String)`: it is the program's entry point",
@@ -164,8 +237,9 @@ impl Lowerer {
         self.error(range(node), format!("{what}: `{}`", text.trim()));
     }
 
-    /// `Type` declarations, wherever they appear (normally `Process_Globals`).
-    fn declare_records(&mut self, root: &SyntaxNode) {
+    /// The names of the `Type` declarations, wherever they appear (normally
+    /// `Process_Globals`).
+    pub(super) fn declare_record_names(&mut self, root: &SyntaxNode) {
         let decls: Vec<SyntaxNode> = root
             .descendants()
             .filter(|n| n.kind() == TYPE_DECL)
@@ -180,12 +254,18 @@ impl Lowerer {
             self.records.insert(key(&name), id);
             self.module.records.push(Record {
                 name,
+                module: self.module_index,
                 fields: Vec::new(),
                 range: range(decl),
             });
         }
-        // Fields after all names, so records can refer to each other.
-        for decl in &decls {
+        self.record_decls = decls;
+    }
+
+    /// The fields of the `Type` declarations, after the names of every
+    /// Type of the program, so records can refer to each other.
+    pub(super) fn declare_record_fields(&mut self) {
+        for decl in &std::mem::take(&mut self.record_decls) {
             let name = child(decl, NAME).map(|n| name_of(&n)).unwrap_or_default();
             let Some(&id) = self.records.get(&key(&name)) else {
                 continue;
@@ -243,6 +323,26 @@ impl Lowerer {
             ty
         } else if let Some(&id) = self.records.get(&key(&name)) {
             Ty::Record(id)
+        } else if let Some(index) = self.module_named(&name)
+            && self.table[index].is_class
+        {
+            let name = self.table[index].name.clone();
+            self.class_use(range(type_ref), &name);
+            Ty::Error
+        } else if let Some((module, rest)) = name.split_once('.')
+            && let Some(index) = self.module_named(module)
+        {
+            // B4J: "Unknown type: module2" (recording run 25:
+            // `module_type_qualified`).
+            let module = self.table[index].name.clone();
+            self.error(
+                range(type_ref),
+                format!(
+                    "unknown type `{module}`: a Type of another module is named without its \
+                     module, as `{rest}`"
+                ),
+            );
+            Ty::Error
         } else {
             self.error(range(type_ref), builtins::unknown_type(&name));
             Ty::Error
@@ -293,7 +393,8 @@ impl Lowerer {
         // and `AppStart`, which only B4J's runtime calls, return nothing.
         let ret = match child(node, TYPE_REF) {
             Some(t) => self.resolve_type(&t),
-            None if matches!(key(&name).as_str(), "process_globals" | "appstart") => Ty::Void,
+            None if key(&name) == "process_globals" => Ty::Void,
+            None if key(&name) == "appstart" && self.module_index == 0 => Ty::Void,
             None => Ty::String,
         };
         let header = child(node, NAME)
@@ -325,8 +426,8 @@ impl Lowerer {
                     "`Process_Globals` takes no parameters and returns nothing",
                 );
             }
-            self.module.process_globals.get_or_insert(id);
-        } else if lower == "appstart" {
+            self.process_globals.get_or_insert(id);
+        } else if lower == "appstart" && self.module_index == 0 {
             let ok = locals.len() == 1 && locals[0].ty == Ty::Array(Box::new(Ty::String), 1);
             if !ok {
                 self.error(
@@ -334,10 +435,11 @@ impl Lowerer {
                     "the entry point must be `Sub AppStart (Args() As String)`; UI apps (with a Form) are not supported at Level 0",
                 );
             }
-            self.module.app_start.get_or_insert(id);
+            self.app_start.get_or_insert(id);
         }
         self.module.subs.push(Sub {
             name,
+            module: self.module_index,
             params: locals.len() as u32,
             locals,
             ret,

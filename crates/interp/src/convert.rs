@@ -476,6 +476,7 @@ mod tests {
             init: ferro_mir::FuncId(0),
             entry: ferro_mir::FuncId(0),
             package: None,
+            modules: Vec::new(),
         }
     }
 
